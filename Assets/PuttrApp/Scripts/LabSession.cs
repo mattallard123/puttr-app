@@ -49,13 +49,12 @@ namespace PuttrApp
 
         /// <summary>
         /// The session's own per-putt score (CoachGame getPuttScore): speed 0 to 10 from the rollout,
-        /// entry 10 less a point every 10 degrees off the tee's line. APP QUIRK: this line is the
-        /// rounded angle without getTeeEntry's 1.1, and a miss scores no entry.
+        /// entry 10 less a point every 10 degrees off the tee's line (the same line every game uses,
+        /// AppPutt.TeeEntry: Matt, 2026-11-30). A miss scores no entry.
         /// </summary>
         public static (double speed, double entry) Score(int feet, int tee, AppPutt.Verdict v)
         {
-            double a = tee == 1 ? -8 : tee == 3 ? 8 : 0;
-            double perfect = AppPutt.JsRound(Math.Atan(a / (feet * 12.0)) * (180 / Math.PI));
+            double perfect = feet > 0 ? AppPutt.TeeEntry(feet, tee) : 0;
             double entry = v.Made ? 10 - AppPutt.JsRound(Math.Abs(perfect - v.Entry) / 10) : 0;
             double speed = v.Rollout != null ? AppPutt.SpeedScore(v.Rollout, 0, v.Made) / 5 : 0;
             return (Math.Round(speed, 2), Math.Round(entry, 2));

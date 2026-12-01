@@ -50,10 +50,10 @@ namespace PuttrApp
             putt.Made = v.Made;
             putt.HasEntry = v.Made && v.HasEntry;
             putt.EntryAngle = (int)v.Entry;
-            // How far off its own line the ball went in (- left, + right), for games where the window narrows: a ball
-            // rolling straight at the middle enters at minus its heading, so a center cut reads 0 from any tee, the
-            // dealt one or wherever a putt simulator rolls from.
-            putt.ExpectedEntryAngle = -putt.Launch.HeadingDeg;
+            // How far off the tee's line the ball went in (- left, + right), for games where the window narrows: dead
+            // center is the entry a perfect putt from the dealt tee and distance makes (Matt, 2026-11-30), never the line
+            // this ball happened to come in on, which read a putt pulled across the hole as a center cut.
+            putt.ExpectedEntryAngle = feet > 0 ? (float)AppPutt.TeeEntry(feet, tee) : 0f;
             putt.OffCenter = v.HasEntry ? (float)v.Entry - putt.ExpectedEntryAngle : 0f;
             putt.EntryDescription = v.Description;
             putt.MissSide = v.MissSide == "LEFT" ? MissSide.Left : v.MissSide == "RIGHT" ? MissSide.Right : MissSide.None;
@@ -307,6 +307,17 @@ namespace PuttrApp
                 // puttData: the round's own, as TournamentGame.js sends round.puttData (stored on the row as it came).
                 var body = new Dictionary<string, object> { { "gameId", _gameId }, { "tournamentId", J.Str(Tournament, "id") }, { "tournamentGameId", J.Str(Round, "id") }, { "players", 1 }, { "puttData", RoundPuttData(Round, Session) } };
                 yield return Api.Post("/tournaments/game/new/", body, data => row = data, why => failed = why, live: Live);
+                // The API opens the row, then reads it back from its read replica, which can be a moment behind: the
+                // answer is then empty though the row is there (2026-11-26: "Could not start the round" on the first
+                // try of a new tournament's round, fine on the second). Ask for the open row, which opens nothing,
+                // a few times before giving up.
+                for (int again = 0; again < 3 && failed == null && J.Str(row, "id").Length == 0; again++)
+                {
+                    yield return new WaitForSecondsRealtime(0.6f + 0.6f * again);
+                    var ask = new Dictionary<string, object> { { "tournamentId", J.Str(Tournament, "id") }, { "tournamentGameId", J.Str(Round, "id") }, { "gameId", _gameId } };
+                    yield return Api.Post("/tournaments/game/continue/", ask, data => row = data, why => Perf.Note("round: open row not read back (" + why + ")"), live: Live);
+                    Perf.Note("round: tournament row read back on try " + (again + 1) + (J.Str(row, "id").Length > 0 ? "" : ": not there yet"));
+                }
             }
             else
             {
@@ -483,7 +494,10 @@ namespace PuttrApp
             {
                 float until = Time.realtimeSinceStartup + 8f;
                 while (!over && Time.realtimeSinceStartup < until) yield return null;
-                yield return Api.Post("/versus/" + VersusId + "/complete", new Dictionary<string, object> { { "userGameId", int.TryParse(UserGameId, out int ug) ? ug : 0 } }, data => VersusResult = data, why => Problem = why);
+                var turn = new Dictionary<string, object> { { "userGameId", int.TryParse(UserGameId, out int ug) ? ug : 0 } };
+                VersusTurn live = VersusTurn.Live;
+                if (live != null && live.Id == VersusId) { live.Sample(); turn["tape"] = J.Write(live.TapeOut()); }
+                yield return Api.Post("/versus/" + VersusId + "/complete", turn, data => VersusResult = data, why => Problem = why);
             }
             // A catalog game played as itself (Standard, Center Cut, Streak; alone, against a ghost or as a Versus turn)
             // goes on the game's board, as Standard.js, CenterCut.js and Streak.js post it after the game is over.
@@ -527,10 +541,8 @@ namespace PuttrApp
             if (What == Kind.Drill) return "Drill complete.";
             if (What == Kind.Game && !string.IsNullOrEmpty(VersusId))
             {
-                if (VersusResult == null) return Problem != null ? "Your score could not be sent to your opponent. Check your connection." : "Versus sent.";
-                if (J.Str(VersusResult, "status") != "COMPLETE") return "Versus sent. Waiting on your opponent to play.";
-                string winner = J.Str(VersusResult, "winnerId");
-                return winner.Length == 0 ? "It's a tie." : winner == Auth.Uid ? "You won!" : "You lost.";
+                // The game over page's Versus block says how it went (VersusTurn.OverBlock): only a failure is said here.
+                return VersusResult == null && Problem != null ? "Your score could not be sent to your opponent. Check your connection." : null;
             }
             if (What == Kind.Game) return "Saved to your stats.";
             if (What == Kind.Coach) return Problem == null && J.Get(Submitted, "currentStreak") != null ? "Session saved. Day " + J.Int(Submitted, "currentStreak") + " of your practice streak." : "Session saved to your stats.";

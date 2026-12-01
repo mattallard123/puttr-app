@@ -11,11 +11,11 @@ PuttrCo
 (Option if a rename is wanted: "Puttr: Putting Games" [20]. A name change is Matt's call: it changes the
 listing everyone sees and search ranking.)
 
-## Subtitle [29]
-40+ games on your putting mat
+## Subtitle [12] — live, unchanged (app info is shared by every platform)
+Putt Better.
 
-## Promotional text [151]
-The ultimate putting experience. Every putt measured, an AI coach in your pocket, and 40+ games played with your real putter. New: Tracks and Apple TV.
+## Promotional text
+The ultimate putting experience. Every putt measured, an AI coach in your pocket, and games played with your real putter. New: Quests, Tracks and Apple TV.
 
 ## Keywords [99]
 putting,putter,golf,green,mat,practice,games,stroke,coach,lessons,tracks,league,training,short game
@@ -33,11 +33,12 @@ GET BETTER
 • 3D stroke review: film your stroke and see why you miss, not just what happened
 • Book video lessons with certified Puttr Coaches and get a practice plan made for you
 
-40+ GAMES: YOUR PUTTER IS THE CONTROLLER
+GAMES: YOUR PUTTER IS THE CONTROLLER
 Hole it for a home run in Major League. Beat the keeper in Spot Kick. Jump the buses in Send It. Keep the fire alive in On Fire. Every game is played with the putt you just hit — nothing is faked.
 
 • 3D arcade games: Major League, Spot Kick, Send It, On Fire, Derby, Tug of War, Turf War, Archery, Windmill, Lanes, Dead Weight, Under the Cup, Slingshot, Cricket and more
-• Skill games and drills: Center Cut, Around the Clock, Speed Demon, Ladder and dozens more
+• Skill games and drills: Center Cut, Around the Clock, Speed Demon, Ladder and more
+• Quests: work through new worlds, one stage at a time
 • One to four Players, or two teams. Pass the putter.
 
 TRACKS: PLAY THE WORLD'S GREAT COURSES

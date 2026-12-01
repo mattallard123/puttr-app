@@ -1,7 +1,7 @@
 // The session beside the picture, as puttr-app's Practice (games/Open.js renderPlaying): where to putt from, the tempo
 // metronome, the goal, the numbers (Makes, Misses, Made, the streak and the quality), the session's read in the order
-// its focus asks for, and every putt. After each putt a result card (the ball's path into the hole, the entry, the
-// grade, the speed) comes up over everything and goes again after three seconds.
+// its focus asks for, and every putt. Nothing comes up over the game after a putt: its path stays on the mat (bold,
+// green for a make, red for a miss) and its entry, speed and grade lead the panel as the last putt card.
 //
 // It is one of the app's own panels, drawn over the part of the screen the 3D game leaves free: the bottom of an
 // upright phone, the right of one on its side.
@@ -48,6 +48,9 @@ namespace PuttrApp
             // Above the cards and never scrolled away: why a putt did not count, "Puttr not connected", and a tester's test putt buttons.
             Root.Add(new PuttStrip(app).Root);
             Root.Add(_scroll);
+            // The putt's path stays on the mat while this panel is up.
+            Root.RegisterCallback<AttachToPanelEvent>(_ => FreePuttMode.HoldPath = true);
+            Root.RegisterCallback<DetachFromPanelEvent>(_ => FreePuttMode.HoldPath = false);
             Root.RegisterCallback<GeometryChangedEvent>(_ => Place());
             Root.schedule.Execute(Place).Every(300); // the phone may be turned at any time
             Show();
@@ -76,11 +79,10 @@ namespace PuttrApp
             Show();
         }
 
-        /// <summary>A putt has been added to the session: the panel again, and the putt's result card over it.</summary>
+        /// <summary>A putt has been added to the session: the panel again, its last putt card leading.</summary>
         public void Putted(bool goalJustMet)
         {
             Show();
-            if (_session.Total > 0) ShowResult(_session.Putts[_session.Total - 1], _session.Total - 1, true);
         }
 
         /// <summary>Kept for callers that only redraw: the goal's own card says when it is met.</summary>
@@ -103,8 +105,11 @@ namespace PuttrApp
             where.Add(Ui.Text(_session.RandomTees ? "Random tees · " + range : "Tap the target to change tee", "pr-caption", Ui.Medium));
             _scroll.Add(where);
 
+            // The putt just hit: its entry and its speed (its path is on the mat).
+            if (_session.Total > 0) _scroll.Add(LastPutt(_session.Putts[_session.Total - 1]));
+
             // The tempo trainer, under the tee (Open.js TempoMetronome).
-            _scroll.Add(Ui.Box("sheet-card pr-metronome", Metronome.Pill()));
+            _scroll.Add(Ui.Box("sheet-card pr-metronome", Ui.Caps("Metronome", "caps pr-metronome-title"), Metronome.Pill()));
 
             VisualElement goal = Goal(stats);
             if (goal != null) _scroll.Add(goal);
@@ -135,7 +140,7 @@ namespace PuttrApp
                 {
                     PracticePutt p = _session.Putts[i];
                     int shown = n;
-                    _scroll.Add(HistoryRow(p, shown).OnTap(() => ShowResult(p, shown, false)));
+                    _scroll.Add(HistoryRow(p, shown));
                 }
             }
             _scroll.Add(FreePuttScreen.Space(16));
@@ -329,44 +334,27 @@ namespace PuttrApp
                     result));
         }
 
-        // ── The result card (Open.js renderReplayModalContent) ───────────────
+        // ── The last putt ────────────────────────────────────────────────────
 
-        VisualElement _result;
-        IVisualElementScheduledItem _closing;
-
-        // Over everything: the path, the entry or the miss, the grade, the speed, Dismiss. After a putt it goes by itself
-        // after three seconds, as the app's; opened from the history it stays until dismissed.
-        void ShowResult(PracticePutt p, int index, bool auto)
+        // No card comes up over the game (Matt, 2026-11-30): the putt is on the mat, its path held there until the next
+        // one (FreePuttMode.HoldPath), and its entry and speed are here in the panel.
+        VisualElement LastPutt(PracticePutt p)
         {
-            CloseResult();
-            Perf.Wake(4f);
             int score = (int)AppPutt.JsRound(p.Score);
             Color grade = score >= 70 ? Win : score >= 40 ? Color.white : Red;
             Color paceColour = PaceColour(p.Rollout);
-            VisualElement card = Ui.Box("modal pr-result",
-                new PuttPath(p),
-                Ui.Box("row pr-result-top",
-                    Ui.Box("grow", Coloured(p.ResultText, "pr-result-text", Ui.Bold, p.Made ? Win : Red), Ui.Text(p.Feet + "ft · " + PracticePutt.BreakLabel(p.Tee), "pr-result-sub", Ui.Regular)),
-                    Coloured(p.Grade ?? AppPutt.Grade(p.Score), "pr-result-grade", Ui.Bold, grade)),
-                Ui.Box("pr-result-speed",
-                    Ui.Box("row", Ui.Text("Speed", "pr-tiny grow", Ui.Medium), Coloured(p.Pace ?? "no read", "pr-tiny-strong", Ui.Bold, paceColour)),
-                    Thin(PaceShare(p.Rollout), paceColour)),
-                Ui.Button("Dismiss", CloseResult, "btn btn-ghost pr-dismiss"));
-            card.RegisterCallback<ClickEvent>(e => e.StopPropagation()); // a tap on the card is not a tap outside it
-            _result = Ui.Box("modal-dim", card).OnBackdropTap(CloseResult);
-            _result.Face(Ui.Medium);
-            if (Sheet != null) _result.styleSheets.Add(Sheet);
-            (Root.parent ?? Root).Add(_result);
-            if (auto) _closing = _result.schedule.Execute(CloseResult).StartingIn(3000);
-        }
-
-        void CloseResult()
-        {
-            _closing?.Pause();
-            _closing = null;
-            if (_result == null) return;
-            _result.RemoveFromHierarchy();
-            _result = null;
+            // Entry: how a make went in and how far off the middle; the side a miss went by.
+            VisualElement entry = Ui.Box("pr-last-stat pr-last-stat-left grow", Ui.Caps("Entry", "caps"), Coloured(p.ResultText, "pr-last-value", Ui.Bold, p.Made ? Win : Red));
+            if (p.Made)
+            {
+                double off = Math.Abs(p.OffLine);
+                entry.Add(Ui.Text(off < 5 ? "Dead center" : off.ToString("0.0", CultureInfo.InvariantCulture) + "° " + (p.OffLine > 0 ? "right" : "left") + " of center", "pr-last-sub", Ui.Regular));
+            }
+            // Speed: where the ball would have stopped, against the hole.
+            VisualElement speed = Ui.Box("pr-last-stat grow", Ui.Caps("Speed", "caps"), Coloured(p.Pace ?? "No read", "pr-last-value", Ui.Bold, paceColour), Thin(PaceShare(p.Rollout), paceColour));
+            return Ui.Box("sheet-card pr-last",
+                Ui.Box("row", Ui.Caps("Last putt · " + p.Feet + "ft " + PracticePutt.BreakLabel(p.Tee), "caps grow"), Coloured(p.Grade ?? AppPutt.Grade(p.Score), "pr-last-grade", Ui.Bold, grade)),
+                Ui.Box("row pr-last-stats", entry, speed));
         }
 
         // ── Changing the tee ─────────────────────────────────────────────────

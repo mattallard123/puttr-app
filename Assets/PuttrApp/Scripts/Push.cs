@@ -160,6 +160,16 @@ namespace PuttrApp
             {
                 case "TOURNEY": case "TOURNAMENT": app.Push(new TournamentsScreen(app)); return;
                 case "COACH_REMINDER": app.ShowTabs("improve"); return;
+                // A Player wrote to Puttr Support: the ticket, for an admin (AdminSupport.cs).
+                case "SUPPORT_ADMIN":
+                    AdminSupport.Freshen(app, true);
+                    if (!Adm.IsAdmin(app.Profile)) return;
+                    if (J.Str(data, "ticketId").Length > 0) app.Push(new AdminTicketScreen(app, J.Str(data, "ticketId"))); else app.ShowTabs("admin");
+                    return;
+                // A reply from Puttr Support: its conversation (Support.cs).
+                case "SUPPORT":
+                    if (J.Str(data, "ticketId").Length > 0) app.Push(new SupportThreadScreen(app, J.Str(data, "ticketId"))); else Support.Load(() => app.Push(new HelpScreen(app)));
+                    return;
                 case "MP": app.Push(new LiveLobbyScreen(app)); return;
                 case "LEAGUE":
                     if (J.Str(data, "route") == "weekRecap" && J.Str(data, "seasonId").Length > 0 && int.TryParse(J.Str(data, "weekNumber"), out int week)) app.Push(new LeagueRecapScreen(app, J.Str(data, "seasonId"), week));

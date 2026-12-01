@@ -317,9 +317,46 @@ namespace PuttrArcade
             _topShade.gameObject.SetActive(_inGame && Upright);
         }
 
+        // puttr-app-2: a game with more than one camera (GameMode.ViewName) names the one in use on a pill under the
+        // pause button. A tap on it asks for the next (Arcade: "cam").
+        GameObject _viewPill;
+        Text _viewText;
+
+        /// <summary>Shows the camera pill with this name on it, or (null) takes it away.</summary>
+        public void SetView(string name)
+        {
+            if (name == null) { if (_viewPill != null) _viewPill.SetActive(false); return; }
+            if (_viewPill == null)
+            {
+                float wide = Sized(168f, 208f), tall = Sized(52f, 66f), under = Kind == Device.Tv ? 32f : 32f + _menuBuilt + 14f;
+                Image pill = Panel("Camera", _root, new Color(0.02f, 0.022f, 0.024f, 0.74f));
+                Place(pill.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-40, -under), new Vector2(wide, tall));
+                Image edge = Panel("Edge", pill.transform, new Color(1f, 1f, 1f, 0.12f));
+                edge.sprite = _outline;
+                Stretch(edge.rectTransform);
+                Text caption = Label("Caption", pill.transform, "CAMERA", _bold, (int)Sized(11, 13), new Color(1f, 1f, 1f, 0.55f), TextAnchor.UpperCenter);
+                Place(caption.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -7), new Vector2(wide, tall * 0.4f));
+                _viewText = Label("Name", pill.transform, "", _bold, (int)Sized(18, 22), Fg1, TextAnchor.LowerCenter);
+                Place(_viewText.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 7), new Vector2(wide, tall * 0.6f));
+                Tappable(pill, "cam");
+                _viewPill = pill.gameObject;
+            }
+            // Under the pause button, at its scale, wherever the layout has put it.
+            if (_menuRect != null)
+            {
+                var pill = (RectTransform)_viewPill.transform;
+                pill.localScale = _menuRect.localScale;
+                pill.anchoredPosition = new Vector2(_menuRect.anchoredPosition.x, _menuRect.anchoredPosition.y - (_menuRect.sizeDelta.y + 12f) * _menuRect.localScale.y);
+            }
+            _viewText.text = name;
+            _viewPill.SetActive(true);
+            _viewPill.transform.SetAsLastSibling();
+        }
+
         public void SetMenuButton(bool visible)
         {
             _inGame = visible;
+            if (!visible && _viewPill != null) _viewPill.SetActive(false);
             ShowTopShade();
             if (_menuButton == null) return;
             _menuButton.SetActive(visible);
@@ -433,10 +470,12 @@ namespace PuttrArcade
         static readonly Color TeeEmpty = new Color(0.43f, 0.45f, 0.46f, 1f), TeeFill = new Color(0.18f, 0.196f, 0.208f, 1f), TeeOn = Color.white; // the tee to putt from: white, as the app's TeeMarker (Matt, 2026-11-22)
 
         /// <summary>Show the big where-to-putt-from sign: feet, and tee 1 left, 2 center, 3 right.
-        /// feet 0 or less hides it. low puts it bottom left (puttr-app-2: Major League, across from its hit wheel).</summary>
-        public void SetTeeSign(int feet, int tee, bool low = false)
+        /// feet 0 or less hides it. low puts it bottom left (puttr-app-2: Major League, across from its hit wheel).
+        /// atTop (puttr-app-2, On Fire): upright, the chip goes at the top under the scoreboard, not low over the scene.</summary>
+        public void SetTeeSign(int feet, int tee, bool low = false, bool atTop = false)
         {
             _teeFeet = feet; _teeTee = tee;
+            if (feet > 0) _teeTop = atTop;
             if (feet <= 0) { if (_teeSign != null) _teeSign.SetActive(false); if (_teeChip != null) _teeChip.SetActive(false); if (_aimCard != null) _aimCard.SetActive(false); return; }
             ShowTeeChip();
             if (_teeSign == null)
@@ -534,6 +573,37 @@ namespace PuttrArcade
             ((RectTransform)_teeChip.transform).sizeDelta = new Vector2(24 + 3 * 52f + 10 + _teeChipFeet.preferredWidth + 26, 76);
             int t = Mathf.Clamp(_teeTee, 1, 3);
             for (int i = 0; i < 3; i++) { _teeChipDot[i].enabled = i == t - 1; _teeChipRing[i].enabled = i != t - 1; }
+            PlaceTeeChip();
+        }
+
+        bool _teeTop;
+        /// <summary>puttr-app-2: how far down the screen the app's own layer over an arcade game reaches, in pixels from
+        /// the top (a Versus match's score bug, which takes the logo's place). 0: nothing of the app's is there.</summary>
+        public static float AppTopPx;
+
+        // Low, in the middle, above the last putt's replay; or (On Fire) at the top, under the scoreboard and whatever
+        // the app has put there, where it is clear of the score the scene writes over the fire.
+        void PlaceTeeChip()
+        {
+            if (_teeChip == null) return;
+            var chip = (RectTransform)_teeChip.transform;
+            if (!_teeTop)
+            {
+                chip.anchorMin = chip.anchorMax = chip.pivot = new Vector2(0.5f, 0f);
+                chip.anchoredPosition = new Vector2(0f, 232f);
+                return;
+            }
+            float y = UnderScore();
+            if (AppTopPx > 0f)
+            {
+                float k = _canvas != null && _canvas.scaleFactor > 0f ? _canvas.scaleFactor : 1f;
+                var corners = new Vector3[4];
+                _root.GetWorldCorners(corners);
+                float rootTopPx = Screen.height - corners[1].y;   // the safe area's own drop from the top of the screen
+                y = Mathf.Min(y, -(AppTopPx - rootTopPx) / k - 10f);
+            }
+            chip.anchorMin = chip.anchorMax = chip.pivot = new Vector2(0.5f, 1f);
+            chip.anchoredPosition = new Vector2(0f, y);
         }
 
         /// <summary>puttr-app-2, upright: how far down the top stack ends (the logo row, then the scoreboard), from the top of the safe area.</summary>
@@ -567,6 +637,7 @@ namespace PuttrArcade
             if (_teeSign != null && _teeSign.activeSelf && Upright) _teeSign.SetActive(false);
             if (_teeChip != null && !Upright && _teeChip.activeSelf) { _teeChip.SetActive(false); if (_teeSign != null && _teeFeet > 0) _teeSign.SetActive(true); }
             if (_teeChip != null && Upright && !_teeChip.activeSelf && _teeFeet > 0 && _teeSign != null) ShowTeeChip();
+            if (_teeChip != null && _teeChip.activeSelf && _teeTop) PlaceTeeChip();   // the top stack moves (a scoreboard built late, the app's bug)
             float under = Upright ? UnderScore() : 0f;
             if (_aimCard != null)
             {
@@ -1263,6 +1334,10 @@ namespace PuttrArcade
         Image _homeBubble;
         RawImage _homeIcon;
         RectTransform _homeChips, _brand;
+        bool _brandHidden;
+        /// <summary>puttr-app-2: the logo and game name, top left. Off while the app puts something of its own there
+        /// (a Versus match's score bug: this HUD draws over the app's layer, so the two cannot share the place).</summary>
+        public void ShowBrand(bool on) { _brandHidden = !on; if (_brand != null) _brand.gameObject.SetActive(on); }
 
         // A wash of black that fades out across the screen, so words on the left
         // stay sharp over whatever game is showing behind them.
@@ -2132,6 +2207,7 @@ namespace PuttrArcade
             bool up = Upright;
             if (_brand != null)
             {
+                _brand.gameObject.SetActive(!_brandHidden);
                 Place(_brand, new Vector2(0, 1), new Vector2(0, 1), up ? new Vector2(20, -14) : new Vector2(40, -36), new Vector2(420, 56));
                 _brand.localScale = Vector3.one * TopRowScale;
             }

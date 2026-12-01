@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """text.py <W> <H> <out.png> key=value...   a transparent reel text card (text.html), W x H pixels.
-keys: h k a size c sub (see text.html)."""
+keys: h k a size c sub live foot (see text.html)."""
 import sys, subprocess, urllib.parse, pathlib, tempfile
 from PIL import Image
 W, H, out = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]

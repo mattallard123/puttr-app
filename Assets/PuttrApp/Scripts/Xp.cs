@@ -67,6 +67,15 @@ namespace PuttrApp
             return number;
         }
 
+        /// <summary>The rank by name ("ROOKIE") on the rank's colour: the profile header's badge, under the home town.</summary>
+        public static VisualElement NameBadge(int level)
+        {
+            Label name = Ui.Caps(RankName(level), "xp-badge xp-badge-name");
+            name.style.backgroundColor = Colour(level);
+            name.style.color = Ink(level);
+            return name;
+        }
+
         /// <summary>A 2 px ring of the rank's colour round an avatar.</summary>
         public static void Ring(VisualElement avatar, int level)
         {
@@ -175,10 +184,14 @@ namespace PuttrApp
             bool named = !string.IsNullOrEmpty(userGameId) && userGameId != "0" && !Api.IsLocal(userGameId);
             // unpaid: a page with no one saved game to name (a quest stage, a Tracks round) asks for whatever is unpaid (game 0).
             if (!named && !unpaid && !Fixtures.On) return;
-            Claim(app, into, named ? userGameId : "0", levelled, true);
+            if (HostMode.On || (!Fixtures.On && string.IsNullOrEmpty(Auth.Uid))) return;
+            // The page is up before the game's score is saved (Matt, 2026-11-30: straight to game over): a placeholder
+            // holds the panel's place until the API has answered, and goes if the game paid nothing.
+            into.Add(Skeleton.Card(88f));
+            Claim(app, into, named ? userGameId : "0", levelled, 2);
         }
 
-        static void Claim(App app, VisualElement into, string userGameId, Action<int> levelled, bool again)
+        static void Claim(App app, VisualElement into, string userGameId, Action<int> levelled, int again)
         {
             // (Under -app2Fixture the made-up answer is drawn whatever the game's id, so the panel can be checked from a script.)
             if (HostMode.On) return;
@@ -187,12 +200,13 @@ namespace PuttrApp
             {
                 object reply = J.First(data);
                 List<object> awards = J.List(J.Get(reply, "awards"));
-                if (reply == null) return;
+                if (reply == null) { into.Clear(); return; }
                 if (awards.Count == 0)
                 {
-                    // Nothing yet: what the game saves last (a quest's stars, a League score) may still be on its way.
-                    // Asked once more a moment later, while the page is still up.
-                    if (again) into.schedule.Execute(() => { if (into.panel != null) Claim(app, into, userGameId, levelled, false); }).StartingIn(2000);
+                    // Nothing yet: the game's score, or what it saves last (a quest's stars, a League score), may still
+                    // be on its way. Asked again a moment later, twice at most, while the page is still up.
+                    if (again > 0) into.schedule.Execute(() => { if (into.panel != null) Claim(app, into, userGameId, levelled, again - 1); }).StartingIn(2000);
+                    else into.Clear();
                     return;
                 }
                 long before = (long)J.Num(reply, "before"), after = (long)J.Num(reply, "after");
@@ -202,7 +216,7 @@ namespace PuttrApp
                 into.Clear();
                 into.Add(PanelFor(app, awards, before, after));
                 if (Level(after) > Level(before)) levelled?.Invoke(Level(after));
-            }, _ => { }));
+            }, _ => into.Clear()));
         }
 
         public static VisualElement PanelFor(App app, List<object> awards, long before, long after)
@@ -241,6 +255,8 @@ namespace PuttrApp
             long xp = Xp.Mine.Value;
             int level = Xp.Level(xp), mine = Xp.Rank(level);
             _body.Add(Ui.Box("pad", Xp.LevelCard(xp, true, null)));
+            // Where the XP came from: every game and what it paid (XpLogScreen).
+            _body.Add(Ui.Box("pad", Rows.Card(Rows.Row("ListNumbers", "XP history", () => _app.Push(new XpLogScreen(_app))))).Margin(12));
 
             _body.Add(Ui.Section("The ranks"));
             VisualElement ranks = Ui.Box("glass set-card");
@@ -278,6 +294,92 @@ namespace PuttrApp
                 block.Add(Ui.Box("set-row", words, Ui.Num(Xp.Number((long)J.Num(rule, "xp")), "num-20")));
             }
             Close(block);
+        }
+
+        void Close(VisualElement block)
+        {
+            if (block == null || block.childCount == 0) return;
+            block[block.childCount - 1].AddToClassList("set-row-last");
+            _body.Add(Ui.Box("pad", block));
+        }
+    }
+
+    /// <summary>
+    /// XP history: how the Player earned their XP, newest first (GET /xp/log). A section a day; in it one row for each
+    /// game (or quest level, or online game) with what it paid under its name and the XP on the right. A game's row
+    /// opens that game. Everything from before levels is one row, as the backfill gives it.
+    /// </summary>
+    public sealed class XpLogScreen : AppScreen
+    {
+        readonly App _app;
+        readonly VisualElement _body;
+        readonly List<object> _entries = new List<object>();
+        string _next;
+        bool _loaded, _failed, _busy;
+
+        public XpLogScreen(App app)
+        {
+            _app = app;
+            Root = Page.Make(app, "XP history", out _body);
+            Draw();
+            Load();
+        }
+
+        void Load()
+        {
+            if (_busy) return;
+            _busy = true;
+            App.Run(Api.Get("/xp/log" + (_next != null ? "?before=" + _next : ""), data =>
+            {
+                object reply = J.First(data);
+                _entries.AddRange(J.List(J.Get(reply, "entries")));
+                _next = J.Get(reply, "next") == null ? null : J.Str(reply, "next");
+                _busy = false; _loaded = true;
+                Draw();
+            }, _ => { _busy = false; _failed = !_loaded; Draw(); }));
+        }
+
+        /// <summary>Today, Yesterday, a weekday within the week, then a date.</summary>
+        public static string Day(DateTime at, DateTime now)
+        {
+            CultureInfo inv = CultureInfo.InvariantCulture;
+            if (at.Date == now.Date) return "Today";
+            if (at.Date == now.Date.AddDays(-1)) return "Yesterday";
+            if (at.Date > now.Date.AddDays(-6) && at.Date < now.Date) return at.ToString("dddd", inv);
+            return at.ToString(at.Year == now.Year ? "ddd, MMM d" : "MMM d, yyyy", inv);
+        }
+
+        void Draw()
+        {
+            _body.Clear();
+            if (_failed) { _body.Add(Page.Note("Could not load your XP history. Check your connection and open this page again.")); return; }
+            if (!_loaded) { _body.Add(Page.Loading()); return; }
+            if (_entries.Count == 0) { _body.Add(Page.Note("No XP yet. Finish a game and it shows here with what it paid.")); return; }
+
+            string day = null;
+            VisualElement block = null;
+            DateTime now = DateTime.Now;
+            foreach (object e in _entries)
+            {
+                string d = Day(ProfileMath.Date(e, "at")?.ToLocalTime() ?? now, now);
+                if (d != day)
+                {
+                    Close(block);
+                    day = d;
+                    _body.Add(Ui.Section(day));
+                    block = Ui.Box("glass set-card");
+                }
+                var words = Ui.Box("grow set-words", Ui.Text(J.Str(e, "title", "Game"), "set-title", Ui.Bold));
+                var parts = new List<string>();
+                foreach (object p in J.List(J.Get(e, "parts"))) parts.Add(J.Str(p, "label"));
+                if (parts.Count > 0) words.Add(Ui.Text(string.Join("  ·  ", parts), "set-sub", Ui.Regular));
+                VisualElement row = Ui.Box("set-row", words, Ui.Num("+" + Xp.Number((long)J.Num(e, "xp")), "num-20 xp-log-value"));
+                string gameId = J.Str(e, "userGameId");
+                if (gameId.Length > 0 && gameId != "0") row.OnTap(() => _app.Push(new GameViewScreen(_app, gameId)));
+                block.Add(row);
+            }
+            Close(block);
+            if (_next != null) _body.Add(Ui.Box("pad", Ui.Secondary(_busy ? "..." : "Load more", Load)).Margin(12));
         }
 
         void Close(VisualElement block)

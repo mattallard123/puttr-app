@@ -139,7 +139,6 @@ namespace PuttrApp
             {
                 VisualElement card = Ui.Box("card", Ui.Text("RECOMMENDED DRILL", "caps caps-green", Ui.Bold), Ui.Text(drillWords, "sub", Ui.Regular).Margin(4));
                 if (drillType.ToUpperInvariant() == "TEMPO") card.Add(Ui.Box("", Ui.Text("Metronome", "body", Ui.Bold), Metronome.Pill()).Margin(12));
-                if (drillType.ToUpperInvariant() == "VIDEO") card.Add(Ui.Button("Camera setup", () => app.Push(new CameraSetupScreen(app)), "btn btn-ghost").Margin(12));
                 if (drillType.Length > 0 && J.Str(lesson, "drillPutts").Length > 2) card.Add(Ui.Button("Start drill", () => app.Games.PlayLessonDrill(lesson)));
                 body.Add(Ui.Box("pad", card).Margin(12));
             }

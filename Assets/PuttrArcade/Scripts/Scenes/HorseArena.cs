@@ -204,7 +204,9 @@ namespace PuttrArcade
         // The lane runs on toward the shooter past the free-throw line, and the mat's markings are laid in it as on the
         // real mat: a line for each distance, 3 ft nearest the hoop to 11 ft, and the Left, Center and Right tee spots
         // on each line (Left is the shooter's left, -x). The 7 ft line sits on the free-throw line.
-        public const float MatTop = 70f, MatStep = 24f, TeeOff = 56f, PaintEnd = -280f, MatHalf = 68f;
+        // puttr-app-2 (Matt, 2026-11-30): the paint runs on a little further and the spots start a little further from the hoop,
+        // so the half circle under it (where a called swish is shown) and the spots each have room.
+        public const float MatTop = 86f, MatStep = 24f, TeeOff = 56f, PaintEnd = -312f, MatHalf = 68f;
         public static float MatZ(int feet) => -(MatTop + (feet - 3) * MatStep);
         public static float TeeX(int tee) => tee == 1 ? -TeeOff : tee == 3 ? TeeOff : 0f;
 
@@ -281,11 +283,15 @@ namespace PuttrArcade
                 L(new Vector2(-LaneHalf, bl), new Vector2(-LaneHalf, ft), new Vector2(LaneHalf, ft), new Vector2(LaneHalf, bl));
                 // Free-throw circle: solid outside the lane, dashed inside it.
                 float flip = end > 0 ? 0f : 180f;
-                Strip(b, ArcPts(new Vector2(0, ft), 72f, flip - 90f, flip + 90f, 36), w, y);
-                for (int k = 0; k < 8; k++)
+                // puttr-app-2 (Matt, 2026-11-30): not at the end played on, where the home team's mark takes the circle's place.
+                if (end < 0)
                 {
-                    float a0 = flip + 90f + k * 22.5f + 4f;
-                    Strip(b, ArcPts(new Vector2(0, ft), 72f, a0, a0 + 12f, 4), w, y);
+                    Strip(b, ArcPts(new Vector2(0, ft), 72f, flip - 90f, flip + 90f, 36), w, y);
+                    for (int k = 0; k < 8; k++)
+                    {
+                        float a0 = flip + 90f + k * 22.5f + 4f;
+                        Strip(b, ArcPts(new Vector2(0, ft), 72f, a0, a0 + 12f, 4), w, y);
+                    }
                 }
                 // Restricted area: a 4 ft arc and short straights to the backboard.
                 float boardZ = rimZ + end * 15f;

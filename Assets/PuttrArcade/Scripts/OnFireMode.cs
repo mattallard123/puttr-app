@@ -89,7 +89,7 @@ namespace PuttrArcade
             if (_teeCaption != null) _teeCaption.transform.localPosition = new Vector3(-side, _stacked ? 27f : 19f, 0f);
         }
 
-        void TeeChip() { if (Arcade != null && Arcade.Hud != null) Arcade.Hud.SetTeeSign(_stacked && _feet > 0 ? _feet : 0, _tee); }
+        void TeeChip() { if (Arcade != null && Arcade.Hud != null) Arcade.Hud.SetTeeSign(_stacked && _feet > 0 ? _feet : 0, _tee, atTop: true); }
 
         const float UprightCaption = 6f;
         struct Caption { public TextMesh Text; public Vector3 Scale; public float Height; }
@@ -341,8 +341,9 @@ namespace PuttrArcade
 
         void NextPutt()
         {
-            _feet = FixedFeet >= MinFeet && FixedFeet <= MaxFeet ? FixedFeet : MinFeet + _rng.Next(MaxFeet - MinFeet + 1);
-            _tee = 1 + _rng.Next(3);
+            System.Random dice = PuttrArcade.Arcade.Deal(_rng);
+            _feet = FixedFeet >= MinFeet && FixedFeet <= MaxFeet ? FixedFeet : MinFeet + dice.Next(MaxFeet - MinFeet + 1);
+            _tee = 1 + dice.Next(3);
         }
 
         // puttr-app-2: the scene already says where to putt from, large. In the app the line along

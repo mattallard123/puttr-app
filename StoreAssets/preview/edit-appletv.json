@@ -18,8 +18,8 @@
    "size": 11.5
   },
   "games": {
-   "h": "40+ <em>games</em>",
-   "k": "On your mat",
+   "h": "Play <em>games</em>",
+   "k": "With your putter",
    "size": 12
   },
   "tracks": {
@@ -36,7 +36,7 @@
    "size": 16
   },
   "end": {
-   "c": "end",
+   "c": "end,endstore",
    "h": "The ultimate <em>putting experience</em>",
    "sub": "iPhone \u00b7 iPad \u00b7 Apple TV",
    "size": 9.5

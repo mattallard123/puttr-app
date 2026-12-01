@@ -574,7 +574,8 @@ namespace PuttrArcade
                 yield return new WaitForSecondsRealtime(0.5f);
                 team = Team;
                 index = PuttIndex;
-                yield return Throw(team, Rand(Inset, W - Inset), Rand(Inset, H - Inset), Radius);
+                // A smaller splat on Easy and a bigger one on Hard.
+                yield return Throw(team, Rand(Inset, W - Inset), Rand(Inset, H - Inset), Radius * (Arcade.PuttrSkill == Arcade.Easy ? 0.75f : Arcade.PuttrSkill == Arcade.Hard ? 1.25f : 1f));
                 hud.Banner("PUTTR  " + _pct[team] + "%", Standing, TeamColor(team), 1.6f);
                 hud.SetPip(team, index, Hud.Pip.Good);
                 hud.SetTotal(0, _pct[0]);

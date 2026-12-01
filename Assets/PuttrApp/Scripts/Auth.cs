@@ -204,6 +204,7 @@ namespace PuttrApp
         // iPhone: the SDK's token, kept here for a few minutes so each API call does not cross to native and back.
         static string _nativeToken;
         static long _nativeTokenAt;
+        const float NativeTokenWait = 8f;      // how long a call waits for the SDK's token before going with the last one
         const long NativeTokenSeconds = 240;   // by the clock, not the app's running time: a phone asleep for an hour must ask again
 
         public static IEnumerator Token(Action<string> got)
@@ -216,7 +217,19 @@ namespace PuttrApp
                 bool answered = false;
                 string token = null, error = null;
                 FirebaseNative.GetIdToken(false, (v, e) => { token = v; error = e; answered = true; });
-                while (!answered) yield return null;
+                // The SDK is given a few seconds, not for ever: every call in the app waits here first, and on
+                // 2026-11-26 nothing left the app for 55 s (a tournament page sat empty) until the answer came. With no
+                // answer the last token goes instead: good for an hour from when it was made, and if it has run out
+                // the API says so and the call fails as any other does.
+                float until = Time.realtimeSinceStartup + NativeTokenWait;
+                // (With no last token there is nothing to go with: wait on, as before, so a slow start is never a sign-out.)
+                while (!answered && (_nativeToken == null || Time.realtimeSinceStartup < until)) yield return null;
+                if (!answered)
+                {
+                    Perf.Note("firebase: no id token after " + NativeTokenWait + " s, using the last one");
+                    got(_nativeToken);
+                    yield break;
+                }
                 // The account is gone for good: back to the sign-in screen. Anything else (no network) is not a sign-out.
                 if (error == "ERROR_NO_USER" || error == "ERROR_USER_NOT_FOUND" || error == "ERROR_USER_DISABLED" || error == "ERROR_USER_TOKEN_EXPIRED" || error == "ERROR_INVALID_USER_TOKEN")
                 {

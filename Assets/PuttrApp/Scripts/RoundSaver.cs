@@ -167,7 +167,7 @@ namespace PuttrApp
         {
             if (GameIds.TryGetValue(_gameType, out string known)) { _gameId = _gameId ?? known; Flush(); yield break; }
             // The unpublished rows (the arcade extras, the sensor games) are never listed by the API: this app has their ids.
-            object local = ArcadeExtras.All.Find(g => J.Str(g, "gameType") == _gameType) ?? SensorGames.All.Find(g => J.Str(g, "gameType") == _gameType);
+            object local = ArcadeExtras.All.Find(g => J.Str(g, "gameType") == _gameType) ?? SensorGames.All.Find(g => J.Str(g, "gameType") == _gameType) ?? (_gameType == MiniGolf.GameType ? MiniGolf.Row : null);
             if (local != null) { GameIds[_gameType] = J.Str(local, "id"); _gameId = _gameId ?? GameIds[_gameType]; Flush(); yield break; }
             long status = 0;
             string text = null;

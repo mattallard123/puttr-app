@@ -141,7 +141,9 @@ namespace PuttrApp
             {
                 string key = KeyOf(e.direction);
                 if (key == null) return;
+                if (_editing != null && (key == "left" || key == "right")) return;   // the caret's, while typing with keys
                 e.StopImmediatePropagation(); stage.focusController?.IgnoreEvent(e);
+                if (_editing != null) { EndEdit(); return; }
                 if (RemoteBusy != null && RemoteBusy())
                 {
                     if (Trace) Debug.Log("[remote] nav " + key + " not taken (swipe in hand)");
@@ -154,11 +156,13 @@ namespace PuttrApp
             stage.RegisterCallback<NavigationSubmitEvent>(e =>
             {
                 e.StopImmediatePropagation(); stage.focusController?.IgnoreEvent(e);
+                if (_editing != null) { EndEdit(); return; }
                 if (!Taken("ok", fromNav: true)) { _return = null; Submit(); }
             }, TrickleDown.TrickleDown);
             stage.RegisterCallback<NavigationCancelEvent>(e =>
             {
                 e.StopImmediatePropagation(); stage.focusController?.IgnoreEvent(e);
+                if (_editing != null) { EndEdit(); return; }
                 if (!Taken("back", fromNav: true)) { _return = null; Back(); }
             }, TrickleDown.TrickleDown);
         }
@@ -182,7 +186,9 @@ namespace PuttrApp
         /// </summary>
         static bool Taken(string key, bool fromNav)
         {
-            if (_keyboard != null) return true;   // the TV's keyboard has the remote
+            // The TV's keyboard has the remote, and for a moment after it goes: the click on Done (or Menu, to leave
+            // it) also reaches the app, and would open the keyboard again (or go back a screen).
+            if (_keyboard != null || Time.unscaledTime - _keyboardGone < 0.4f) return true;
             float now = Time.unscaledTime;
             if (fromNav)
             {
@@ -258,7 +264,13 @@ namespace PuttrApp
         {
             if (!On || _stage?.panel == null) return;
             while (Script.Count > 0 && Time.realtimeSinceStartup >= Script.Peek().at) Press(Script.Dequeue().key);
+            AdoptFields();
             Typing();
+            if (_editing != null)
+            {
+                if (_editing.panel != null && _stage.focusController.focusedElement is VisualElement at && _editing.Contains(at)) return;
+                Lock(_editing); _editing = null;   // the typing ended some other way (the field went, or lost the focus)
+            }
             Return();
             Glide();
             if (_auditPath != null && Time.realtimeSinceStartup >= _auditAt) { string path = _auditPath; _auditPath = null; System.IO.File.WriteAllText(path, Audit()); }
@@ -293,6 +305,7 @@ namespace PuttrApp
         public static void Press(string key)
         {
             if (Taken(key, fromNav: false)) return;
+            if (_editing != null) { if (key != "left" && key != "right") EndEdit(); return; }
             _return = null; _auto = null;
             switch (key)
             {
@@ -341,15 +354,21 @@ namespace PuttrApp
 
         // Only what can be seen can take the focus (Apple's rule), but a list scrolls: what a scroller hides is
         // within reach when the focus is in that scroller and the move is along the way it scrolls.
-        static bool InReach(VisualElement c, VisualElement current, bool vertical)
+        // far: also what a scroller that scrolls this way hides from a focus outside it (a page whose only targets are
+        // further down than the screen shows: the way to them is still down).
+        static bool InReach(VisualElement c, VisualElement current, bool vertical, bool far = false)
         {
             Rect r = c.worldBound;
+            bool carried = false;   // both sit in a scroller that scrolls this way: the move is along it, whatever is outside it
             for (VisualElement p = c.parent; p != null; p = p.parent)
             {
                 if (!(p is ScrollView sv)) continue;
                 Rect view = sv.contentViewport.worldBound;
                 if (view.width <= 0f || view.height <= 0f || float.IsNaN(view.x)) continue;
-                if (view.Overlaps(r)) continue;
+                bool along = Scrolls(sv, vertical);
+                if (along && sv.Contains(current)) { carried = true; continue; }
+                if (view.Overlaps(r) || carried) continue;
+                if (far && along) continue;
                 if (!sv.Contains(current)) return false;
                 // Along the way it scrolls, or beside a focus that is itself out of sight there (the same hidden row).
                 if (!Scrolls(sv, vertical) && view.Overlaps(current.worldBound)) return false;
@@ -373,6 +392,19 @@ namespace PuttrApp
             VisualElement best = Next(current, all, direction);
             // A warning, not a log: release builds print warnings to the console, which is what a scripted check reads.
             if (Logging) Debug.LogWarning("[tv] move " + direction + " from " + Name(current) + " " + current.worldBound + " to " + (best != null ? Name(best) + " " + best.worldBound : "nothing") + " of " + all.Count);
+            // Up and down also turn the page: with nothing that way, or with the next target more than half a screen
+            // out of sight (a long read between two buttons), the page scrolls a step and the focus waits.
+            if (direction == NavigationMoveEvent.Direction.Up || direction == NavigationMoveEvent.Direction.Down)
+            {
+                bool down = direction == NavigationMoveEvent.Direction.Down;
+                if (best == null) { Page(Pager(current), down); return true; }
+                ScrollView over = Pager(best, false);
+                if (over != null)
+                {
+                    Rect view = over.contentViewport.worldBound, r = best.worldBound;
+                    if ((down ? r.yMin - view.yMax : view.yMin - r.yMax) > view.height * 0.5f && Page(over, down)) return true;
+                }
+            }
             if (best == null) return true;   // nothing that way: the focus stays where it is
             _trailFrom = current; _trailTo = best; _trailWay = direction;
             Focus(best);
@@ -418,8 +450,41 @@ namespace PuttrApp
             // Off a path there is often nothing straight that way (its stops are scattered over a map): the nearest
             // thing in that half of the screen, so every stop has a way off the path.
             if (pick < 0 && link != null && vertical) pick = Pick(from, rects, ranks, direction, true);
+            // Still nothing up or down: what the page's scroller has out of sight that way.
+            if (pick < 0 && link == null && vertical)
+            {
+                for (int i = 0; i < all.Count; i++) rects[i] = all[i] == current || !InReach(all[i], current, true, true) ? Rect.zero : all[i].worldBound;
+                pick = Pick(from, rects, ranks, direction);
+            }
             VisualElement best = pick < 0 || all[pick] == current ? null : all[pick];
             if (best == null) return null;
+            // Up and down skip no row on the way. A row whose one target sits off to the side (a card with its button
+            // at the far end) is out of the beam, and the pick was the row after it: if a target lies wholly between
+            // the focus and the pick, in a row that crosses the beam, the move stops there first. (A panel beside the
+            // column the focus is in does not cross the beam, so its rows are never taken this way.)
+            if (vertical && link == null)
+            {
+                bool down = direction == NavigationMoveEvent.Direction.Down;
+                Rect to = best.worldBound;
+                float nearest = float.MaxValue;
+                for (int i = 0; i < all.Count; i++)
+                {
+                    Rect r = rects[i];
+                    if (r.width <= 0f || ranks[i] != ranks[pick] || all[i] == best) continue;
+                    float ahead = down ? r.yMin - from.yMax : from.yMin - r.yMax;
+                    if (ahead < -1f || (down ? r.yMax > to.yMin + 1f : r.yMin < to.yMax - 1f)) continue;
+                    bool onTheWay = false;
+                    for (VisualElement row = all[i].parent; row != null && !row.Contains(current); row = row.parent)
+                    {
+                        Rect w = row.worldBound;
+                        if (float.IsNaN(w.x) || (down ? w.yMin < from.yMax - 1f || w.yMax > to.yMin + 1f : w.yMax > from.yMin + 1f || w.yMin < to.yMax - 1f)) break;
+                        if (Gap(from.xMin, from.xMax, w.xMin, w.xMax) <= 0f) { onTheWay = true; break; }
+                    }
+                    if (!onTheWay) continue;
+                    float score = ahead * 4f + Gap(from.xMin, from.xMax, r.xMin, r.xMax);
+                    if (score < nearest) { nearest = score; best = all[i]; }
+                }
+            }
             // Onto a path from outside it: its stop that is marked as the way in (a map's picked stage).
             if (link == null && Links.TryGetValue(best, out Link onto))
                 foreach (VisualElement c in all)
@@ -499,7 +564,7 @@ namespace PuttrApp
 
         static bool Logging => Script.Count > 0 || _scripted;
         static bool _scripted;
-        static string Name(VisualElement e) => e == null ? "null" : (e.Q<Label>()?.text ?? e.name ?? e.GetType().Name);
+        static string Name(VisualElement e) => e == null ? "null" : e is TextField f ? "field: " + (f.textEdition.placeholder ?? "") : (e.Q<Label>()?.text ?? e.name ?? e.GetType().Name);
 
         /// <summary>Puts the remote's focus here (a screen that redraws keeps the Player where they were).</summary>
         public static void FocusOn(VisualElement e) { if (On && e != null) Focus(e); }
@@ -548,6 +613,36 @@ namespace PuttrApp
             if (Scrolls(sv, false)) to.x = RevealAt(to.x, view.width, content.width, r.xMin - content.xMin, r.xMax - content.xMin, RevealPad);
             if ((to - now).sqrMagnitude < 0.25f) { Glides.Remove(sv); return; }
             Glides[sv] = to;
+        }
+
+        // The scroller a press up or down turns: the innermost one round `e` that scrolls that way (and has more than
+        // it shows), else, when asked, the biggest such on the screen.
+        static ScrollView Pager(VisualElement e, bool orBiggest = true)
+        {
+            for (VisualElement p = e?.parent; p != null; p = p.parent)
+                if (p is ScrollView sv && Scrolls(sv, true) && sv.contentContainer.worldBound.height > sv.contentViewport.worldBound.height + 1f) return sv;
+            if (!orBiggest) return null;
+            ScrollView best = null;
+            float most = 0f;
+            (TopModal() ?? _stage).Query<ScrollView>().ForEach(sv =>
+            {
+                if (!Scrolls(sv, true) || !Shown(sv)) return;
+                Rect view = sv.contentViewport.worldBound;
+                float area = view.width * view.height;
+                if (area > most && sv.contentContainer.worldBound.height > view.height + 1f) { most = area; best = sv; }
+            });
+            return best;
+        }
+
+        static bool Page(ScrollView sv, bool down)
+        {
+            if (sv == null) return false;
+            float view = sv.contentViewport.worldBound.height, max = Mathf.Max(0f, sv.contentContainer.worldBound.height - view);
+            Vector2 at = Glides.TryGetValue(sv, out Vector2 going) ? going : sv.scrollOffset;
+            float to = Mathf.Clamp(at.y + (down ? view : -view) * 0.6f, 0f, max);
+            if (Mathf.Abs(to - at.y) < 1f) return false;
+            Glides[sv] = new Vector2(at.x, to);
+            return true;
         }
 
         static void Glide()
@@ -697,11 +792,74 @@ namespace PuttrApp
         }
 
         // ── Typing ───────────────────────────────────────────────────────────
-        // A text field is no remote target (its focus is the caret's, and a TV has no keys). Where a TV needs a few
-        // typed words (a guest's name), TextEntry shows them in a box the remote can reach; OK opens the TV's own keyboard.
+        // A TV has no keys, and a text field's own focus is the caret's: left to itself a field cannot be reached with
+        // the remote, and one that is given the focus by its screen opens the TV's keyboard, then loses the focus to
+        // the nearest remote target and the keyboard goes again. So on a TV every text field is taken over as it comes
+        // on the screen (AdoptFields): the field is one remote target like a button, and OK on it opens the TV's own
+        // keyboard with its words; Done puts them in the field. Where there is no such keyboard (the web build, a
+        // desktop window with -app2Tv) OK lets the field be typed in with real keys until up, down, OK or Back.
 
         static TouchScreenKeyboard _keyboard;
         static Action<string> _typed;
+        static TextField _editing;
+        static float _keyboardGone = -9f;
+
+        /// <summary>The TV's own keyboard is on the screen: the remote is its, not the app's.</summary>
+        public static bool KeyboardUp => _keyboard != null;
+        static readonly ConditionalWeakTable<TextField, object> Fields = new ConditionalWeakTable<TextField, object>();
+        static readonly List<TextField> FieldsNow = new List<TextField>();
+
+        static void AdoptFields()
+        {
+            FieldsNow.Clear();
+            _stage.Query<TextField>().ToList(FieldsNow);
+            foreach (TextField field in FieldsNow)
+            {
+                if (Fields.TryGetValue(field, out _)) continue;
+                Fields.Add(field, null);
+                TextField f = field;
+                bool had = f.focusController?.focusedElement is VisualElement at && f.Contains(at);
+                Lock(f);
+                Tappable(f, () => Type(f));
+                if (had) Focus(f);   // its screen had already put the caret in it: the remote's focus stays on it
+            }
+        }
+
+        // The field takes the focus as one element; nothing inside it does (no caret, no keyboard of its own).
+        static void Lock(TextField f)
+        {
+            f.delegatesFocus = false;
+            f.Query<VisualElement>().ForEach(inner => { if (inner != f) inner.focusable = false; });
+        }
+
+        static void Type(TextField f)
+        {
+            if (_keyboard != null || f.isReadOnly) return;
+            if (TouchScreenKeyboard.isSupported)
+            {
+                _keyboard = TouchScreenKeyboard.Open(f.value ?? "", f.keyboardType, !f.isPasswordField, f.multiline, f.isPasswordField, false, f.textEdition.placeholder ?? "");
+                _typed = text =>
+                {
+                    text = text ?? "";
+                    if (f.maxLength > 0 && text.Length > f.maxLength) text = text.Substring(0, f.maxLength);
+                    if (f.panel != null) f.value = text;
+                };
+                return;
+            }
+            _editing = f;
+            f.Query<VisualElement>().ForEach(inner => { if (inner is TextElement) inner.focusable = true; });
+            f.delegatesFocus = true;
+            f.Focus();
+        }
+
+        static void EndEdit()
+        {
+            TextField f = _editing;
+            _editing = null;
+            if (f == null) return;
+            Lock(f);
+            if (f.panel != null) Focus(f);
+        }
 
         /// <summary>This TV has a keyboard to type with (Apple TV, Android TV): use TextEntry in place of a text field.</summary>
         public static bool CanType => On && TouchScreenKeyboard.isSupported;
@@ -728,6 +886,7 @@ namespace PuttrApp
             if (status == TouchScreenKeyboard.Status.Visible) return;
             if (status == TouchScreenKeyboard.Status.Done) _typed?.Invoke(_keyboard.text);
             _keyboard = null; _typed = null;
+            _keyboardGone = Time.unscaledTime;
         }
 
         // Everything that can take focus now: in the top sheet if one is open, else on the screen; shown, not hidden.

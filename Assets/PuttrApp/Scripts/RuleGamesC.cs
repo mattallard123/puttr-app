@@ -118,8 +118,11 @@ namespace PuttrApp
         protected override Shot Take(AppPutt.Verdict v)
         {
             if (!v.Made) return Call(0, false, "MISS");
-            if (!v.HasEntry || Math.Abs(v.Entry) > 90) return Call(0, false, "BACK DOOR");
-            int door = DoorFor(v.Entry), called = _calls[Index];
+            // The doors are measured from the entry a perfect putt from the dealt tee makes, not from the middle of the
+            // hole as the camera sees it (Matt, 2026-11-30): from a side tee the front door is where that tee's line goes in.
+            double off = v.Entry - AppPutt.TeeEntry(Feet, Tee);
+            if (!v.HasEntry || Math.Abs(off) > 90) return Call(0, false, "BACK DOOR");
+            int door = DoorFor(off), called = _calls[Index];
             if (door == called) { Score[P] += 10; return Call(10, true, Labels[_level][called] + "!", "Through the called door"); }
             Score[P] += 2;
             return Call(2, false, "WRONG DOOR", "In through " + Labels[_level][door].ToLowerInvariant() + ", called " + Labels[_level][called].ToLowerInvariant());
@@ -158,7 +161,9 @@ namespace PuttrApp
         {
             if (v.Made)
             {
-                bool low = Tee == 1 ? v.Entry >= 18 : v.Entry <= -18;
+                // High and low are either side of the tee's own line (Matt, 2026-11-30), not of the hole's middle.
+                double off = v.HasEntry ? v.Entry - AppPutt.TeeEntry(Feet, Tee) : 0;
+                bool low = Tee == 1 ? off >= 18 : off <= -18;
                 if (low) { _low++; return Call(0, false, "LOW SIDE", "Made it, but from below."); }
                 _makes++; Score[P] += Feet;
                 return Call(Feet, true, "+" + Feet, "Made from the high side");
@@ -365,9 +370,11 @@ namespace PuttrApp
         protected override Shot Take(AppPutt.Verdict v)
         {
             if (!v.Made) return Call(0, false, "MISS");
-            if (!v.HasEntry || Math.Abs(v.Entry) > 90) return Call(0, false, "BACK DOOR");
-            if (Math.Abs(v.Entry) > Half) return Call(0, false, "TOO FAR ROUND", "Outside the parts");
-            int s = SectorFor(v.Entry);
+            // The parts are laid out round the entry a perfect putt from the dealt tee makes (Matt, 2026-11-30).
+            double off = v.Entry - AppPutt.TeeEntry(Feet, Tee);
+            if (!v.HasEntry || Math.Abs(off) > 90) return Call(0, false, "BACK DOOR");
+            if (Math.Abs(off) > Half) return Call(0, false, "TOO FAR ROUND", "Outside the parts");
+            int s = SectorFor(off);
             if (_got[P][s]) return Call(0, false, "AGAIN", "Already have that part");
             _got[P][s] = true;
             int pts = Points;

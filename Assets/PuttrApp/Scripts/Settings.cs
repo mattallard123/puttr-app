@@ -94,7 +94,15 @@ namespace PuttrApp
             knob.AddToClassList("switch-knob");
             VisualElement track = Ui.Box(on ? "switch switch-on" : "switch", knob);
             bool state = on;
-            track.OnTap(() => { state = !state; track.EnableInClassList("switch-on", state); flip(state); });
+            void Flip() { state = !state; track.EnableInClassList("switch-on", state); flip(state); }
+            track.OnTap(Flip);
+            // On a TV the row the switch sits in is the remote's target (the switch alone is a small thing at the far
+            // end of its row, and most presses pass it by): OK anywhere on the row flips it.
+            if (Tv.On) track.RegisterCallback<AttachToPanelEvent>(_ =>
+            {
+                VisualElement row = track.parent;
+                if (row != null && !row.ClassListContains("tv-focus")) Tv.Tappable(row, Flip);
+            });
             return track;
         }
     }
@@ -140,7 +148,8 @@ namespace PuttrApp
             header.AddToClassList("page-column");
             top.Add(header);
             VisualElement help = Ui.Box("page-viewport set-help", Ui.Box("page-column pad",
-                Ui.Box("glass row set-help-card", Ui.Text("Need help?", "set-title grow", Ui.Bold), Ui.IconButton("ChatCircle", "Chat", () => app.Push(new CaddieScreen(app))))));
+                Ui.Box("glass row set-help-card", Ui.Text("Need help?", "set-title", Ui.Bold), Support.Dot(), Ui.Box("grow"), Ui.IconButton("ChatCircle", "Chat", () => Support.Open(app)))));
+            Support.Freshen();
             help.style.paddingBottom = app.SafeInsets().y + 12f;
             Root = Ui.Box("screen pinned-page", top, scroll, help);
             Tools();
@@ -459,9 +468,13 @@ namespace PuttrApp
         string _host;
         Texture2D _snapshot;
 
-        public WifiScreen(App app)
+        readonly string _ticket;   // a Support conversation waiting for a camera check, or null (from Settings)
+
+        /// <param name="ticket">A Support conversation the camera check goes into (SupportThreadScreen's "Send camera check").</param>
+        public WifiScreen(App app, string ticket = null)
         {
             _app = app;
+            _ticket = ticket;
             _status = new VisualElement(); _body = new VisualElement();
             _ssid = Field("Network name", false);
             _password = Field("Password", true);
@@ -594,13 +607,26 @@ namespace PuttrApp
             string version = Green.Console.Bluetooth.Version ?? Green.Console.Version;
             if (!string.IsNullOrEmpty(version)) form.Add(new MultipartFormDataSection("greenVersion", version));
             if (!string.IsNullOrEmpty(_ssid.value)) form.Add(new MultipartFormDataSection("ssid", _ssid.value));
-            using (UnityWebRequest post = UnityWebRequest.Post(Config.ApiUrl + "/green/supportTicket", form))
+            // Into a Support conversation (Support.cs): the one that asked for it, or a new one for this camera check.
+            string ticket = _ticket;
+            if (ticket == null)
+            {
+                bool answered = false;
+                yield return Api.Post("/support/tickets", new Dictionary<string, object> { { "source", "camera_check" }, { "context", PuttrApp.Support.Context() } },
+                    data => { answered = true; ticket = J.Str(J.Get(data, "ticket"), "id"); }, _ => answered = true);
+                if (!answered || string.IsNullOrEmpty(ticket)) { _app.Toast("Could not reach Puttr Support. Try again."); yield break; }
+            }
+            using (UnityWebRequest post = UnityWebRequest.Post(Config.ApiUrl + "/support/ticket/" + ticket + "/cameraCheck", form))
             {
                 if (token != null) post.SetRequestHeader("Authorization", "Bearer " + token);
                 post.timeout = 30;
                 yield return post.SendWebRequest();
-                _app.Toast(post.result == UnityWebRequest.Result.Success ? "Support ticket created. We'll be in touch by email." : "Could not send it. Try again.");
+                if (post.result != UnityWebRequest.Result.Success) { _app.Toast("Could not send it. Try again."); yield break; }
             }
+            _app.Toast("Sent to Puttr Support.");
+            PuttrApp.Support.Load();
+            if (_ticket != null) _app.Pop();                       // back to the conversation that asked
+            else _app.Push(new SupportThreadScreen(_app, ticket)); // the reply will arrive there
         }
 
         void Send()

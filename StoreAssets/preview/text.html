@@ -1,7 +1,7 @@
 <!doctype html>
 <html><head><meta charset="utf-8">
 <!-- A reel text card on a transparent ground (rendered by text.py). Query: h (headline, <em> = accent), k (kicker),
-     a (accent), s (size in vw), c (classes: logo | logoapp | end | low | lowmid | high: high keeps clear of the caption a reel puts over the bottom). -->
+     a (accent), s (size in vw), c (classes: logo | logofull | appfull | logoapp | logoappin | end | low | lowmid | high: high keeps clear of the caption a reel puts over the bottom). -->
 <style>
 @font-face{font-family:M;src:url(../screenshots/Montserrat-Bold.ttf);font-weight:700}
 @font-face{font-family:M;src:url(../screenshots/Montserrat-Medium.ttf);font-weight:500}
@@ -13,6 +13,10 @@ body.high #wrap{justify-content:flex-start;padding-top:11vh}
 body.lowmid #wrap{justify-content:flex-end;padding-bottom:18vh}
 #blk{display:flex;flex-direction:column;align-items:center}
 /* band: a dark strip the width of the frame behind the words, for text over the app's own screens */
+/* box: a see-through black box, rounded, around the words, for text over full-screen game play */
+body.box #blk{width:fit-content;max-width:94vw;background:rgba(0,0,0,.6);padding:2.4vh 6vw 2.8vh;border-radius:3.2vw}
+body.box.logofull #blk{padding:3.4vh 5vw}
+body.box.logofull #logo{width:80vw}
 body.band #blk{width:100vw;padding:3.2vh 0 3.6vh;background:linear-gradient(180deg,rgba(6,8,7,0) 0,rgba(6,8,7,.86) 22%,rgba(6,8,7,.86) 78%,rgba(6,8,7,0) 100%)}
 .kicker{display:inline-flex;align-items:center;gap:1.2vw;font-weight:700;font-size:calc(var(--s)*.22);letter-spacing:.42em;text-transform:uppercase;color:var(--a);margin-bottom:1.6vh;
   text-shadow:0 .3vw 1.6vw rgba(0,0,0,.9)}
@@ -28,16 +32,38 @@ body.logo h1,body.logo .kicker{display:none}
 body.logoapp #logo{display:block;height:calc(var(--s)*.9);margin-bottom:1.2vh}
 body.logoapp .kicker{display:none}
 body.logoapp h1{font-size:calc(var(--s)*1.05);letter-spacing:.06em}
-body.end #logo{height:calc(var(--s)*.55);margin-bottom:3vh}
-body.end h1{font-size:calc(var(--s)*.62)}
+/* logoappin: APP beside the logo, on one line ("PUTTR APP"); the logo-only step hides APP but keeps its room */
+body.logoappin #blk{flex-direction:row;align-items:center;gap:3.2vw}
+body.logoappin #logo{display:block;height:calc(var(--s)*.9)}
+body.logoappin .kicker{display:none}
+body.logoappin h1{font-size:calc(var(--s)*1.12);line-height:1;letter-spacing:.04em}
+/* logofull / appfull: PUTTR logo alone, then APP alone, each centred at full width */
+body.logofull #logo{display:block;width:88vw;height:auto}
+body.logofull .kicker,body.logofull h1{display:none}
+body.appfull #logo,body.appfull .kicker{display:none}
+body.appfull h1{font-size:17vw;line-height:1;letter-spacing:.02em;transform:skewX(-9deg)}
+body.end #logo{width:64vw;height:auto;margin-bottom:4vh}
+body.end h1{font-size:11.2vw}   /* the size of the reel's other centre text ("Your putting…") */
+body.end .sub{font-size:3.6vw;margin-top:3.4vh}
+/* endstore: the store previews' (App Store, Apple TV, Play) end card, sized by --s as before the reel's end card grew */
+body.end.endstore #logo{width:auto;height:calc(var(--s)*.55);margin-bottom:3vh}
+body.end.endstore h1{font-size:calc(var(--s)*.62)}
+body.end.endstore .sub{font-size:calc(var(--s)*.2);margin-top:2.4vh}
 .sub{margin-top:2.4vh;font-weight:500;font-size:calc(var(--s)*.2);letter-spacing:.3em;text-transform:uppercase;color:rgba(255,255,255,.85);text-shadow:0 .2vw 1vw #000}
 .sub:empty{display:none}
+/* live: a lime tag under the words ("Now live" on the end card) */
+.live{margin-top:4.2vh;padding:1.3vh 5vw 1.2vh;border-radius:4px;background:#7ad446;color:#000;font-weight:800;font-size:4.6vw;letter-spacing:.22em;text-transform:uppercase}
+.live:empty{display:none}
+/* foot: a line under everything ("Search PuttrCo on the App Store") */
+.foot{margin-top:3.4vh;font-weight:600;font-size:4.4vw;color:#fff;text-shadow:0 .2vw 1vw #000}
+.foot em{font-style:normal;font-weight:800;color:var(--a)}
+.foot:empty{display:none}
 </style></head><body>
-<div id="wrap"><div id="blk"><img id="logo" src="../screenshots/LogoHeader.png"><div class="kicker" id="k"></div><h1 id="h"></h1><div class="sub" id="s"></div></div></div>
+<div id="wrap"><div id="blk"><img id="logo" src="../screenshots/LogoHeader.png"><div class="kicker" id="k"></div><h1 id="h"></h1><div class="sub" id="s"></div><div class="live" id="l"></div><div class="foot" id="f"></div></div></div>
 <script>
 const q=new URLSearchParams(location.search);
 document.body.className=(q.get('c')||'').replace(/,/g,' ');
 document.body.style.setProperty('--a',q.get('a')||'#7ad446');
 document.body.style.setProperty('--s',(q.get('size')||'12')+'vw');
-k.textContent=q.get('k')||'';h.innerHTML=q.get('h')||'';s.textContent=q.get('sub')||'';
+k.textContent=q.get('k')||'';h.innerHTML=q.get('h')||'';s.textContent=q.get('sub')||'';l.textContent=q.get('live')||'';f.innerHTML=q.get('foot')||'';
 </script></body></html>

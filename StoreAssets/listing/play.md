@@ -13,7 +13,7 @@ What differs from the App Store copy, and why:
 A name change is Matt's call.
 
 ## Short description [76]
-Every putt measured, an AI coach and 40+ games played with your real putter.
+Every putt measured, an AI coach and games played with your real putter.
 
 ## Full description [1762]
 THE ULTIMATE PUTTING EXPERIENCE.
@@ -27,11 +27,11 @@ GET BETTER
 • An AI putting coach you can ask anything, any time
 • 3D stroke review: film your stroke and see why you miss, not just what happened
 
-40+ GAMES: YOUR PUTTER IS THE CONTROLLER
-Hole it for a home run in Major League. Beat the keeper in Spot Kick. Jump the buses in Send It. Keep the fire alive in On Fire. Every game is played with the putt you just hit — nothing is faked.
+GAMES: YOUR PUTTER IS THE CONTROLLER
+Hole it for a home run in Major League. Beat the keeper in Spot Kick. Jump the buses in Send It. Keep the fire alive in On Fire. Every game is played with the putt you just hit. Nothing is faked.
 
 • 3D arcade games: Major League, Spot Kick, Send It, On Fire, Derby, Tug of War, Turf War, Archery, Windmill, Lanes, Dead Weight, Under the Cup, Slingshot, Cricket and more
-• Skill games and drills: Center Cut, Around the Clock, Speed Demon, Ladder and dozens more
+• Skill games and drills: Center Cut, Around the Clock, Speed Demon, Ladder and more
 • One to four Players, or two teams. Pass the putter.
 
 TRACKS: PLAY THE WORLD'S GREAT COURSES
@@ -70,4 +70,7 @@ and `... shots-play-tablet.json screenshots/stills-ipad playtablet out/play/tabl
 Store header (`out/creative/header-3840x1646.png`) scaled to 500 high and cropped to the middle 1024; the icon is
 `docs/appicon/out/Icon-1024x1024.png` at 512.
 
-Not made: the Android TV banner (1280×720) and TV screenshots, needed only when the TV form factor is added.
+Android TV (form factor added in Play Console 2026-11-30): `tv/tv-banner-1280x720.png` and `tv/01…08-*.jpg` (1920×1080, the Apple TV
+store shots), made by `python3 StoreAssets/screenshots/play-tv.py`.
+
+Entered in Play Console as a draft on 2026-11-30: short and full description, TV banner, 8 TV screenshots.

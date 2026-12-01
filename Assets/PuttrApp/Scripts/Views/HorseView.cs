@@ -16,6 +16,13 @@ namespace PuttrApp
         }
 
         // Taps on the court's mat call the spot.
-        void Listen() => PuttrArcade.HorseScene.SpotPicked = CallSpot;
+        // CALL SWISH, painted on the floor, turns the swish call on and off.
+        void Listen() { PuttrArcade.HorseScene.SpotPicked = CallSpot; PuttrArcade.HorseScene.SwishTapped = ToggleSwish; }
+        void ToggleSwish()
+        {
+            if (!_calling || Over || P == Bot) return;
+            _swish = !_swish;
+            Changed?.Invoke();
+        }
     }
 }

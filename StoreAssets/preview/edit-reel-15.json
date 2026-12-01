@@ -13,40 +13,43 @@
   "intro": {
    "h": "Introducing",
    "size": 7.5,
-   "portrait_scale": 1.5
+   "portrait_scale": 1.5,
+   "c": "box"
   },
   "allnew": {
    "h": "The <em><span style=\"white-space:nowrap\">all-new</span></em>",
    "size": 8.5,
-   "portrait_scale": 1.6
+   "portrait_scale": 1.6,
+   "c": "box"
   },
   "tv": {
    "k": "Play on",
    "h": "<em>TV</em>",
-   "c": "high",
+   "c": "high,box",
    "size": 12,
    "portrait_scale": 1.75
   },
   "tablet": {
    "k": "Play on",
    "h": "<em>Tablet</em>",
-   "c": "high",
+   "c": "high,box",
    "size": 9,
    "portrait_scale": 1.6
   },
   "mobile": {
    "k": "Play on",
    "h": "<em>Mobile</em>",
-   "c": "high",
+   "c": "high,box",
    "size": 9,
    "portrait_scale": 1.6
   },
   "end": {
    "c": "end",
    "h": "The <span style=\"white-space:nowrap\">all-new</span><br><em>Puttr app</em>",
-   "sub": "Mobile \u00b7 Tablet \u00b7 TV",
    "size": 9.5,
-   "portrait_scale": 1.45
+   "portrait_scale": 1.45,
+   "live": "Now live",
+   "foot": "Search <em>PuttrCo</em> on the App Store"
   },
   "logoapp": {
    "c": "logoapp",
@@ -60,224 +63,183 @@
    "c": "high",
    "size": 7.4,
    "portrait_scale": 1.9
+  },
+  "logoin": {
+   "c": "logoappin",
+   "h": "<em style=\"visibility:hidden\">APP</em>",
+   "size": 13,
+   "portrait_scale": 1.0
+  },
+  "logoappin": {
+   "c": "logoappin",
+   "h": "<em>APP</em>",
+   "size": 13,
+   "portrait_scale": 1.0
+  },
+  "yourputting": {
+   "h": "Your <em>putting</em>",
+   "size": 7.0,
+   "portrait_scale": 1.6,
+   "c": "box"
+  },
+  "now3d": {
+   "h": "Now in <em>3D</em>",
+   "size": 7.0,
+   "portrait_scale": 1.6,
+   "c": "box"
+  },
+  "logofull": {
+   "c": "logofull,box",
+   "size": 13,
+   "portrait_scale": 1.0
+  },
+  "appfull": {
+   "c": "appfull,box",
+   "h": "<em>APP</em>",
+   "size": 13,
+   "portrait_scale": 1.0
   }
  },
  "cuts": [
   {
-   "card": "black",
-   "beats": 2,
+   "take": "groove",
+   "at": 14.6,
+   "beats": 0.5,
+   "pos": "0.5,0.2",
+   "dim": 0.12,
+   "push": 1.12,
    "text": "intro"
   },
   {
-   "take": "slingshot",
-   "at": 3.87,
+   "take": "gears",
+   "at": 14.6,
    "beats": 0.5,
    "pos": "0.5,0.2",
-   "text": "allnew",
    "dim": 0.12,
-   "push": 1.12
+   "push": 1.12,
+   "text": "intro",
+   "hold": true
+  },
+  {
+   "take": "metal",
+   "at": 14.6,
+   "beats": 0.5,
+   "pos": "0.5,0.2",
+   "dim": 0.12,
+   "push": 1.12,
+   "text": "intro",
+   "hold": true
+  },
+  {
+   "take": "reducer",
+   "at": 14.6,
+   "beats": 0.5,
+   "pos": "0.5,0.2",
+   "dim": 0.12,
+   "push": 1.12,
+   "text": "intro",
+   "hold": true
+  },
+  {
+   "take": "slingshot",
+   "at": 3.2,
+   "beats": 0.5,
+   "pos": "0.5,0.2",
+   "dim": 0.12,
+   "push": 1.12,
+   "text": "allnew"
   },
   {
    "take": "turfwar",
-   "at": 4.57,
+   "at": 3.7,
    "beats": 0.5,
    "pos": "0.5,0.2",
-   "text": "allnew",
    "dim": 0.12,
-   "hold": true,
-   "push": 1.12
+   "push": 1.12,
+   "text": "allnew",
+   "hold": true
   },
   {
    "take": "tugofwar",
-   "at": 20.4,
+   "at": 13.7,
    "beats": 0.5,
    "pos": "0.5,0.2",
-   "text": "allnew",
    "dim": 0.12,
-   "hold": true,
-   "push": 1.12
+   "push": 1.12,
+   "text": "allnew",
+   "hold": true
   },
   {
    "take": "underthecup",
    "at": 25.57,
    "beats": 0.5,
    "pos": "0.5,0.2",
+   "dim": 0.12,
+   "push": 1.12,
    "text": "allnew",
-   "dim": 0.12,
-   "hold": true,
-   "push": 1.12
-  },
-  {
-   "take": "onfire",
-   "at": 27.5,
-   "beats": 0.5,
-   "pos": "0.5,0.2",
-   "text": "logoapp",
-   "dim": 0.12,
-   "flash": true,
-   "push": 1.12
-  },
-  {
-   "take": "cricket",
-   "at": 25.0,
-   "beats": 0.5,
-   "pos": "0.5,0.2",
-   "text": "logoapp",
-   "dim": 0.12,
-   "hold": true,
-   "push": 1.12
-  },
-  {
-   "take": "windmill",
-   "at": 16.5,
-   "beats": 0.5,
-   "pos": "0.5,0.2",
-   "text": "logoapp",
-   "dim": 0.12,
-   "hold": true,
-   "push": 1.12
-  },
-  {
-   "take": "archery",
-   "at": 15.6,
-   "beats": 0.5,
-   "pos": "0.5,0.2",
-   "text": "logoapp",
-   "dim": 0.12,
-   "hold": true,
-   "push": 1.12
-  },
-  {
-   "take": "tourjuice",
-   "at": 14.6,
-   "beats": 0.5,
-   "pos": "0.5,0.2",
-   "text": "logoapp",
-   "dim": 0.12,
-   "hold": true,
-   "push": 1.12
-  },
-  {
-   "take": "sendit",
-   "at": 1.5,
-   "beats": 0.5,
-   "pos": "0.5,0.2",
-   "text": "logoapp",
-   "dim": 0.12,
-   "hold": true,
-   "push": 1.12
+   "hold": true
   },
   {
    "take": "speeddemon",
-   "at": 14.6,
+   "at": 2.6,
    "beats": 0.5,
    "pos": "0.5,0.2",
-   "text": "logoapp",
    "dim": 0.12,
-   "hold": true,
-   "push": 1.12
+   "push": 1.12,
+   "text": "logofull",
+   "flash": true
+  },
+  {
+   "take": "cricket",
+   "at": 4.0,
+   "beats": 0.5,
+   "pos": "0.5,0.2",
+   "dim": 0.12,
+   "push": 1.12,
+   "text": "logofull",
+   "hold": true
+  },
+  {
+   "take": "windmill",
+   "at": 6.4,
+   "beats": 0.5,
+   "pos": "0.5,0.2",
+   "dim": 0.12,
+   "push": 1.12,
+   "text": "logofull",
+   "hold": true
+  },
+  {
+   "take": "archery",
+   "at": 6.0,
+   "beats": 1,
+   "pos": "0.5,0.2",
+   "dim": 0.12,
+   "push": 1.12,
+   "text": "appfull"
+  },
+  {
+   "take": "sendit",
+   "at": 2.2,
+   "beats": 1,
+   "pos": "0.5,0.2",
+   "dim": 0.12,
+   "push": 1.12,
+   "text": "appfull",
+   "hold": true
   },
   {
    "card": "black",
    "beats": 0.5
   },
   {
-   "take": "lanes",
-   "at": 28.8,
-   "beats": 1,
-   "pos": "0.5,0.2",
-   "push": 1.16,
-   "flash": true
-  },
-  {
-   "take": "theyips",
-   "at": 14.6,
-   "beats": 1,
-   "pos": "0.5,0.2",
-   "push": 1.08
-  },
-  {
-   "take": "balloonpop",
-   "at": 15.6,
-   "beats": 1,
-   "pos": "0.5,0.2",
-   "push": 1.08
-  },
-  {
-   "take": "switchback",
-   "at": 14.6,
-   "beats": 1,
-   "pos": "0.5,0.2",
-   "push": 1.08
-  },
-  {
-   "take": "puttball",
-   "at": 18.3,
-   "beats": 1,
-   "pos": "0.5,0.2",
-   "push": 1.08
-  },
-  {
-   "take": "pure",
-   "at": 14.6,
-   "beats": 1,
-   "pos": "0.5,0.2",
-   "push": 1.08
-  },
-  {
-   "take": "tracks_clean",
-   "at": 52.8,
-   "beats": 2,
-   "pos": "0.5,0.2",
-   "text": "tracks",
-   "flash": true,
-   "push": 1.08
-  },
-  {
-   "take": "tracks_clean",
-   "at": 46.08,
-   "beats": 2,
-   "pos": "0.5,0.2",
-   "push": 1.04
-  },
-  {
-   "take": "spotkick",
-   "at": 13.6,
-   "beats": 1,
-   "pos": "0.5,0.2",
-   "push": 1.08
-  },
-  {
-   "take": "clock",
-   "at": 14.6,
-   "beats": 1,
-   "pos": "0.5,0.2",
-   "push": 1.08
-  },
-  {
-   "take": "deadweight",
-   "at": 10.6,
-   "beats": 1,
-   "pos": "0.5,0.2",
-   "push": 1.08
-  },
-  {
-   "take": "lockdown",
-   "at": 14.6,
-   "beats": 1,
-   "pos": "0.5,0.2",
-   "push": 1.08
-  },
-  {
-   "take": "centercut",
-   "at": 14.6,
-   "beats": 1,
-   "pos": "0.5,0.2",
-   "push": 1.08
-  },
-  {
    "layout": {
-    "bg": "studio",
+    "bg": {
+     "take": "puttstar",
+     "at": 23.2,
+     "blur": 0,
+     "dim": 0.55
+    },
     "cells": [
      {
       "take": "puttstar",
@@ -298,16 +260,21 @@
   },
   {
    "layout": {
-    "bg": "studio",
+    "bg": {
+     "take": "ipad_land",
+     "at": 18.0,
+     "blur": 10,
+     "dim": 0.55
+    },
     "cells": [
      {
-      "take": "ipad_majorleague",
-      "at": 19.0,
+      "take": "ipad_land",
+      "at": 18.0,
       "device": "tablet",
-      "x": 0.2,
-      "y": 0.28,
-      "w": 0.6,
-      "h": 0.4854
+      "x": 0.11,
+      "y": 0.37,
+      "w": 0.78,
+      "h": 0.3049
      }
     ]
    },
@@ -318,7 +285,12 @@
   },
   {
    "layout": {
-    "bg": "studio",
+    "bg": {
+     "take": "tv_derby",
+     "at": 20.0,
+     "blur": 4,
+     "dim": 0.55
+    },
     "cells": [
      {
       "take": "tv_derby",
@@ -335,6 +307,109 @@
    "text": "tv",
    "push": 1.05,
    "drift": 0.04
+  },
+  {
+   "take": "lanes",
+   "at": 28.8,
+   "beats": 1,
+   "pos": "0.5,0.2",
+   "push": 1.16
+  },
+  {
+   "take": "theyips",
+   "at": 14.6,
+   "beats": 1,
+   "pos": "0.5,0.2",
+   "push": 1.08
+  },
+  {
+   "take": "balloonpop",
+   "at": 15.6,
+   "beats": 1,
+   "pos": "0.5,0.2",
+   "push": 1.08
+  },
+  {
+   "take": "tracks_clean",
+   "at": 52.8,
+   "beats": 2,
+   "pos": "0.5,0.2",
+   "text": "tracks",
+   "push": 1.08
+  },
+  {
+   "take": "tracks_clean",
+   "at": 46.08,
+   "beats": 2,
+   "pos": "0.5,0.2",
+   "push": 1.04
+  },
+  {
+   "take": "switchback",
+   "at": 14.6,
+   "beats": 1,
+   "pos": "0.5,0.2",
+   "push": 1.08
+  },
+  {
+   "take": "puttball",
+   "at": 18.3,
+   "beats": 1,
+   "pos": "0.5,0.2",
+   "push": 1.08
+  },
+  {
+   "take": "spotkick",
+   "at": 13.6,
+   "beats": 1,
+   "pos": "0.5,0.2",
+   "push": 1.08
+  },
+  {
+   "take": "deadweight",
+   "at": 10.6,
+   "beats": 1,
+   "pos": "0.5,0.2",
+   "push": 1.08
+  },
+  {
+   "take": "doors",
+   "at": 1.9,
+   "beats": 1,
+   "push": 1.1,
+   "pos": "0.5,0.2",
+   "text": "yourputting",
+   "flash": true,
+   "dim": 0.12
+  },
+  {
+   "take": "hero_mat",
+   "at": 9.5,
+   "beats": 1,
+   "pos": "0.5,0.5",
+   "push": 1.06,
+   "drift": 0.03,
+   "text": "yourputting",
+   "hold": true
+  },
+  {
+   "take": "horse",
+   "at": 15.7,
+   "beats": 1,
+   "push": 1.1,
+   "pos": "0.5,0.2",
+   "text": "now3d",
+   "dim": 0.12
+  },
+  {
+   "take": "hero_stroke",
+   "at": 1.1,
+   "beats": 1,
+   "pos": "0.5,0.5",
+   "push": 1.06,
+   "drift": 0.03,
+   "text": "now3d",
+   "hold": true
   },
   {
    "layout": {

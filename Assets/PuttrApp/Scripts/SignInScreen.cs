@@ -14,6 +14,7 @@ namespace PuttrApp
     {
         readonly App _app;
         readonly VisualElement _codeCard, _body;
+        Label _wait;
         bool _busy;
         Coroutine _polling;
 
@@ -32,7 +33,22 @@ namespace PuttrApp
         void Draw()
         {
             _body.Clear();
-            if (_busy) { _body.Add(Ui.Box("pad center-box", Ui.Text("Signing in...", "body-2 center", Ui.Medium).Margin(200))); return; }
+            _wait?.RemoveFromHierarchy();
+            _wait = null;
+            // The Puttr spinner, which centres itself on the screen, with "Lining it up" just under it (Matt,
+            // 2026-11-26: the one wait with words, as it can run ten seconds while a new account is made).
+            if (_busy)
+            {
+                _body.Add(Spinner.Big());
+                _wait = Ui.Text("Lining it up", "body-2 center", Ui.Medium);
+                _wait.pickingMode = PickingMode.Ignore;
+                _wait.style.position = Position.Absolute;
+                _wait.style.left = _wait.style.right = 0;
+                _wait.style.top = Length.Percent(50);
+                _wait.style.marginTop = 23 + 16;   // half the 46 spinner, then a gap
+                App.Layer(_body).Add(_wait);
+                return;
+            }
             var logo = new Image { image = Resources.Load<Texture2D>("PuttrArcade/LogoHeader"), scaleMode = ScaleMode.ScaleToFit };
             logo.AddToClassList("intro-logo");
             Label second = Ui.Title("starts here.", "intro-hero");
@@ -53,6 +69,8 @@ namespace PuttrApp
                 Ui.Text("By continuing, you agree to our Terms of Service\nand Privacy Policy", "muted center", Ui.Regular).Margin(24)));
         }
 
+        public override void Hidden() { _wait?.RemoveFromHierarchy(); _wait = null; }
+
         void Social(Action<Action<string>> start)
         {
             if (_busy) return;
@@ -72,7 +90,16 @@ namespace PuttrApp
         {
             if (_polling != null) _app.StopCoroutine(_polling);
             Perf.Mark("signed in");
-            _app.ShowTabs("home"); // Home makes the profile on a first sign-in, then runs onboarding
+            // "Signing in..." stays up while the profile is read (and made, on a first sign-in). Home then opens
+            // knowing who this is, so a new Player goes straight to the onboarding guide and never sees Home first.
+            // No profile to be had (offline): Home opens as before and tries again itself.
+            _busy = true;
+            Draw();
+            App.Run(ProfileSetup.Ensure(profile =>
+            {
+                if (profile != null) _app.Profile = profile;
+                _app.ShowTabs("home");
+            }));
         }
 
         // ── A code the Puttr app claims (desktop only) ───────────────────────

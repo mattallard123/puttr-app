@@ -303,11 +303,33 @@ static void PuttrRestoreSound(void)
         [self.engine muteLocalAudioStream:YES];
         [self.engine muteAllRemoteAudioStreams:YES];
     }
-    else [self.engine enableAudio];
+    else
+    {
+        [self.engine enableAudio];
+        // Filmed with sound (a Versus round, a live game): the call takes the phone's audio session, and a call plays
+        // through the earpiece unless told otherwise, so the game went silent for as long as the camera was on
+        // (Matt, 2026-11-30). The loudspeaker is the route; a call's session is not muted by the silent switch.
+        [self.engine setDefaultAudioRouteToSpeakerphone:YES];
+    }
+    // A Versus round or clip on tape (channels VSGAME_, VERSUS_, VERSUSCLIP_): nobody is on the other end, so there is
+    // no call to make. Left to Agora, the session became a phone call's and the game's own sound stopped for the whole
+    // round (Matt, 2026-11-30, twice). The app sets the session itself instead: play and record, the loudspeaker,
+    // mixed with the Player's own music, which the silent switch does not mute. Agora is told to leave it alone and
+    // only takes the microphone, and Unity's sound engine is restarted on the new session.
+    BOOL tape = !lab && !self.silent && ([channel hasPrefix:@"VS"] || [channel hasPrefix:@"VERSUS"]);
+    if (tape)
+    {
+        AVAudioSession *session = [AVAudioSession sharedInstance];
+        [session setCategory:AVAudioSessionCategoryPlayAndRecord mode:AVAudioSessionModeDefault
+                     options:AVAudioSessionCategoryOptionDefaultToSpeaker | AVAudioSessionCategoryOptionMixWithOthers | AVAudioSessionCategoryOptionAllowBluetooth error:nil];
+        [session setActive:YES error:nil];
+        [[NSNotificationCenter defaultCenter] postNotificationName:AVAudioSessionInterruptionNotification object:session
+            userInfo:@{AVAudioSessionInterruptionTypeKey: @(AVAudioSessionInterruptionTypeEnded)}];
+    }
     // With no sound to send (a 3D session, a round), Agora leaves the phone's audio session alone, so the app's own
     // sound carries on through the speaker: the coach's voice in a 3D session, the game's sounds in a round. Left to
     // itself it switches the session to a call's (play and record, the earpiece) and the app goes quiet.
-    [self.engine setAudioSessionOperationRestriction:(lab || self.silent) ? AgoraAudioSessionOperationRestrictionAll : AgoraAudioSessionOperationRestrictionNone];
+    [self.engine setAudioSessionOperationRestriction:(lab || self.silent || tape) ? AgoraAudioSessionOperationRestrictionAll : AgoraAudioSessionOperationRestrictionNone];
     if (lab || self.silent) PuttrRestoreSound();   // in case an earlier call left the session as a call's
     [self.engine setChannelProfile:AgoraChannelProfileCommunication];
     [self.engine leaveChannel:nil]; // a round left a moment ago may not have let go yet
@@ -365,6 +387,8 @@ static void PuttrRestoreSound(void)
 /// Kept, so a Place made before the camera has started (or while it is away) applies once it is up.
 - (void)placeX:(float)x y:(float)y width:(float)w height:(float)h
 {
+    // A frame with a NaN in it raises in Core Animation and closes the app: such a share is the hidden one.
+    if (!isfinite(x) || !isfinite(y) || !isfinite(w) || !isfinite(h)) { x = y = w = h = 0; }
     self.share = CGRectMake(x, y, w, h);
     [self layout];
 }
@@ -395,6 +419,7 @@ static void PuttrRestoreSound(void)
 /// The other Player's video: a share of the screen; zero width hides it. It sits under the Player's own preview.
 - (void)placeRemoteX:(float)x y:(float)y width:(float)w height:(float)h
 {
+    if (!isfinite(x) || !isfinite(y) || !isfinite(w) || !isfinite(h)) { x = y = w = h = 0; }
     if (self.remote == nil)
     {
         self.remote = [[UIView alloc] initWithFrame:CGRectZero];

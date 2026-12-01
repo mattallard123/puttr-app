@@ -24,7 +24,7 @@ namespace PuttrApp
         /// <summary>Home shows this many of the feed; See all opens the rest (FriendActivity MAX_ITEMS).</summary>
         public const int FeedShown = 5;
         int _pending;
-        bool _marked, _profileCounted, _profileSetUp;
+        bool _marked, _profileCounted, _profileSetUp, _shown;
         readonly Action _forget;
 
         /// <summary>Home is being thrown away (sign-out, another profile): let go of what it listens to.</summary>
@@ -157,6 +157,7 @@ namespace PuttrApp
         public override void Shown()
         {
             // A new Player sets up their profile first, whenever Home comes to the front.
+            _shown = true;
             OnboardingScreen.Lead(_app);
             App.Run(Xp.Load(ShowWho));   // the rank on the avatar: read again whenever Home comes to the front
             if (!Stale) return;
@@ -200,7 +201,9 @@ namespace PuttrApp
                 return;
             }
             _app.Profile = profile;
-            OnboardingScreen.Lead(_app);
+            // The kept profile can answer while Home is still being made, before it is on screen: the guide opened
+            // then would be covered by Home. Shown() opens it instead, in the same frame Home arrives.
+            if (_shown) OnboardingScreen.Lead(_app);
             _app.ProfileRead();
             // Once signed in: push registration, IAPHUB's user, and any link or notification that opened the app.
             // Once, though the profile can arrive twice (as it was kept, then as it is now).

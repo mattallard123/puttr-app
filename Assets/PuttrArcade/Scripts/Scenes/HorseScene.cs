@@ -27,6 +27,16 @@ namespace PuttrArcade
 
         /// <summary>A spot tapped on the court while the shot is being called: feet, tee.</summary>
         public static System.Action<int, int> SpotPicked;
+        /// <summary>puttr-app-2 (Matt, 2026-11-30): the caller pressed CALL SWISH, painted on the floor past the end of the
+        /// paint. The app's HorseGame turns the swish call on or off and describes the game again.</summary>
+        public static System.Action SwishTapped;
+        // The button on the wood, and the swish window on the half circle under the hoop (the middle 30 degrees of the
+        // way in from the called spot), lit while a swish is called.
+        const float SwishZ = HorseArena.PaintEnd - 60f, SwishHalfW = 82f, SwishHalfH = 17f, SwishHalfDeg = 15f, ArcR = 48f;
+        Transform _swishBtn, _swishWedge;
+        MeshRenderer _swishPlate;
+        Material _swishOff, _swishOn;
+        TextMesh _swishWord;
 
         Transform _ball, _net, _spot, _spotX;
         TextMesh _call, _hint;
@@ -47,23 +57,28 @@ namespace PuttrArcade
         public override float CameraFov => Portrait ? 58f : 44f;
         public override float ShadowDistance => 900f;
         static bool Portrait => Screen.height > Screen.width;
+        // Upright, the court is the whole screen: the game is framed in the top of it and the app's cards lie over the rest.
+        public override bool UprightFull => true;
 
         // Where a putt from feet / tee is shot from on the floor: its spot on the mat painted in the lane.
         static Vector3 SpotFor(int feet, int tee) => new Vector3(HorseArena.TeeX(tee), 0, HorseArena.MatZ(feet));
 
         // Looking down on the paint, tipped a little so the hoop shows at the top: the lane, its mat and the labels fill
         // the frame whichever way the screen is held.
-        static readonly Vector3 OverheadLook = new Vector3(0, 0, -140f);
+        // The view runs from the hoop's half circle (where a called swish is shown) at the top to the CALL SWISH button
+        // on the wood at the bottom. Upright there is no score over the top of it (the app hides its bug for this game).
+        static Vector3 OverheadLook => Portrait ? new Vector3(0, 0, -158f) : new Vector3(0, 0, -150f);
         const float OverheadTilt = 16f;
         Vector3 OverheadFrom()
         {
             Camera cam = Camera.main;
             float aspect = cam != null ? cam.aspect : 0.9f;
+            if (Portrait) aspect /= RuleStageMode.UprightFullShare;   // the picture is the top of the screen, not all of it
             float tanV = Mathf.Tan(CameraFov * 0.5f * Mathf.Deg2Rad), tanH;
             // The arcade widens a landscape lens to show what a 16:9 screen would (Arcade.Fitted).
             if (Portrait || aspect >= 16f / 9f) tanH = tanV * aspect;
             else { tanH = tanV * 16f / 9f; tanV = tanH / aspect; }
-            float d = Mathf.Max(250f / tanV, 112f / tanH);
+            float d = Mathf.Max((Portrait ? 252f : 262f) / tanV, 112f / tanH);
             float a = OverheadTilt * Mathf.Deg2Rad;
             return OverheadLook + new Vector3(0, Mathf.Cos(a), -Mathf.Sin(a)) * d;
         }
@@ -140,11 +155,20 @@ namespace PuttrArcade
                 _lines = HorseArena.Lines(0.16f);
                 _mat = HorseArena.MatMarks(0.18f);
             }
-            // Polished maple on the court, a dark stain outside the lines, the lane painted in the team green (the
-            // grain still shows through the paint).
+            // Polished maple on the court, a dark stain outside the lines.
             Flat("Apron", Root, _apron, Make.Lit(new Color(0.36f, 0.22f, 0.13f), 0.86f, 0f, wood, woodNormal, 0.5f)).GetComponent<MeshRenderer>().receiveShadows = true;
             Flat("Court", Root, _court, Make.Lit(new Color(1f, 0.97f, 0.93f), 0.86f, 0f, wood, woodNormal, 0.5f));
-            Flat("Paint", Root, _paint, Make.Lit(new Color(0.05f, 0.3f, 0.17f), 0.6f, 0f, wood, woodNormal, 0.4f));
+            // The paint is matte black, and the home team's mark lies where the free-throw circle was, the circle's own
+            // size, in grey (Matt, 2026-11-30): Puttr's, or the host's own in its colours. The tee spots lie over it.
+            Flat("Paint", Root, _paint, Make.Lit(new Color(0.022f, 0.022f, 0.026f), 0.12f));
+            Texture2D home = Brand.Mark;
+            if (home != null)
+            {
+                var crest = new HorseArena.Builder();
+                Vector2 size = Brand.Fit(home, 144f, 144f);
+                Decal(crest, new Vector3(0, 0.13f, HorseArena.FreeThrow), size.x, size.y);
+                Flat("Paint crest", Root, crest.Build("Paint crest"), Make.Transparent(Brand.MarkIsTinted ? new Color(0.42f, 0.44f, 0.46f) : Color.white, 0.2f, home));
+            }
             Flat("Lines", Root, _lines, Make.Lit(new Color(0.96f, 0.96f, 0.94f), 0.8f));
             Flat("Mat marks", Root, _mat, Make.Lit(new Color(0.96f, 0.96f, 0.94f), 0.8f));
             // The tees as on the Puttr mat: a black spot with a thin white rim, the distance in the centre one. L C R past
@@ -156,11 +180,40 @@ namespace PuttrArcade
             // the left and right spots are plain circles to tap.
             for (int f = 3; f <= 11; f++)
                 Words(Root, f.ToString(), new Vector3(HorseArena.TeeX(2), 0.32f, HorseArena.MatZ(f)), 8.5f, label).transform.localRotation = Quaternion.Euler(90f, 0, 0);
-            string[] tees = { "L", "C", "R" };
-            for (int t = 1; t <= 3; t++)
-                Words(Root, tees[t - 1], new Vector3(HorseArena.TeeX(t), 0.3f, HorseArena.PaintEnd - 16f), 14f, label).transform.localRotation = Quaternion.Euler(90f, 0, 0);
-            _hint = Words(Root, "", new Vector3(0, 0.3f, HorseArena.PaintEnd - 42f), 12f, new Color(1f, 0.75f, 0.2f));
+            _hint = Words(Root, "", new Vector3(0, 0.3f, HorseArena.PaintEnd - 24f), 12f, new Color(1f, 0.75f, 0.2f));
             _hint.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+
+            // CALL SWISH, painted on the wood under the hint: a black plate with a white edge, lime when it is on.
+            _swishBtn = new GameObject("Call swish").transform;
+            _swishBtn.SetParent(Root, false);
+            _swishBtn.localPosition = new Vector3(0, 0, SwishZ);
+            var edge = new HorseArena.Builder();
+            edge.Quad(new Vector3(-SwishHalfW - 2f, 0.12f, SwishHalfH + 2f), new Vector3(-SwishHalfW - 2f, 0.12f, -SwishHalfH - 2f), new Vector3(SwishHalfW + 2f, 0.12f, -SwishHalfH - 2f), new Vector3(SwishHalfW + 2f, 0.12f, SwishHalfH + 2f), Vector3.up);
+            Flat("Edge", _swishBtn, edge.Build("Swish edge"), Make.Lit(new Color(0.96f, 0.96f, 0.94f), 0.8f));
+            var plate = new HorseArena.Builder();
+            plate.Quad(new Vector3(-SwishHalfW, 0.16f, SwishHalfH), new Vector3(-SwishHalfW, 0.16f, -SwishHalfH), new Vector3(SwishHalfW, 0.16f, -SwishHalfH), new Vector3(SwishHalfW, 0.16f, SwishHalfH), Vector3.up);
+            _swishOff = Make.Lit(new Color(0.022f, 0.022f, 0.026f), 0.12f);
+            _swishOn = Make.Emissive(new Color(0.48f, 0.83f, 0.27f), new Color(0.14f, 0.26f, 0.07f), 0.3f);
+            _swishPlate = Flat("Plate", _swishBtn, plate.Build("Swish plate"), _swishOff).GetComponent<MeshRenderer>();
+            _swishWord = Words(_swishBtn, "CALL SWISH", new Vector3(0, 0.3f, 0), 13f, label);
+            _swishWord.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+            _swishBtn.gameObject.SetActive(false);
+
+            // The swish window: the middle 30 degrees of the half circle under the hoop, turned to face the called spot.
+            _swishWedge = new GameObject("Swish window").transform;
+            _swishWedge.SetParent(Root, false);
+            var wedge = new HorseArena.Builder();
+            const int steps = 6;
+            Vector3 On(float deg, float r) { float a = deg * Mathf.Deg2Rad; return new Vector3(Mathf.Sin(a) * r, 0.14f, -Mathf.Cos(a) * r); }
+            for (int k = 0; k < steps; k++)
+            {
+                float a0 = Mathf.Lerp(-SwishHalfDeg, SwishHalfDeg, k / (float)steps), a1 = Mathf.Lerp(-SwishHalfDeg, SwishHalfDeg, (k + 1) / (float)steps);
+                wedge.Quad(On(a0, 6f), On(a0, ArcR), On(a1, ArcR), On(a1, 6f), Vector3.up);
+            }
+            Flat("Window", _swishWedge, wedge.Build("Swish window"), Make.Emissive(new Color(0.48f, 0.83f, 0.27f), new Color(0.16f, 0.3f, 0.08f), 0.3f));
+            TextMesh degrees = Words(_swishWedge, "30\u00B0", new Vector3(0, 0.3f, -ArcR - 9f), 9f, new Color(0.62f, 0.92f, 0.4f));
+            degrees.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+            _swishWedge.gameObject.SetActive(false);
 
             // The sponsor on the floor: the mark at centre court, the wordmark either side of the stanchion and along the sidelines.
             if (_logo != null)
@@ -521,6 +574,15 @@ namespace PuttrArcade
             string upper = who.ToUpperInvariant();
             _hint.text = v.Over || !calling ? "" : _pick ? (you ? "YOUR CALL" : upper + "'S CALL") + ": TAP A SPOT" : upper + " CALLS IT";
             _hint.gameObject.SetActive(!_playing);
+            // The button is there for the caller's own call; the window shows whenever a swish is called, turned to the spot.
+            bool swish = v.Flag("swish") && !v.Over;
+            _swishBtn.gameObject.SetActive(_pick && !_playing && !v.Over);
+            _swishPlate.sharedMaterial = swish ? _swishOn : _swishOff;
+            _swishWord.text = swish ? "SWISH CALLED" : "CALL SWISH";
+            _swishWord.color = swish ? new Color(0.02f, 0.03f, 0.02f) : new Color(0.97f, 0.97f, 0.95f);
+            _swishWedge.gameObject.SetActive(swish);
+            float toSpot = Mathf.Atan2(_shotFrom.x, -_shotFrom.z) * Mathf.Rad2Deg;
+            _swishWedge.localRotation = Quaternion.Euler(0, -Mathf.Clamp(toSpot, -90f + SwishHalfDeg, 90f - SwishHalfDeg), 0);
         }
 
         public override void Begin(ShotView start) { Aim(start); Show(start); }
@@ -566,10 +628,13 @@ namespace PuttrArcade
             if (cam == null) return;
             Vector2 at = p.position.ReadValue();
             if (!cam.pixelRect.Contains(at)) return;
+            if (Portrait && at.y < Screen.height * (1f - RuleStageMode.UprightFullShare)) return;   // under the app's cards
             Ray ray = cam.ScreenPointToRay(at);
             Vector3 o = Root.InverseTransformPoint(ray.origin), d = Root.InverseTransformVector(ray.direction);
             if (d.y > -1e-5f) return;
             Vector3 hit = o + d * (-o.y / d.y);
+            // CALL SWISH, on the wood past the paint.
+            if (Mathf.Abs(hit.x) <= SwishHalfW + 6f && Mathf.Abs(hit.z - SwishZ) <= SwishHalfH + 8f) { SwishTapped?.Invoke(); return; }
             if (Mathf.Abs(hit.x) > HorseArena.LaneHalf + 6f || hit.z > HorseArena.MatZ(3) + 18f || hit.z < HorseArena.PaintEnd - 8f) return;
             int feet = Mathf.Clamp(Mathf.RoundToInt((-hit.z - HorseArena.MatTop) / HorseArena.MatStep) + 3, 3, 11);
             int tee = hit.x < -HorseArena.TeeOff / 2f ? 1 : hit.x > HorseArena.TeeOff / 2f ? 3 : 2;

@@ -61,6 +61,7 @@ namespace PuttrApp
                 v.Made = verdict.Made;
                 v.HasEntry = verdict.HasEntry; v.EntryDeg = (float)verdict.Entry;
                 v.OffLineDeg = (float)Scoring.OffLine(verdict, v.Feet > 0 ? v.Feet : 6, v.Tee > 0 ? v.Tee : 2);
+                v.EntryOffDeg = verdict.HasEntry ? (float)(verdict.Entry - AppPutt.TeeEntry(v.Feet > 0 ? v.Feet : 6, v.Tee > 0 ? v.Tee : 2)) : 0f;
                 v.BackDoor = Scoring.BackDoor(verdict, v.Feet > 0 ? v.Feet : 6, v.Tee > 0 ? v.Tee : 2);
                 v.HasRollout = verdict.Rollout.HasValue; v.RolloutIn = (float)(verdict.Rollout ?? 0);
                 v.MissSide = verdict.MissSide ?? "";

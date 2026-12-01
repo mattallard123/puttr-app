@@ -316,9 +316,21 @@ namespace PuttrApp
 
         void Putted(VertexPutt _) => Draw();
 
+        /// <summary>Back from the Club page: a Player who just joined gets the pairing page.</summary>
+        public override void Shown() => Draw();
+
+        /// <summary>Adding a sensor is for Puttr Club and Puttr Pro. One already enabled stays, so it can be seen and turned off.</summary>
+        bool Gated => !Vertex.Enabled && Club.Blocked(_app.Profile);
+
         void Draw()
         {
             _body.Clear();
+            if (Gated)
+            {
+                if (_pairing || Vertex.Connected) { _pairing = false; Vertex.StopScan(); Vertex.Disconnect(); }
+                Locked();
+                return;
+            }
             if (!Vertex.Enabled && !_pairing) { Intro(); return; }
             Connection();
             LastPutt();
@@ -338,10 +350,22 @@ namespace PuttrApp
 
         void Enable()
         {
+            if (Gated) { Draw(); return; }
             Vertex.Enabled = true;
             _pairing = false;
             _app.Toast("Vertex sensor enabled.");
             Draw();
+        }
+
+        void Locked()
+        {
+            _body.Add(Ui.Box("pad", Ui.Box("card",
+                Ui.Text("PUTTR CLUB", "caps caps-green", Ui.Bold),
+                Ui.Text("Pairing a Vertex sensor is for Puttr Club and Puttr Pro members.", "body", Ui.Regular).Margin(8),
+                Ui.Button("See Puttr Club", () => Club.Require(_app, "The Vertex sensor", Draw)))));
+            _body.Add(Ui.Section("What the sensor measures"));
+            _body.Add(Ui.Box("pad", Ui.Box("card",
+                Ui.Text("Face change at impact, tempo, rhythm, putter speed, rotation and stroke length, on every putt.", "body-2", Ui.Regular))));
         }
 
         void Intro()
@@ -350,7 +374,7 @@ namespace PuttrApp
             _body.Add(Ui.Box("pad", Ui.Box("card",
                 Ui.Text("CALIBRATE FIRST", "caps caps-green", Ui.Bold),
                 Ui.Text("Calibrate your sensor in the Vertex app before pairing it with Puttr.", "body", Ui.Regular).Margin(8),
-                Ui.Button("Pair sensor", () => { _pairing = true; Vertex.Scan(30f); Draw(); }))));
+                Ui.Button("Pair sensor", () => Club.Require(_app, "The Vertex sensor", () => { _pairing = true; Vertex.Scan(30f); Draw(); })))));
             _body.Add(Ui.Section("What the sensor measures"));
             _body.Add(Ui.Box("pad", Ui.Box("card",
                 Ui.Text("Face change at impact, tempo, rhythm, putter speed, rotation and stroke length, on every putt.", "body-2", Ui.Regular))));

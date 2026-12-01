@@ -11,6 +11,7 @@
 //   Samsung   the web build. The page (Assets/WebGLTemplates/PuttrTV) sends the remote's Back key to
 //             App.TvBackKey; Exit() closes the Tizen app (Back on the first screen).
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -72,6 +73,75 @@ namespace PuttrApp
             string _traceSteps = "";
             int _traceFrames;
 
+#if !UNITY_EDITOR
+            // The simulator (Device Hub) is not a game controller and its keyboard never reaches the Input System:
+            // Assets/Plugins/tvOS/PuttrTvPresses.m names what arrives to OnSimPress. On a real Apple TV it does nothing.
+            [DllImport("__Internal")] static extern void PuttrTvPresses_Start(string target);
+            void Start() { PuttrTvPresses_Start(gameObject.name); }
+#endif
+            // "left", "ok", "back": a remote button, straight to the focus. "key:44:1": a keyboard key by its HID usage,
+            // down (1) or up (0), put into the Input System's keyboard so everything that reads keys sees it (the
+            // arrows here, and the test putts in a game: Space, 1 to 6, the letters).
+            readonly HashSet<Key> _simDown = new HashSet<Key>();
+            readonly List<Key> _simUp = new List<Key>();
+            int _simDownFrame = -1;
+
+            public void OnSimPress(string what)
+            {
+                if (!what.StartsWith("key:"))
+                {
+                    if (!RemoteToUi || !Tv.On || Time.unscaledTime - _padAt < 0.2f || Time.unscaledTime - _keysAt < 0.05f) return;
+                    _keysAt = Time.unscaledTime;
+                    Tv.Press(what);
+                    return;
+                }
+                string[] p = what.Split(':');
+                if (p.Length != 3 || !int.TryParse(p[1], out int usage)) return;
+                Key key = SimKey(usage);
+                if (key == Key.None) return;
+                if (p[2] == "1") { _simDown.Add(key); _simDownFrame = Time.frameCount; SimSend(); }
+                else _simUp.Add(key);   // let go next frame at the earliest: a tap is down and up at once
+            }
+
+            static Key SimKey(int usage)
+            {
+                if (usage >= 4 && usage <= 29) return Key.A + (usage - 4);
+                if (usage >= 30 && usage <= 38) return Key.Digit1 + (usage - 30);
+                switch (usage)
+                {
+                    case 39: return Key.Digit0;
+                    case 40: return Key.Enter;
+                    case 41: return Key.Escape;
+                    case 42: return Key.Backspace;
+                    case 43: return Key.Tab;
+                    case 44: return Key.Space;
+                    case 79: return Key.RightArrow;
+                    case 80: return Key.LeftArrow;
+                    case 81: return Key.DownArrow;
+                    case 82: return Key.UpArrow;
+                    case 88: return Key.NumpadEnter;
+                    default: return Key.None;
+                }
+            }
+
+            void SimSend()
+            {
+                Keyboard kb = Keyboard.current ?? InputSystem.AddDevice<Keyboard>();
+                var keys = new Key[_simDown.Count];
+                _simDown.CopyTo(keys);
+                InputSystem.QueueStateEvent(kb, new UnityEngine.InputSystem.LowLevel.KeyboardState(keys));
+            }
+
+            void LateUpdate()
+            {
+                if (_simUp.Count == 0 || Time.frameCount <= _simDownFrame) return;
+                foreach (Key key in _simUp) _simDown.Remove(key);
+                _simUp.Clear();
+                SimSend();
+            }
+
+            bool? _exitSet;   // what allowExitToHome was last set to here (null: set it again)
+
             void Awake() { Tv.RemoteBusy = Busy; }
 
             // The surface is being touched, or a swipe has only just ended: the EventSystem's reading of it is not wanted.
@@ -85,8 +155,13 @@ namespace PuttrApp
 
             void Update()
             {
+                // While the TV's keyboard is up the setting is Unity's: it turns the remote over to UIKit so swipes and
+                // clicks work the on-screen keys (Keyboard.mm showUI), and puts our value back when the keyboard goes.
+                // Setting it here every frame took the remote away from the keyboard again (Matt, 2026-11-28: the
+                // keyboard could not be worked with the remote).
+                if (Tv.KeyboardUp || TouchScreenKeyboard.visible) { _exitSet = null; return; }
                 bool root = AtRoot != null && AtRoot();
-                UnityEngine.tvOS.Remote.allowExitToHome = root;
+                if (_exitSet != root) { UnityEngine.tvOS.Remote.allowExitToHome = root; _exitSet = root; }
                 if (!RemoteToUi || !Tv.On) return;
                 ReadPad();
                 ReadKeys();

@@ -30,10 +30,11 @@ namespace PuttrApp
 
         protected override Shot Take(AppPutt.Verdict v)
         {
-            // The line the ball actually came in on (a straight putt enters at minus its heading), so a center cut reads
-            // center whatever the tee: the same as the tee's line for a putt from the dealt tee, and right for a putt
-            // simulator that rolls from its own spot. Without a launch read, the tee's line (CenterCut.js getTeeEntry).
-            double line = Raw != null && Raw.Launch.Reached ? -Raw.Launch.HeadingDeg : AppPutt.TeeEntry(Feet, Tee);
+            // Dead center is the entry a perfect putt from the dealt tee and distance makes (CenterCut.js getTeeEntry):
+            // from the left or right tee that is not the middle of the hole as the camera sees it, and it is never the
+            // line this ball happened to come in on (Matt, 2026-11-30: judged on its own heading, a putt pulled across
+            // the hole read as center, and the replay's guide swung away from the line shown before the putt).
+            double line = AppPutt.TeeEntry(Feet, Tee);
             LastLine = line;
             if (!v.Made) return Mark(Call(0, false, "MISS", "0 of " + Feet), "Miss");
             // The window is that line ±90, both ends open (he[2] > left_bound && he[2] < right_bound).

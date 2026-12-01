@@ -93,6 +93,10 @@ namespace PuttrApp
             if (!string.IsNullOrEmpty(s.GameId) && s.ScoreValue.HasValue && !HostMode.On)
                 App.Run(Api.Kept("/profile/games/", data => DrawBest(best, GameTags.Bests(J.List(data)), s)));
             if (s.Extra != null) { s.Extra.AddToClassList("go-gap"); result.Add(s.Extra); }
+            // A Versus turn's game ends here like any other, with the match's own block: sent, or the result.
+            VersusTurn versus = VersusTurn.Live;
+            double? versusScore = versus == null ? null : s.ScoreValue ?? (versus.Marks.Count > 0 ? versus.Marks[versus.Marks.Count - 1] : (double?)null);
+            if (versus != null && versus.JustPlayed && versusScore.HasValue) { VisualElement block = versus.OverBlock(app, versusScore.Value); block.AddToClassList("go-gap"); result.Add(block); }
             if (s.Stats != null && s.Stats.Count > 0) result.Add(Stats(s.Stats));
             // ── What it did for the Player: PQS, XP. Under the result in one column; in two, the result goes over
             // the putts on the right and this leads the left column, so the left fits without scrolling (Matt, 2026-11-26). ──

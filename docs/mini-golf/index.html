@@ -1,0 +1,498 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Puttr Mini Golf</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,700;0,800;1,700;1,800&display=swap">
+<style>
+/* Layout: one dark column in the app's own Broadcast system. Park picker drives every mockup below it. */
+:root{
+  color-scheme:dark;
+  --base:rgb(10,12,13); --surface:rgb(21,24,27); --surface2:rgb(34,38,42); --surface3:rgb(48,53,58);
+  --line:rgb(38,42,46); --text:#fff; --soft:rgb(196,201,205); --text2:rgb(139,147,153);
+  --brand:rgb(45,140,60); --bright:rgb(122,212,70); --amber:rgb(255,179,0); --red:rgb(255,82,82); --gold:rgb(255,210,74);
+  --font:"Montserrat","Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{background:var(--base);color:var(--text);font:500 15px/1.5 var(--font);margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 64px}
+.page{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:48px}
+section{display:flex;flex-direction:column;gap:16px;min-width:0}
+h1{font:italic 800 44px/1 var(--font);text-transform:uppercase;margin:0;text-wrap:balance}
+h2{font:700 11px/1 var(--font);letter-spacing:.14em;text-transform:uppercase;margin:0;color:var(--text)}
+h2::before{content:"/ ";color:var(--bright)}
+h3{font:italic 700 20px/1.1 var(--font);text-transform:uppercase;margin:0}
+p{margin:0;color:var(--soft);max-width:68ch}
+.caps{font:700 11px/1.2 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--text2)}
+.green{color:var(--bright)} .gold{color:var(--gold)} .amber{color:var(--amber)}
+.num{font:italic 700 28px/1 var(--font);font-variant-numeric:tabular-nums}
+.num44{font-size:44px}.num20{font-size:20px}
+.b13{font-size:13px;color:var(--text2)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:16px}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));border:1px solid var(--line);border-radius:4px;background:var(--surface)}
+.strip>div{padding:16px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.strip>div:first-child{border-left:0}
+.window{border:1px solid var(--line);border-radius:4px;overflow:hidden;display:block;background:#000}
+.window svg{display:block;width:100%;height:auto}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:700 11px/1 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--text2);background:none;
+  border:1px solid var(--line);border-radius:4px;padding:0 14px;min-height:44px;cursor:pointer}
+.chip[aria-pressed=true]{background:#fff;color:#000;border-color:#fff}
+.chip:focus-visible,.hole-row:focus-visible{outline:2px solid var(--bright);outline-offset:2px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.rules .card{display:flex;flex-direction:column;gap:8px}
+.rules p{font-size:13px}
+/* park detail */
+.parkhead{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}
+.parkhead .txt{display:flex;flex-direction:column;gap:12px}
+.sw{display:flex;gap:4px}.sw i{width:28px;height:28px;border-radius:4px;border:1px solid var(--line)}
+.sigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.sig .bar{background:var(--surface);border:1px solid var(--line);border-top:0;border-radius:0 0 4px 4px;padding:12px;display:flex;flex-direction:column;gap:4px}
+.sig .window{border-radius:4px 4px 0 0}
+.nines{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.nine{border:1px solid var(--line);border-radius:4px;background:var(--surface)}
+.nine header{padding:12px 16px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-bottom:1px solid var(--line)}
+.hole-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;padding:8px 16px;border-top:1px solid var(--line);align-items:baseline}
+.hole-row:first-of-type{border-top:0}
+.hole-row b{font-weight:700}
+.hole-row span.h{display:block;font-size:13px;color:var(--text2)}
+/* tables */
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:4px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:13px}
+th{font:700 11px/1.2 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--text2);text-align:left;padding:12px 16px}
+td{padding:10px 16px;border-top:1px solid var(--line);vertical-align:top;color:var(--soft)}
+td:first-child{color:#fff;font-weight:700;white-space:nowrap}
+.tag{font:700 11px/1 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--bright);white-space:nowrap}
+.tag.new{color:var(--text2)}
+/* phones */
+.phones{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;justify-items:center}
+.ph{width:100%;max-width:320px;display:flex;flex-direction:column;gap:8px}
+.screen{height:640px;border:1px solid var(--surface3);border-radius:24px;overflow:hidden;background:var(--base);display:flex;flex-direction:column}
+.screen .body{flex:1;overflow:hidden;padding:12px 16px;display:flex;flex-direction:column;gap:12px;min-height:0}
+.hd{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;margin-top:8px;flex:none}
+.hd .t{font:italic 700 22px/1 var(--font);text-transform:uppercase}
+.ib{width:36px;height:36px;background:var(--surface);border-radius:4px;display:grid;place-items:center;color:#fff;flex:none}
+.ib svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2}
+.subtabs{display:flex;gap:16px;padding:0 16px;overflow:hidden;white-space:nowrap;flex:none}
+.subtabs span{font:700 11px/1 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--text2);padding:8px 0;border-bottom:2px solid transparent}
+.subtabs .on{color:var(--bright);border-color:var(--bright)}
+.choice{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:4px;overflow:hidden;flex:none}
+.choice span{font:700 10px/1 var(--font);letter-spacing:.12em;text-transform:uppercase;color:var(--text2);padding:11px 4px;text-align:center}
+.choice .on{background:#fff;color:#000}
+.tile .bar{background:var(--surface);border:1px solid var(--line);border-top:0;border-radius:0 0 4px 4px;padding:10px 12px;display:flex;flex-direction:column;gap:5px}
+.tile .window{border-radius:4px 4px 0 0}
+.tile .r{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tile .n{font:italic 700 17px/1 var(--font);text-transform:uppercase}
+.sm{font:700 9.5px/1.2 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--text2)}
+.sec{font:700 10px/1 var(--font);letter-spacing:.14em;text-transform:uppercase;display:flex;justify-content:space-between}
+.sec::before{content:"/";color:var(--bright);margin-right:6px}.sec span:first-child{flex:1}
+.rows{border:1px solid var(--line);border-radius:4px;background:var(--surface);flex:none}
+.row{display:flex;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid var(--line);min-height:44px}
+.row:first-child{border-top:0}
+.row .g{flex:1;min-width:0}
+.row .ti{font:700 13px/1.2 var(--font)}
+.row .se{font:500 11px/1.3 var(--font);color:var(--text2)}
+.av{width:28px;height:28px;border-radius:4px;background:var(--brand);display:grid;place-items:center;font:700 12px/1 var(--font);flex:none}
+.dot{width:14px;height:14px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.4)}
+.aces{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;flex:none}
+.aces i{aspect-ratio:1;border:1px solid var(--line);border-radius:4px;background:var(--surface);display:grid;place-items:center;font:italic 700 11px/1 var(--font);color:var(--text2)}
+.aces i.on{color:var(--gold);border-color:var(--gold)}
+.foot{border-top:1px solid var(--line);padding:12px 16px 20px;flex:none;background:var(--base)}
+.btn{height:48px;background:var(--brand);color:#fff;font:italic 700 16px/48px var(--font);text-transform:uppercase;text-align:center;
+  clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+.btn.sec2{background:var(--surface2);height:40px;line-height:40px;font-size:13px}
+.tabbar{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);padding:8px 0 16px;flex:none}
+.tabbar span{font:700 9px/1 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--text2);text-align:center}
+.tabbar .on{color:var(--bright)}
+.bug{display:grid;grid-template-columns:1fr auto 1fr;background:var(--surface);border:1px solid var(--line);border-radius:4px;align-items:center}
+.bug>div{padding:8px 12px}.bug>div:nth-child(2){border-inline:1px solid var(--line);text-align:center}.bug>div:last-child{text-align:right}
+.world{position:relative;overflow:hidden;flex:none}
+.world svg{display:block;width:100%;height:100%}
+.note{font-size:13px;color:var(--text2);max-width:none}
+/* wide frames */
+.widewrap{overflow-x:auto}
+.wide{position:relative;min-width:760px;aspect-ratio:16/9.6;border:1px solid var(--surface3);border-radius:12px;overflow:hidden;background:var(--base)}
+.wide .tilt{position:absolute;inset:0;perspective:1100px}
+.wide .tilt svg{position:absolute;left:8%;top:6%;width:84%;height:auto;transform:rotateX(46deg);transform-origin:50% 62%}
+.hud{position:absolute;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.hud .row2{display:flex;justify-content:space-between;gap:24px;align-items:baseline}
+.beat{display:grid;grid-template-columns:repeat(8,14px);gap:3px}.beat i{height:4px;background:var(--surface2)}.beat i.on{background:var(--brand)}
+.over{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:24px;padding:24px;position:absolute;inset:0}
+.over .l,.over .r2{display:flex;flex-direction:column;gap:12px;min-width:0}
+.sc{border:1px solid var(--line);border-radius:4px;background:var(--surface)}
+.sc table{min-width:0;font-size:12px}
+.sc th,.sc td{padding:8px 6px;text-align:center;color:#fff;border-top:1px solid var(--line);white-space:nowrap}
+.sc thead th{border-top:0}
+.sc td:first-child,.sc th:first-child{text-align:left;padding-left:12px}
+.sc .p td{color:var(--text2)}
+.mk{display:inline-grid;place-items:center;width:22px;height:22px;font:italic 700 13px/1 var(--font)}
+.mk.bird{border:1px solid #fff;border-radius:50%}.mk.bog{border:1px solid var(--text2);color:var(--text2)}
+.mk.ace{border:1px solid var(--gold);border-radius:50%;color:var(--gold)}
+.phase{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.phase .card{display:flex;flex-direction:column;gap:8px}
+.phase ul,.dec{margin:0;padding-left:18px;color:var(--soft);font-size:13px;display:flex;flex-direction:column;gap:4px}
+.dec{font-size:15px;gap:10px;max-width:80ch}.dec b{color:#fff}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin 6s linear infinite;transform-box:fill-box;transform-origin:center}
+.spin.slow{animation-duration:14s}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+@media (max-width:760px){.parkhead{grid-template-columns:1fr}h1{font-size:32px}}
+</style>
+
+<div class="page">
+
+<section>
+  <span class="caps green">Concept · Puttr 2 · 28 November 2026</span>
+  <h1>Puttr Mini Golf</h1>
+  <p>Windmill's crazy-golf engine, grown into full courses and played the way Tracks is played: pick a park, pick the front nine, back nine or all 18, and post a score to par. Every real putt is one stroke. Six themed parks, each built from two nines, so new content ships nine holes at a time.</p>
+  <div class="strip">
+    <div><span class="num">6</span><span class="caps">Parks</span></div>
+    <div><span class="num">12</span><span class="caps">Nines</span></div>
+    <div><span class="num">108</span><span class="caps">Holes</span></div>
+    <div><span class="num">15</span><span class="caps">Obstacle types</span></div>
+    <div><span class="num">1–4</span><span class="caps">Players</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>How it plays</h2>
+  <div class="rules">
+    <div class="card"><span class="caps green">Kept from Windmill</span><h3>One putt, one stroke</h3><p>The ball plays on from where it stops. Inside 11 ft the stroke is the real putt; longer, it is putted from a quarter of the distance and the miss is scaled back up. Under 3 ft is a gimme for a stroke. Water costs one.</p></div>
+    <div class="card"><span class="caps green">Kept from Tracks</span><h3>Nines, levels, to par</h3><p>Front 9, Back 9 or 18 at setup. Amateur, Pro and Major set the make window, per Player. Rounds save hole by hole and the board ranks strokes to par over the last 30 days.</p></div>
+    <div class="card"><span class="caps green">New</span><h3>Two lines on a hole</h3><p>Many holes offer a safe line that plays to par and an ace line that can hole out in one but asks for a tighter putt or a timed door. The Player picks before putting, the same way the club is changed in Tracks.</p></div>
+    <div class="card"><span class="caps green">New</span><h3>Aces and the 19th</h3><p>Every hole in one is stamped on the park's card, 18 to collect per park. Finish 18 and you play the 19th: one putt at the free-game hole, the mini-golf tradition, paid in bonus XP.</p></div>
+  </div>
+  <p class="note">Nothing here needs the start of the putt. Distance and tee are dealt; make, entry and pace are read at the hole, as in every other game.</p>
+</section>
+
+<section>
+  <h2>The parks</h2>
+  <div class="chips" id="parkchips" role="group" aria-label="Park"></div>
+  <div id="park"></div>
+</section>
+
+<section>
+  <h2>In the app</h2>
+  <p>Mini Golf sits in Play › Tracks beside the real courses and reuses its flow: picker, setup, holes, game over. The mockups follow the park chosen above. Scores and names are examples.</p>
+  <div class="phones" id="phones"></div>
+</section>
+
+<section>
+  <h2>On the hole · tablet and TV</h2>
+  <p>The shared wide game layout: the hole full screen and centred, tee and distance top left, the ideal putt top right, Players at the side. The picture is 3D in the app; here it is the plan, tilted.</p>
+  <div class="widewrap"><div class="wide" id="wideplay"></div></div>
+</section>
+
+<section>
+  <h2>Game over · the scorecard</h2>
+  <p>The standard game over page with the card as the game's own block. Golf's own marks: a circle is under par, a square is over, a gold circle is an ace.</p>
+  <div class="widewrap"><div class="wide" id="wideover"></div></div>
+</section>
+
+<section>
+  <h2>The hole kit</h2>
+  <p>Every hole in every park is assembled from the same pieces, drawn in the park's own dress: a gate is a windmill on the Boardwalk, a waterfall at Tiki Falls, a chest lid in the Cove. Five exist in Windmill today.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Piece</th><th>What the ball does</th><th>Dressed as</th><th>Engine</th></tr></thead>
+    <tbody id="kit"></tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Build order</h2>
+  <div class="phase">
+    <div class="card"><span class="caps green">Step 1</span><h3>The Boardwalk, 18 holes</h3><ul><li>Lift the hole format out of WindmillMode into data, one file a nine</li><li>Add slope, pipe, mover and jump to the ball step</li><li>Windmill's six holes become holes 1 to 6; twelve new</li><li>Park page, setup, scorecard, aces; rounds saved like Tracks rounds</li><li>The Windmill arcade tile stays as the six-hole taster</li></ul></div>
+    <div class="card"><span class="caps green">Step 2</span><h3>Tiki Falls and Neon Arcade</h3><ul><li>Current, booster, spinner and slick surfaces</li><li>Two lines on a hole, with the picker</li><li>Per-park sound beds and obstacle sounds from Soundly</li><li>Nine of the week on Home, in rotation with Track of the week</li></ul></div>
+    <div class="card"><span class="caps green">Step 3</span><h3>Black Diamond, the Cove, Lunar Links</h3><ul><li>Gravity well (Slingshot's maths), cannon, rotating ring</li><li>The 19th hole and the ace collection page</li><li>Tournaments and League nights on a named nine</li></ul></div>
+    <div class="card"><span class="caps green">Later</span><h3>More nines</h3><ul><li>A third nine for a park, or seasonal nines (Halloween, holidays)</li><li>Partner nines for Event and Venue mode, dressed from a brand kit</li><li>A hole builder in Custom, built on the same kit</li></ul></div>
+  </div>
+  <p class="note">Every par and obstacle timing here is a first guess. Each nine needs a pass with real putts before it ships, the way the Tracks constants did.</p>
+</section>
+
+<section>
+  <h2>Yours to decide</h2>
+  <ol class="dec">
+    <li><b>Name and home.</b> Proposed: "Mini Golf", a second collection inside Play › Tracks. The alternative is a Play tab of its own.</li>
+    <li><b>Levels.</b> Proposed: Tracks' Amateur / Pro / Major, since it lives there. Windmill today says Easy / Medium / Hard.</li>
+    <li><b>Most strokes on a hole.</b> Proposed: six, the mini-golf standard. Windmill stops at five.</li>
+    <li><b>What is free.</b> Proposed: the Boardwalk's front nine for everyone, the rest Puttr Club, matching Tracks and Quests.</li>
+    <li><b>Which park after the Boardwalk.</b> Proposed: Neon Arcade, the most different to look at; Tiki Falls is the safer crowd-pleaser.</li>
+  </ol>
+</section>
+
+</div>
+
+<script>
+const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const BALLS = ['#ffffff','#ff5252','#56a0ff','#ffd24a'];
+
+/* A hole plan lives in a 200 x 110 box. o = outlines, f = pieces, ways = dotted route, ace = the ace line. */
+const PARKS = [
+{ id:'boardwalk', name:'The Boardwalk', free:true, tags:'Windmills · Loops · Seaside',
+  felt:'#2f8f4e', kerb:'#efe7d2', ground:'#5c4630', water:'#2b86c4', accent:'#d9453a',
+  blurb:'Classic seaside crazy golf: painted kerbs, a red windmill, a loop and a clown to finish. The friendly one, and the home of Windmill’s six holes.',
+  nines:['The Promenade','The Pier'],
+  holes:[
+   ['The Runway',2,'Dead straight. A firm putt holes it in one.'],['Bank Shot',3,'A dog-leg: the angled kerb turns it up the second leg.'],['The Windmill',2,'Through the door while no blade hangs in front of it.'],
+   ['Pinball',3,'Two bumpers guard the cup.'],['The Pond',3,'Round the water, or lay up short of it.'],['The Long S',4,'A double bend with sand at both elbows.'],
+   ['Loop the Loop',2,'Enough pace gets round the loop; too little rolls back.'],['Lighthouse',3,'The door opens when the lamp swings your way.'],['Ice Cream Hill',3,'The cup is on a mound. A dying putt rolls back off.'],
+   ['Deckchairs',2,'A slalom of striped gates.'],['Helter Skelter',3,'In at the top, down the slide. Pace picks the exit.'],['Crab Pots',3,'Crabs shuffle across the lane. Go between them.'],
+   ['The Gap',3,'Missing planks. Carry them or find the sea.'],['Penny Falls',3,'The pusher shelf slides. Arrive while it is back.'],['Ferris Wheel',3,'A car carries the ball over when one is at the bottom.'],
+   ['Low Tide',4,'A ribbon of felt through wet sand.'],['Seagull',2,'Short and simple. Leave it short and the gull has it: one stroke.'],['The Clown',3,'Into the mouth before it shuts. The classic finisher.']],
+  sig:[
+   {n:3,o:[[[10,25],[190,25],[190,85],[10,85]]],f:[['wall',100,25,100,49],['wall',100,61,100,72],['mill',100,55],['sand',100,80,10,4]],tee:[24,55],cup:[172,55],ways:[[[24,55],[84,79],[116,79],[172,55]]],ace:[[24,55],[172,55]]},
+   {n:6,o:[[[10,10],[190,10],[190,66],[36,66],[36,78],[190,78],[190,100],[10,100],[10,44],[164,44],[164,32],[10,32]]],f:[['sand',183,60,6,5],['sand',17,94,6,5]],tee:[22,21],cup:[176,89],ways:[[[22,21],[177,21],[177,55],[23,55],[23,89],[176,89]]]},
+   {n:7,o:[[[10,38],[190,38],[190,72],[10,72]]],f:[['loop',100,55,15],['boost',40,48,22,14,0]],tee:[22,55],cup:[176,55],ways:[[[22,55],[176,55]]]}]
+},
+{ id:'tiki', name:'Tiki Falls', tags:'Currents · Falls · Lava',
+  felt:'#2a7d5a', kerb:'#d2a850', ground:'#15301f', water:'#1fa3b8', accent:'#ff6a2b',
+  blurb:'A jungle lagoon that climbs to a volcano. Water moves here: rivers carry the ball, a waterfall hides the cup, and the back nine swaps water for lava.',
+  nines:['The Lagoon','The Volcano'],
+  holes:[
+   ['Bamboo Alley',2,'A narrow straight between bamboo kerbs.'],['Stepping Stones',3,'Felt islands across the lagoon. Pace picks your stone.'],['Log Flume',2,'A hollow log is the short cut.'],
+   ['Lazy River',3,'The current carries the ball downstream. Aim above the cup.'],['Tiki Heads',3,'Three idols. The middle mouth is a pipe to the cup.'],['Rope Bridge',3,'A plank’s width over water. Line is everything.'],
+   ['Monsoon',3,'The whole green drains to one side.'],['Hidden Temple',4,'Two rooms. The door opens on the drum.'],['The Falls',3,'The cup is behind the waterfall. Go when the curtain parts.'],
+   ['Ash Field',3,'Sand as far as you can see, one firm path.'],['Lava Tubes',3,'Three tubes. Pace picks one; only one comes out by the cup.'],['Switchback',4,'Zig-zag up the slope, each leg uphill.'],
+   ['Obsidian',2,'Black glass. Everything rolls twice as far.'],['Vent',3,'Steam vents puff the ball along on the beat.'],['Rim Walk',3,'Round the crater’s edge with lava inside it.'],
+   ['Magma Flow',3,'A lava channel wanders across the lane.'],['The Offering',2,'Reach the stone bowl and it funnels in.'],['Eruption',4,'Up the cone to a cup at the top. Short rolls all the way back.']],
+  sig:[
+   {n:4,o:[[[10,20],[190,20],[190,90],[10,90]]],f:[['river',84,20,34,70,90],['bump',150,70,5]],tee:[24,48],cup:[174,62],ways:[[[24,48],[84,44],[118,60],[174,62]]]},
+   {n:9,o:[[[10,60],[120,60],[120,15],[190,15],[190,95],[10,95]]],f:[['fall',120,48,190,48],['bump',96,70,5],['prop',60,34,16,'#1fa3b8'],['prop',84,26,9,'#1fa3b8']],tee:[24,78],cup:[155,28],ways:[[[24,78],[155,78],[155,28]]]},
+   {n:18,o:[[[10,40],[90,40],[110,12],[170,12],[192,55],[170,98],[110,98],[90,70],[10,70]]],f:[['mound',140,55,36],['lava',124,24,9,5],['lava',152,88,11,5]],tee:[22,55],cup:[140,55],ways:[[[22,55],[140,55]]]}]
+},
+{ id:'neon', name:'Neon Arcade', tags:'Bumpers · Warps · Boosters',
+  felt:'#2a1d6e', kerb:'#ff3ea5', ground:'#0a0618', water:'#25e6ff', accent:'#25e6ff',
+  blurb:'Blacklight golf inside a pinball table. Bumpers kick, portals swallow the ball and speed strips fire it down the lane. The loudest park, and the one built for parties.',
+  nines:['Player One','Bonus Round'],
+  holes:[
+   ['Insert Coin',2,'Straight through a slot one ball wide.'],['Multiball',3,'A triangle of bumpers in front of the cup.'],['Warp Zone',2,'Two greens, one portal. In here, out there.'],
+   ['Flippers',3,'Two flippers flap on the beat. Thread the gap.'],['Speed Strip',2,'The strip fires any ball that touches it. Putt soft.'],['Snake',4,'A long corridor of right angles.'],
+   ['Brick Wall',3,'A firm putt breaks through. A soft one stops at the bricks.'],['Spinner',3,'A turning cross in the middle of the lane.'],['High Score',3,'A ramp into rings. The centre is the cup.'],
+   ['Level Up',3,'Three steps up, a ramp at each.'],['Laser Grid',3,'Beams switch on and off. A lit one sends it back.'],['Tilt',3,'The floor leans one way, then the other.'],
+   ['Wormhole',2,'A chain of portals. Only the line matters.'],['Ghost Maze',4,'Four ghosts patrol the corridors.'],['Claw',3,'The claw drops the ball where your pace says.'],
+   ['Turbo',2,'A booster loop: in slow, out fast.'],['Boss Fight',4,'A wheel of bumpers turns round the cup.'],['Game Over',3,'Up the middle between the flippers. An ace is a 1UP.']],
+  sig:[
+   {n:3,o:[[[10,60],[92,60],[92,98],[10,98]],[[108,12],[190,12],[190,50],[108,50]]],f:[['pipe',78,79,122,31]],tee:[22,79],cup:[176,31],ways:[[[22,79],[72,79]],[[128,31],[176,31]]]},
+   {n:2,o:[[[10,35],[70,35],[95,12],[190,12],[190,98],[95,98],[70,75],[10,75]]],f:[['bump',122,34,6],['bump',122,76,6],['bump',152,55,7]],tee:[22,55],cup:[178,55],ways:[[[22,55],[130,55],[152,32],[178,55]]]},
+   {n:8,o:[[[10,28],[190,28],[190,82],[10,82]]],f:[['spin',104,55,22],['boost',36,48,22,14,0]],tee:[20,55],cup:[176,55],ways:[[[20,55],[176,55]]]}]
+},
+{ id:'diamond', name:'Black Diamond', tags:'Ice · Jumps · Snowballs',
+  felt:'#c9dbe6', kerb:'#7a4a2a', ground:'#1c2f3d', water:'#5fb4dc', accent:'#e0443a',
+  blurb:'A ski resort in miniature. Ice halves the friction, snowbanks kill the bounce and the back nine runs downhill. Pace is the whole game here.',
+  nines:['Bunny Slope','Black Run'],
+  holes:[
+   ['First Tracks',2,'Straight and downhill. It rolls further than you think.'],['Ice Rink',3,'Sheet ice from boards to boards. Half pace.'],['Slalom',3,'Red gate, blue gate, red gate.'],
+   ['Snowbank',3,'Soft walls: nothing bounces, so no bank shots.'],['Chairlift',3,'A chair carries the ball over the ravine when one arrives.'],['Curling',2,'The cup is the button. Die it in the house.'],
+   ['Moguls',3,'A field of bumps that push the ball about.'],['Frozen Pond',3,'Stop on the thin ice and it cracks: one stroke.'],['Lodge Fire',3,'In through the lodge door, out by the hearth.'],
+   ['Ski Jump',3,'Down the ramp and over the gap. Pace sets the landing.'],['Half Pipe',3,'Banked walls swing the ball from side to side.'],['Avalanche',4,'Snowballs roll across the lane on the beat.'],
+   ['Ice Cave',3,'Tunnels of ice, slick all the way.'],['Crevasse',3,'A crack in the glacier. Carry it.'],['Yeti',3,'One arm swats the lane. Go while it is raised.'],
+   ['Tree Run',4,'A forest of pines, each one a bumper.'],['Zamboni',2,'Fresh ice behind the machine is faster still.'],['Après',3,'Downhill to the hot tub. Reach it and it funnels in.']],
+  sig:[
+   {n:10,o:[[[10,38],[190,38],[190,72],[10,72]]],f:[['slope',26,38,54,34,0],['gap',90,38,24,34],['mound',154,55,15]],tee:[18,55],cup:[154,55],ways:[[[18,55],[154,55]]]},
+   {n:2,o:[[[30,15],[170,15],[190,35],[190,75],[170,95],[30,95],[10,75],[10,35]]],f:[['ice',100,55,72,34],['bump',100,55,4]],tee:[24,55],cup:[176,55],ways:[[[24,55],[100,40],[176,55]]]},
+   {n:12,o:[[[10,20],[190,20],[190,90],[10,90]]],f:[['roller',64,28,82,6,3.2],['roller',104,82,28,6,2.6],['roller',144,28,82,6,3.8]],tee:[22,55],cup:[178,55],ways:[[[22,55],[178,55]]]}]
+},
+{ id:'cove', name:'Dead Man’s Cove', tags:'Cannons · Whirlpools · Tides',
+  felt:'#3b7a57', kerb:'#6b4526', ground:'#0c2130', water:'#14506e', accent:'#d8b25a',
+  blurb:'A pirate harbour at night. The ball is fired from cannons, bent round a whirlpool and chased by the tide, and the 18th hides the cup in a treasure chest.',
+  nines:['The Shallows','The Black Tide'],
+  holes:[
+   ['Gangplank',2,'One plank over the water. Keep it straight.'],['Crow’s Nest',3,'Into the mast, down to the deck.'],['Cannon',3,'Roll into the breech. Pace sets how far it fires.'],
+   ['Barrels',3,'Barrels roll across the deck.'],['The Wheel',3,'The ship’s wheel turns in the lane.'],['Powder Room',3,'A tight maze between crates.'],
+   ['Tide Pool',3,'The tide covers the short path, then leaves it.'],['Skull Rock',4,'In one eye, out the mouth. The other eye sends you back.'],['X Marks the Spot',2,'The cup sits in a cross of sand.'],
+   ['Broadside',3,'Three cannons fire across the lane in turn.'],['Kraken',4,'Tentacles rise and fall as gates.'],['Rigging',3,'Up the net ramp to the top deck.'],
+   ['Davy Jones',3,'Let the whirlpool bend the ball round the wall.'],['Mutiny',3,'The deck leans with the swell.'],['Parley',2,'Two doors: the safe one and the ace.'],
+   ['Shipwreck',4,'Through the broken hull, top deck to bottom.'],['Walk the Plank',2,'The cup is at the end of it. Too firm is the sea.'],['Treasure',3,'Into the chest while the lid is up.']],
+  sig:[
+   {n:3,o:[[[10,60],[84,60],[84,98],[10,98]],[[116,12],[190,12],[190,58],[116,58]]],f:[['cannon',66,79,146,36]],tee:[22,79],cup:[172,36],ways:[[[22,79],[58,79]],[[146,36],[172,36]]]},
+   {n:13,o:[[[10,15],[190,15],[190,95],[10,95]]],f:[['wall',100,15,100,58],['well',100,76,17]],tee:[24,35],cup:[176,35],ways:[[[24,35],[68,62],[100,78],[132,62],[176,35]]]},
+   {n:18,o:[[[10,40],[120,40],[140,20],[190,20],[190,90],[140,90],[120,70],[10,70]]],f:[['sand',162,55,22,26],['gate',138,42,138,68],['bump',70,48,4],['bump',92,62,4]],tee:[22,55],cup:[164,55],ways:[[[22,55],[164,55]]]}]
+},
+{ id:'lunar', name:'Lunar Links', tags:'Low gravity · Wells · Airlocks',
+  felt:'#8e97a3', kerb:'#f2f4f6', ground:'#05070d', water:'#3a4a66', accent:'#ff8a3c',
+  blurb:'A course on the Moon. The dust barely slows the ball, gravity wells bend its path and the cup on 17 is a black hole. The hardest park, and the last to open.',
+  nines:['Tranquility','Far Side'],
+  holes:[
+   ['Liftoff',2,'A launch rail fires the ball down the lane.'],['Crater',3,'The cup is at the bottom. Arrive dying and the bowl does the rest.'],['Low G',3,'A sixth of the friction. Everything runs on.'],
+   ['Airlock',3,'Two doors, never both open.'],['Slingshot',3,'Swing round a moon’s pull to clear the wall.'],['Rover',3,'The rover drives up and down the lane.'],
+   ['Solar Array',3,'Panels set as angled banks. Zig, then zag.'],['Docking',4,'A turning ring with one gap. The cup is inside.'],['One Small Step',2,'A green the shape of a boot print.'],
+   ['Asteroid Belt',4,'Drifting rocks, each a bumper.'],['Wormhole',3,'Pace decides which end you come out of.'],['Zero G',3,'No friction on the strip: the ball keeps its speed.'],
+   ['Binary',4,'Two wells. Trace a figure of eight.'],['Comet',3,'It crosses once in a long while. Do not be there.'],['Mag Rail',2,'The rail sets the pace. You only set the line.'],
+   ['Eclipse',3,'The lights go out as you putt. Read the route first.'],['Black Hole',3,'Too slow spirals in. Too fast slings out.'],['Re-entry',4,'A long way down, past the heat shields.']],
+  sig:[
+   {n:17,o:[[[60,8],[140,8],[190,40],[190,70],[140,102],[60,102],[10,70],[10,40]]],f:[['well',100,55,40]],tee:[24,55],cup:[100,55],ways:[[[24,55],[58,30],[108,24],[138,50],[120,74],[96,68],[100,55]]]},
+   {n:8,o:[[[10,40],[70,40],[85,10],[155,10],[190,55],[155,100],[85,100],[70,70],[10,70]]],f:[['ring',120,55,30]],tee:[22,55],cup:[120,55],ways:[[[22,55],[120,55]]]},
+   {n:5,o:[[[10,15],[190,15],[190,95],[10,95]]],f:[['wall',60,55,150,55],['well',166,68,14]],tee:[24,76],cup:[150,34],ways:[[[24,76],[140,80],[172,60],[150,34]]]}]
+}];
+
+const pts = a => a.map(p => p.join(',')).join(' ');
+const chev = (x,y,w,h,deg,col,n=3) => {
+  let s = `<g transform="rotate(${deg} ${x+w/2} ${y+h/2})" stroke="${col}" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round">`;
+  for (let i=0;i<n;i++){ const cx = x + w*(i+0.5)/n; s += `<polyline points="${cx-2},${y+h/2-3} ${cx+2},${y+h/2} ${cx-2},${y+h/2+3}"/>`; }
+  return s + '</g>';
+};
+function piece(f,p){
+  const [t,a,b,c,d,e] = f;
+  switch(t){
+    case 'wall': return `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${p.kerb}" stroke-width="3" stroke-linecap="round"/>`;
+    case 'bump': return `<circle cx="${a}" cy="${b}" r="${c}" fill="${p.accent}" stroke="#fff" stroke-width="1"/>`;
+    case 'sand': return `<ellipse cx="${a}" cy="${b}" rx="${c}" ry="${d}" fill="#d9c08a"/>`;
+    case 'water': return `<ellipse cx="${a}" cy="${b}" rx="${c}" ry="${d}" fill="${p.water}"/>`;
+    case 'ice': return `<ellipse cx="${a}" cy="${b}" rx="${c}" ry="${d}" fill="#eaf6fc" stroke="#9fd0e8" stroke-width=".8"/>`;
+    case 'lava': return `<ellipse cx="${a}" cy="${b}" rx="${c}" ry="${d}" fill="#ff6a2b"/>`;
+    case 'prop': return `<circle cx="${a}" cy="${b}" r="${c}" fill="${d}" opacity=".55"/>`;
+    case 'mill': return `<rect x="${a-7}" y="${b-6}" width="14" height="12" fill="${p.accent}" stroke="#fff" stroke-width="1"/><g transform="translate(${a} ${b})"><g class="spin"><rect x="-1" y="-17" width="2" height="34" fill="#fff"/><rect x="-17" y="-1" width="34" height="2" fill="#fff"/><rect x="-3.5" y="-17" width="5" height="10" fill="#fff"/><rect x="-1.5" y="7" width="5" height="10" fill="#fff"/><rect x="7" y="-3.5" width="10" height="5" fill="#fff"/><rect x="-17" y="-1.5" width="10" height="5" fill="#fff"/><circle r="2.2" fill="#15181b"/></g></g>`;
+    case 'loop': return `<circle cx="${a}" cy="${b}" r="${c}" fill="none" stroke="${p.kerb}" stroke-width="3"/><circle cx="${a}" cy="${b}" r="${c-5}" fill="none" stroke="${p.accent}" stroke-width="1.5"/>`;
+    case 'pipe': return `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${p.accent}" stroke-width="1" stroke-dasharray="2 3"/><circle cx="${a}" cy="${b}" r="5" fill="#050607" stroke="${p.accent}" stroke-width="1.6"/><circle cx="${c}" cy="${d}" r="5" fill="#050607" stroke="${p.accent}" stroke-width="1.6"/>`;
+    case 'boost': return `<rect x="${a}" y="${b}" width="${c}" height="${d}" fill="#15181b"/>` + chev(a,b,c,d,e,'#ffd24a');
+    case 'slope': return `<rect x="${a}" y="${b}" width="${c}" height="${d}" fill="#ffffff" opacity=".28"/>` + chev(a,b,c,d,e,'#15181b',4);
+    case 'river': return `<rect x="${a}" y="${b}" width="${c}" height="${d}" fill="${p.water}"/>` + chev(a,b,c,d,e,'#fff',3);
+    case 'gate': case 'fall': { const col = t==='fall' ? p.water : p.accent, w = t==='fall' ? 5 : 3.5;
+      return `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${col}" stroke-width="${w}">${still?'':'<animate attributeName="opacity" values="1;1;.15;.15;1" keyTimes="0;.45;.5;.95;1" dur="3s" repeatCount="indefinite"/>'}</line>`; }
+    case 'spin': return `<g transform="translate(${a} ${b})"><g class="spin"><rect x="${-c}" y="-1.5" width="${2*c}" height="3" fill="${p.kerb}"/><rect x="-1.5" y="${-c}" width="3" height="${2*c}" fill="${p.kerb}"/><circle r="3" fill="#15181b"/></g></g>`;
+    case 'ring': { const k = 2*Math.PI*c; return `<g transform="translate(${a} ${b})"><g class="spin slow"><circle r="${c}" fill="none" stroke="${p.kerb}" stroke-width="3" stroke-dasharray="${(k*0.86).toFixed(1)} ${(k*0.14).toFixed(1)}"/><circle r="${c+3}" fill="none" stroke="none"/></g></g>`; }
+    case 'well': return [1,0.66,0.33].map((k,i)=>`<circle cx="${a}" cy="${b}" r="${(c*k).toFixed(1)}" fill="#000" fill-opacity=".22" stroke="${p.accent}" stroke-width=".8" stroke-opacity="${0.5+i*0.2}"/>`).join('');
+    case 'mound': return [1,0.7,0.4].map(k=>`<circle cx="${a}" cy="${b}" r="${(c*k).toFixed(1)}" fill="#fff" fill-opacity=".1" stroke="#fff" stroke-opacity=".45" stroke-width=".7"/>`).join('');
+    case 'gap': return `<rect x="${a}" y="${b-1.5}" width="${c}" height="${d+3}" fill="${p.ground}"/><rect x="${a-4}" y="${b+1.5}" width="4" height="${d-3}" fill="${p.accent}"/>`;
+    case 'roller': return `<circle cx="${a}" cy="${b}" r="${d}" fill="#fff" stroke="#9fb3c0" stroke-width="1">${still?'':`<animate attributeName="cy" values="${b};${c};${b}" dur="${e}s" repeatCount="indefinite"/>`}</circle>`;
+    case 'cannon': { const ang = Math.atan2(d-b,c-a)*180/Math.PI, mx=(a+c)/2, my=Math.min(b,d)-26;
+      return `<path d="M${a} ${b} Q${mx} ${my} ${c} ${d}" fill="none" stroke="${p.accent}" stroke-width="1" stroke-dasharray="2 3"/><circle cx="${c}" cy="${d}" r="5" fill="none" stroke="${p.accent}" stroke-width="1"/><g transform="rotate(${ang.toFixed(1)} ${a} ${b})"><rect x="${a-7}" y="${b-4}" width="18" height="8" fill="#15181b" stroke="${p.accent}" stroke-width="1"/></g>`; }
+  }
+  return '';
+}
+function plan(p,h,ball){
+  const line = (w,col) => `<polyline points="${pts(w)}" fill="none" stroke="${col}" stroke-width="1.1" stroke-dasharray=".1 3.2" stroke-linecap="round"/>`;
+  return `<svg viewBox="0 0 200 110" role="img" aria-label="Plan of ${p.holes[h.n-1][0]}, ${p.name} hole ${h.n}"><rect width="200" height="110" fill="${p.ground}"/>`
+    + h.f.filter(f=>f[0]==='prop').map(f=>piece(f,p)).join('')
+    + h.o.map(o=>`<polygon points="${pts(o)}" fill="${p.felt}" stroke="${p.kerb}" stroke-width="3" stroke-linejoin="round"/>`).join('')
+    + h.f.filter(f=>f[0]!=='prop').map(f=>piece(f,p)).join('')
+    + h.ways.map(w=>line(w,'#fff')).join('') + (h.ace ? line(h.ace,'#ffd24a') : '')
+    + `<circle cx="${h.cup[0]}" cy="${h.cup[1]}" r="3.3" fill="#050607" stroke="#fff" stroke-opacity=".5" stroke-width=".6"/>`
+    + `<rect x="${h.tee[0]-5}" y="${h.tee[1]-3.5}" width="7" height="7" fill="#0a0c0d" opacity=".55"/><circle cx="${h.tee[0]}" cy="${h.tee[1]}" r="2.1" fill="${ball||'#fff'}"/></svg>`;
+}
+const par = (p,from,to) => p.holes.slice(from,to).reduce((s,h)=>s+h[1],0);
+const toPar = n => n===0 ? 'E' : (n>0?'+':'−') + Math.abs(n);
+
+/* Example round used by the mockups */
+const YOU = [-1,0,0,0,-1,1,-1,0,0], AVA = [0,1,0,0,-1,0,0,1,0];
+
+function parkPanel(p){
+  const nine = i => `<div class="nine"><header><div><span class="caps green">${i?'Back 9':'Front 9'}${!i&&p.free?' · Free':''}</span><h3 style="margin-top:6px">${p.nines[i]}</h3></div><span class="num num20">Par ${par(p,i*9,i*9+9)}</span></header>`
+    + p.holes.slice(i*9,i*9+9).map((h,k)=>`<div class="hole-row"><span class="num num20" style="color:var(--text2)">${i*9+k+1}</span><div><b>${h[0]}</b><span class="h">${h[2]}</span></div><span class="caps">Par ${h[1]}</span></div>`).join('') + '</div>';
+  return `<div style="display:flex;flex-direction:column;gap:16px">
+   <div class="parkhead"><div class="txt"><h3 style="font-size:28px">${p.name}</h3><p>${p.blurb}</p>
+     <div class="sw" aria-hidden="true">${[p.felt,p.kerb,p.ground,p.water,p.accent].map(c=>`<i style="background:${c}"></i>`).join('')}</div>
+     <span class="caps">${p.tags} · 18 holes · Par ${par(p,0,18)} · ${p.free?'Front nine free':'Puttr Club'}</span></div>
+     <div class="sig"><div class="window">${plan(p,p.sig[0])}</div><div class="bar"><span class="caps green">Signature hole · ${p.sig[0].n}</span><h3>${p.holes[p.sig[0].n-1][0]}</h3></div></div></div>
+   <div class="sigs">${p.sig.slice(1).map(h=>`<div class="sig"><div class="window">${plan(p,h)}</div><div class="bar"><span class="caps">Hole ${h.n} · Par ${p.holes[h.n-1][1]}</span><h3>${p.holes[h.n-1][0]}</h3><span class="b13">${p.holes[h.n-1][2]}</span></div></div>`).join('')}</div>
+   <div class="nines">${nine(0)}${nine(1)}</div></div>`;
+}
+
+const ICON = { back:'<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>', pause:'<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>' };
+const tabbar = '<div class="tabbar"><span>Home</span><span class="on">Play</span><span>Improve</span><span>Profile</span></div>';
+
+function phones(p){
+  const i = PARKS.indexOf(p), next = PARKS[(i+1)%PARKS.length], h = p.sig[0], hd = p.holes[h.n-1];
+  const best = par(p,0,9) + YOU.reduce((a,b)=>a+b,0);
+  const tile = (q,played) => `<div class="tile"><div class="window">${plan(q,q.sig[0])}</div><div class="bar"><div class="r"><span class="n">${q.name}</span>${played?`<span class="num num20 green">Best ${toPar(YOU.reduce((a,b)=>a+b,0))}</span>`:'<span class="sm">Not played</span>'}</div><span class="sm">18 holes · Par ${par(q,0,18)} · ${q.free?'Front 9 free':'Puttr Club'}</span></div></div>`;
+  const s1 = `<div class="ph"><div class="screen"><div class="hd"><span class="t">Play</span><span class="ib">${ICON.search}</span></div>
+    <div class="subtabs"><span>Local</span><span>Online</span><span class="on">Tracks</span><span>Quests</span><span>Custom</span><span>Tourn</span></div>
+    <div class="body"><div class="choice"><span>Courses</span><span class="on">Mini golf</span><span>Leaderboard</span></div>${tile(p,true)}${tile(next,false)}</div>${tabbar}</div><span class="caps">1 · Picker, in Play › Tracks</span></div>`;
+  const s2 = `<div class="ph"><div class="screen"><div class="hd"><span class="ib">${ICON.back}</span><span class="t" style="flex:1;margin-left:12px;font-size:18px">${p.name}</span></div>
+    <div class="body"><div class="tile"><div class="window">${plan(p,p.sig[1])}</div><div class="bar"><span class="sm">${p.tags}</span></div></div>
+    <div class="sec"><span>Nines</span></div>
+    <div class="rows"><div class="row"><div class="g"><div class="ti">${p.nines[0]}</div><div class="se">Front 9 · Par ${par(p,0,9)}</div></div><span class="num num20 green">${best}</span></div>
+      <div class="row"><div class="g"><div class="ti">${p.nines[1]}</div><div class="se">Back 9 · Par ${par(p,9,18)}</div></div><span class="sm">Not played</span></div></div>
+    <div class="sec"><span>Aces</span><span style="color:var(--text2)">${1+p.holes.slice(0,9).filter((x,k)=>x[1]+YOU[k]===1).length} of 18</span></div>
+    <div class="aces">${Array.from({length:18},(_,k)=>`<i class="${(k<9&&p.holes[k][1]+YOU[k]===1)||k===11?'on':''}">${k+1}</i>`).join('')}</div>
+    <div class="sec"><span>Last 30 days</span></div>
+    <div class="rows"><div class="row"><span class="av">A</span><div class="g"><div class="ti">Ava R.</div><div class="se">Major · 18 holes</div></div><span class="num num20">−6</span></div></div>
+    </div><div class="foot"><div class="btn">Play</div></div></div><span class="caps">2 · The park</span></div>`;
+  const s3 = `<div class="ph"><div class="screen"><div class="hd"><span class="ib">${ICON.back}</span><span class="t" style="flex:1;margin-left:12px;font-size:18px">Set up</span></div>
+    <div class="body"><div class="sec"><span>Round</span></div><div class="choice"><span class="on">Front 9</span><span>Back 9</span><span>18</span></div>
+    <div class="sec"><span>Level</span></div><div class="choice"><span>Amateur</span><span class="on">Pro</span><span>Major</span></div>
+    <span class="b13" style="font-size:12px">Pro: a make counts in the front 90° of the cup.</span>
+    <div class="sec"><span>Players</span></div>
+    <div class="rows">${[['M','Matt','You'],['A','Ava','Profile'],['J','Jo','Guest']].map((r,k)=>`<div class="row"><span class="av">${r[0]}</span><div class="g"><div class="ti">${r[1]}</div><div class="se">${r[2]}</div></div><span class="dot" style="background:${BALLS[k]}"></span></div>`).join('')}
+      <div class="row"><div class="g"><div class="ti" style="color:var(--text2)">+ Add Player</div></div></div></div>
+    <div class="sec"><span>How to play</span></div>
+    <span class="b13" style="font-size:12px">Each putt is one stroke. Pick the safe line or the ace line, putt from the distance called, and play on from where the ball stops. Six strokes is the most on a hole.</span>
+    </div><div class="foot"><div class="btn">Tee off</div></div></div><span class="caps">3 · Setup, with ball colours</span></div>`;
+  const s4 = `<div class="ph"><div class="screen"><div class="world" style="height:300px;background:${p.ground}"><div style="position:absolute;inset:0;display:grid;place-items:center;padding-top:36px">${plan(p,h)}</div>
+      <span class="ib" style="position:absolute;top:16px;right:16px">${ICON.pause}</span>
+      <div class="hud" style="top:16px;left:16px;padding:8px 10px;gap:2px"><span class="sm">Putt from</span><span class="num">7 ft</span><span class="sm">Left tee</span></div></div>
+    <div class="body"><div class="bug"><div><span class="sm">Hole ${h.n} · Par ${hd[1]}</span></div><div><span class="num num20" style="font-size:15px">${hd[0]}</span></div><div><span class="sm">Stroke 1</span></div></div>
+    ${h.ace?'<div class="choice"><span>Safe line</span><span class="on">Ace line</span></div>':''}
+    <div class="rows">${[['Matt','E',true],['Ava','+1'],['Jo','−1']].map((r,k)=>`<div class="row"><span class="dot" style="background:${BALLS[k]}"></span><div class="g"><div class="ti" ${r[2]?'':'style="color:var(--text2)"'}>${r[0]}</div></div>${r[2]?'<span class="sm green">Putting</span>':''}<span class="num num20" style="min-width:32px;text-align:right">${r[1]}</span></div>`).join('')}</div>
+    <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:6px"><span class="sm">Ideal putt</span><div class="hud-row" style="display:flex;justify-content:space-between"><span class="ti" style="font:700 13px var(--font)">Center cut</span><span style="font:700 13px var(--font)">18 in past</span></div></div>
+    </div></div><span class="caps">4 · On the hole, phone</span></div>`;
+  return s1+s2+s3+s4;
+}
+
+function widePlay(p){
+  const h = p.sig[0], hd = p.holes[h.n-1];
+  return `<div style="position:absolute;inset:0;background:${p.ground}"></div><div class="tilt">${plan(p,h)}</div>
+   <div class="hud" style="left:20px;top:20px"><span class="caps">Putt from</span><span class="num num44">7 ft</span><span class="caps">Left tee</span></div>
+   <div class="hud" style="left:50%;top:20px;transform:translateX(-50%);flex-direction:row;gap:16px;align-items:center"><span class="caps">Hole ${h.n} of 9</span><span class="num num20">${hd[0]}</span><span class="caps">Par ${hd[1]}</span></div>
+   <div class="hud" style="right:20px;top:20px;min-width:210px"><span class="caps green">Ideal putt</span><div class="row2"><span class="caps">Line</span><b>Center cut</b></div><div class="row2"><span class="caps">Pace</span><b>18 in past</b></div>
+     <div class="row2" style="align-items:center"><span class="caps">Putt on green</span><span class="beat">${'<i class="on"></i>'.repeat(5)+'<i></i>'.repeat(3)}</span></div></div>
+   <div class="hud" style="left:20px;bottom:20px;min-width:230px;padding:0;gap:0">${[['Matt','E',1],['Ava','+1'],['Jo','−1'],['Sam','+2']].map((r,k)=>`<div class="row" style="${k?'':'border-top:0'}"><span class="dot" style="background:${BALLS[k]}"></span><div class="g"><div class="ti" ${r[2]?'':'style="color:var(--text2)"'}>${r[0]}</div></div>${r[2]?'<span class="sm green">Stroke 1</span>':''}<span class="num num20" style="min-width:36px;text-align:right">${r[1]}</span></div>`).join('')}</div>
+   ${h.ace?`<div style="position:absolute;left:50%;bottom:20px;transform:translateX(-50%);width:300px" class="choice"><span style="background:var(--surface)">Safe line</span><span class="on">Ace line</span></div>`:''}
+   <span class="ib" style="position:absolute;right:20px;bottom:20px;width:44px;height:44px">${ICON.pause}</span>`;
+}
+
+function wideOver(p){
+  const pr = p.holes.slice(0,9).map(h=>h[1]), tot = pr.reduce((a,b)=>a+b,0);
+  const mark = (s,pa) => `<span class="mk ${s===1?'ace':s<pa?'bird':s>pa?'bog':''}">${s}</span>`;
+  const rowFor = (name,d,col) => { const sc = pr.map((x,k)=>x+d[k]); return `<tr><td><span class="dot" style="background:${col};display:inline-block;vertical-align:-2px;margin-right:8px"></span><b>${name}</b></td>${sc.map((s,k)=>`<td>${mark(s,pr[k])}</td>`).join('')}<td><span class="num num20">${sc.reduce((a,b)=>a+b,0)}</span></td></tr>`; };
+  const you = YOU.reduce((a,b)=>a+b,0), aces = pr.filter((x,k)=>x+YOU[k]===1).length;
+  return `<div class="over"><div class="l"><span class="caps green">${p.name} · ${p.nines[0]}</span>
+     <div style="display:flex;align-items:baseline;gap:12px"><span class="num num44">${toPar(you)}</span><span class="caps">${tot+you} strokes · Par ${tot}</span></div>
+     <span class="caps gold">New personal best</span>
+     <div class="strip" style="grid-template-columns:repeat(3,1fr)"><div><span class="num num20">${aces}</span><span class="caps">${aces===1?'Ace':'Aces'}</span></div><div><span class="num num20">${YOU.filter(x=>x<0).length}</span><span class="caps">Under par</span></div><div><span class="num num20">14</span><span class="caps">Makes</span></div></div>
+     <div class="card" style="padding:12px;display:flex;justify-content:space-between;align-items:baseline"><span class="caps green">XP earned</span><span class="num num20">+180</span></div>
+     <div style="flex:1"></div><div class="btn">Play the back nine</div><div class="btn sec2">Review game</div><div class="btn sec2">Exit</div></div>
+   <div class="r2"><div class="sec"><span>Scorecard</span></div>
+     <div class="sc"><table><thead><tr><th>Hole</th>${pr.map((_,k)=>`<th>${k+1}</th>`).join('')}<th>Out</th></tr></thead>
+       <tbody><tr class="p"><td>Par</td>${pr.map(x=>`<td>${x}</td>`).join('')}<td>${tot}</td></tr>${rowFor('Matt',YOU,BALLS[0])}${rowFor('Ava',AVA,BALLS[1])}</tbody></table></div>
+     <div class="sec"><span>Aces on this park</span><span style="color:var(--text2)">${1+aces} of 18</span></div>
+     <div class="aces" style="grid-template-columns:repeat(18,1fr)">${Array.from({length:18},(_,k)=>`<i class="${(k<9&&pr[k]+YOU[k]===1)||k===11?'on':''}">${k+1}</i>`).join('')}</div>
+     <div class="sec"><span>Putts</span></div>
+     <div class="rows">${[['Hole 1 · stroke 1','8 ft · Center tee · Holed, center cut','Ace'],['Hole 2 · stroke 1','10 ft · Left tee · 6 in right, 14 in past',''],['Hole 2 · stroke 2','5 ft · Center tee · Holed','']].map(r=>`<div class="row"><div class="g"><div class="ti">${r[0]}</div><div class="se">${r[1]}</div></div>${r[2]?`<span class="sm gold">${r[2]}</span>`:''}</div>`).join('')}</div></div></div>`;
+}
+
+const KIT = [
+ ['Kerb and bank','Bounces off, keeping 70% of its speed. Angled kerbs turn a straight putt.','Painted wood, bamboo, neon tube, logs','Built'],
+ ['Bumper','Kicks the ball away, a little faster than it arrived.','Drums, tiki idols, pines, asteroids','Built'],
+ ['Sand','Slows the ball three times as fast.','Sand, ash, wet sand at low tide','Built'],
+ ['Water','One stroke, and the ball is dropped where it went in.','Pond, lagoon, lava, the sea','Built'],
+ ['Gate','A doorway that is shut for part of a beat. A shut gate sends the ball back.','Windmill, clown, waterfall, chest lid, airlock','Built'],
+ ['Slope and mound','Pushes the ball steadily one way. A mound round the cup rolls a dying putt back off.','Ice cream hill, volcano cone, ski run','New'],
+ ['Slick','Half the friction or less: the ball runs on.','Ice, obsidian, moon dust','New'],
+ ['Booster','Fires any ball that touches it at a set speed, so only line counts.','Speed strip, steam vent, mag rail','New'],
+ ['Pipe','In one end, out the other. Some pick the exit by pace.','Log, helter skelter, portal, mast','New'],
+ ['Jump','A gap to carry. Pace decides whether it clears and where it lands.','Missing planks, ski jump, crevasse','New'],
+ ['Spinner','A turning bar or ring. Timing, like a gate, but it deflects.','Ship’s wheel, neon cross, docking ring','New'],
+ ['Mover','Something that crosses the lane on a beat and knocks the ball aside.','Crabs, barrels, snowballs, the rover','New'],
+ ['Current','Carries the ball sideways while it is on it.','Lazy river, tide, conveyor','New'],
+ ['Gravity well','Pulls the ball toward a point: slow putts bend a lot, firm ones a little.','Whirlpool, moon, black hole','New, from Slingshot'],
+ ['Launcher','Takes the ball and fires it across a gap. Pace in sets range out.','Cannon, claw, chairlift','New'],
+];
+
+let current = PARKS[0];
+function show(p){
+  current = p;
+  document.querySelectorAll('#parkchips .chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.id === p.id));
+  document.getElementById('park').innerHTML = parkPanel(p);
+  document.getElementById('phones').innerHTML = phones(p);
+  document.getElementById('wideplay').innerHTML = widePlay(p);
+  document.getElementById('wideover').innerHTML = wideOver(p);
+  try { localStorage.setItem('minigolf:park', p.id); } catch(e){}
+}
+document.getElementById('parkchips').innerHTML = PARKS.map(p=>`<button class="chip" id="chip-${p.id}" data-id="${p.id}" aria-pressed="false">${p.name}</button>`).join('');
+document.getElementById('parkchips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) show(PARKS.find(p=>p.id===b.dataset.id)); });
+document.getElementById('kit').innerHTML = KIT.map(k=>`<tr><td>${k[0]}</td><td>${k[1]}</td><td>${k[2]}</td><td><span class="tag ${k[3]==='Built'?'':'new'}">${k[3]}</span></td></tr>`).join('');
+let start = PARKS[0];
+try { const id = localStorage.getItem('minigolf:park'); start = PARKS.find(p=>p.id===id) || start; } catch(e){}
+show(start);
+</script>

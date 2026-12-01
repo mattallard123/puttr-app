@@ -303,7 +303,7 @@ namespace PuttrApp
         }
 
         /// <summary>A star to tap: an outline until chosen, then filled.</summary>
-        sealed class Star : VisualElement
+        internal sealed class Star : VisualElement
         {
             bool _on;
             public bool On { get => _on; set { _on = value; MarkDirtyRepaint(); } }

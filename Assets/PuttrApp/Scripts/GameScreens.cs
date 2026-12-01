@@ -123,6 +123,19 @@ namespace PuttrApp
         /// <summary>For the games that deal a random distance each putt.</summary>
         public static readonly string[] RandomNotes = { "Every putt from 3 to 6 ft.", "Putts from 3 to 11 ft.", "Every putt from 8 to 11 ft." };
 
+        // ── Puttr as a Player ──
+
+        /// <summary>Under Puttr's name on the game page, a line a level.</summary>
+        public static readonly string[] PuttrNotes = { "Easy opponent", "Medium opponent", "Hard opponent" };
+        /// <summary>How often Puttr holes a putt of this length at a level: Easy 55% from 3 ft down to 20% from 11,
+        /// Medium 75% to 40% (what it always was), Hard 92% to 62%.</summary>
+        public static double PuttrMakes(int level, double feet)
+        {
+            double t = feet <= 3 ? 0 : feet >= 11 ? 1 : (feet - 3) / 8.0;
+            double near = Clamp(level) == Easy ? 0.55 : Clamp(level) == Hard ? 0.92 : 0.75, far = Clamp(level) == Easy ? 0.20 : Clamp(level) == Hard ? 0.62 : 0.40;
+            return near + (far - near) * t;
+        }
+
         // ── Remembered for each game ──
 
         static string Key(string gameType) => "app2.level." + (gameType ?? "").ToUpperInvariant();
@@ -169,9 +182,9 @@ namespace PuttrApp
         static readonly HashSet<string> LevelGames = new HashSet<string>
         {
             "Archery", "Cricket", "Derby", "Major League", "Lanes", "Putt Star", "Dead Weight", "Send It", "Slingshot", "Spot Kick",
-            "Tug of War", "Turf War", "Under the Cup", "Windmill", "Putt-ball",
+            "Tug of War", "Turf War", "Under the Cup", "Windmill", "Putt-ball", "Balloon Pop", "Mini Golf",
         };
-        static readonly HashSet<string> DistanceGames = new HashSet<string> { "Balloon Pop", "Beer Pong" };
+        static readonly HashSet<string> DistanceGames = new HashSet<string> { "Beer Pong" };
 
         /// <summary>What the game page offers for an arcade game (by the arcade's own name for it, as GameBridge.ArcadeGames).</summary>
         public static Kind ArcadeKind(string arcadeName) => arcadeName == null ? Kind.None : LevelGames.Contains(arcadeName) ? Kind.Levels : DistanceGames.Contains(arcadeName) ? Kind.Distance : Kind.None;
@@ -204,7 +217,7 @@ namespace PuttrApp
                     "Putts from 5 to 9 ft. A centered make is gold, any other make the next ring, and a near miss scores less.",
                     "Putts from 8 to 11 ft. Only holed putts score, by how centered they go in.",
                 };
-                case "Windmill": return new[]
+                case "Windmill": case "Mini Golf": return new[]
                 {
                     "The whole mat counts as the hole, and a make can come in anywhere across the front of the cup.",
                     "A putt within 6 in of the hole counts, and a make must come in within 45° of straight.",
@@ -242,6 +255,13 @@ namespace PuttrApp
             return string.Join("   ·   ", each);
         }
 
+        /// <summary>The level a Versus answer must be played at (VersusTurn.Level), or -1. Set by GameBridge for the
+        /// length of that turn only.</summary>
+        public static int Forced = -1;
+        /// <summary>The level the arcade game now starting was launched at for the signed-in Player, or -1 when the
+        /// game has no levels: what a Versus round records so its answer can be played the same.</summary>
+        public static int Last = -1;
+
         /// <summary>
         /// Sets an arcade game up at its level as it starts (GameBridge.Play): the engine's level for each seat, or the
         /// distance range for a game without one, the pause card's line, and Major League's innings. seatLevels is the
@@ -250,6 +270,7 @@ namespace PuttrApp
         /// </summary>
         public static bool Launch(string arcadeName, string gameType, IList<int> seatLevels, IList<string> names, int me)
         {
+            Last = -1;
             PuttrArcade.Arcade.EmbeddedLevels = null;
             PuttrArcade.Arcade.EmbeddedFeet = null;
             PuttrArcade.Arcade.EmbeddedPauseNote = null;
@@ -257,6 +278,9 @@ namespace PuttrApp
             if (kind == Kind.None) return true;
             string[] words = Words(arcadeName);
             int saved = Saved(gameType);
+            // A Versus answer is played at the level of the round it answers, whatever the page was left on.
+            if (Forced >= 0) { saved = Clamp(Forced); seatLevels = new[] { saved }; }
+            Last = seatLevels != null && seatLevels.Count > 0 ? Clamp(seatLevels[Mathf.Clamp(me, 0, seatLevels.Count - 1)]) : saved;
             if (kind == Kind.Distance)
             {
                 (int lo, int hi) = Band(saved);
@@ -427,7 +451,8 @@ namespace PuttrApp
             else if (hasBoard) ShowBoard();
 
             // Versus: challenge a friend to the same putts (members send; GameIntro pressVersus). Random player (ONLINE).
-            if (!HostMode.On && VersusMath.Eligible(game) && GameBridge.RuleFor(game) != null && !Kid.IsKid(app.Profile) && !J.Flag(app.Profile, "isCoach"))
+            // Not on a TV: a Versus round is filmed, and a TV has no camera (the Play tab's Online tab is not there either).
+            if (!HostMode.On && !Tv.On && VersusMath.Eligible(game) && GameBridge.RuleFor(game) != null && !Kid.IsKid(app.Profile) && !J.Flag(app.Profile, "isCoach"))
                 column.Add(Ui.Button("Challenge a friend", () => Club.Require(app, "Versus", () => app.Push(new VersusSetupScreen(app, game))), "btn btn-ghost"));
             // Play a random player opens in place: the shuffle and Accept sit where the button was.
             if (!HostMode.On && J.Int(game, "isOnline") == 1 && GameBridge.RuleFor(game) != null && !Kid.IsKid(app.Profile))
@@ -451,9 +476,17 @@ namespace PuttrApp
             scroll.Add(FreePuttScreen.Space(16));
 
             // The Play/Start button stays put under the setup column while it scrolls.
+            string goWords = (setup ? "Start" : "Play").ToUpperInvariant();
             VisualElement go = GameBridge.Playable(game)
-                ? Ui.Button(setup ? "Start" : "Play", Start, "btn game-go")
+                ? Ui.Button(goWords, Start, "btn game-go")
                 : Ui.Box("btn btn-ghost btn-off game-go", Ui.Text("Not in this build yet", "btn-text", Ui.Bold));
+            // While the game is built the button is the loader: off, and saying so (GameBridge.StartWaits).
+            Label goLabel = go.Q<Label>(className: "btn-text");
+            _startWaits = on =>
+            {
+                go.EnableInClassList("btn-off", on);
+                if (goLabel != null) goLabel.text = on ? "STARTING\u2026" : goWords;
+            };
             VisualElement foot = Ui.Box("game-foot", go);
             VisualElement main = Ui.Box("game-main", scroll, foot);
 
@@ -509,10 +542,17 @@ namespace PuttrApp
         }
 
         // Behind the page: the game's own set, the camera swinging slowly round it (GameBridge.ShowBackdrop).
-        public override void Shown() => _app.Games.ShowBackdrop(_game, _rules, () => { _app.SetBackdrop(true); Root.AddToClassList("game-see"); });
+        System.Action<bool> _startWaits;
+
+        public override void Shown()
+        {
+            if (GameBridge.Playable(_game)) _app.Games.StartWaits = _startWaits;
+            _app.Games.ShowBackdrop(_game, _rules, () => { _app.SetBackdrop(true); Root.AddToClassList("game-see"); });
+        }
 
         public override void Hidden()
         {
+            if (_app.Games.StartWaits == _startWaits) _app.Games.StartWaits = null;
             PuttrArcade.PuttStarMode.StopPreview();
             _app.Games.HideBackdrop();
             _app.SetBackdrop(false);
@@ -531,9 +571,28 @@ namespace PuttrApp
         {
             _setup.Clear();
             if (_picker != null) _setup.Add(_picker.Root);
-            VisualElement options = _rules != null ? _rules.Options() : null;
+            // A Versus answer is set up as the first round was: its options are not offered again.
+            VersusTurn versus = _app.Games.Versus;
+            VisualElement options = _rules != null && !(versus != null && versus.Answering) ? _rules.Options() : null;
             if (options != null) _setup.Add(options);
             if (_session != null) { var practice = new VisualElement(); FreePuttScreen.Setup(practice, _session); _setup.Add(practice); }
+            // Mini Golf: which nine, or all eighteen. The round is the arcade mode's to keep, so Play again plays the same one.
+            if (_arcade == PuttrArcade.MiniGolfMode.Title)
+            {
+                // The park is picked on its own page (MiniGolfParkScreen) and kept, so Play again and a game opened
+                // straight from a script play the park that was played last.
+                PuttrArcade.MiniGolfMode.ParkIndex = Mathf.Clamp(PlayerPrefs.GetInt(MiniGolfParkScreen.ParkPref, 0), 0, PuttrArcade.MiniGolfCourse.Parks.Length - 1);
+                PuttrArcade.GolfPark park = PuttrArcade.MiniGolfMode.Park;
+                int half = park.Holes.Length / 2;
+                Label what = Ui.Text("", "muted wrap", Ui.Regular);
+                void Say(int round) => what.text = round == 2 ? park.Nines[0] + " then " + park.Nines[1] + ": par " + park.Par(0, park.Holes.Length) + "."
+                    : park.Nines[round] + ", holes " + (round * half + 1) + " to " + (round * half + half) + ": par " + park.Par(round * half, half) + ".";
+                int on = Mathf.Clamp(PlayerPrefs.GetInt("app2.miniGolfRound", 0), 0, 2);
+                PuttrArcade.MiniGolfMode.Round = on;
+                Say(on);
+                _setup.Add(Ui.Box("", Form.Label("Park"), Ui.Text(park.Name, "body", Ui.Bold)));
+                _setup.Add(Ui.Box("", Form.Label("Round"), Form.Pills(PuttrArcade.MiniGolfCourse.Rounds, on, i => { PuttrArcade.MiniGolfMode.Round = i; PlayerPrefs.SetInt("app2.miniGolfRound", i); Say(i); }), what));
+            }
             // A rule game's option can change whether it has a Difficulty at all (Dead Center: only for Random putts).
             if (_rules != null) _rules.OptionsChanged = DrawLevels;
             DrawLevels();
@@ -561,6 +620,17 @@ namespace PuttrApp
         void DrawLevels()
         {
             _levelBox.Clear();
+            VersusTurn turn = _app.Games.Versus;
+            if (turn != null && turn.Level >= 0)
+            {
+                // A Versus answer: the level is the one the first round was played at, so it is said and not offered.
+                string[] names = _arcade != null ? GameLevels.Words(_arcade) : GameLevels.Names;
+                if (_rules != null) { _rules.Difficulty = turn.Level; _picker?.HideLevels(); }
+                _soloLevel = turn.Level;
+                if (_arcade != null || (_rules != null && _rules.DifficultyNotes != null))
+                    _levelBox.Add(Ui.Box("", Form.Label("Difficulty"), Ui.Text(names[GameLevels.Clamp(turn.Level)] + ", the level " + turn.TheirName + " played.", "muted wrap", Ui.Regular)));
+                return;
+            }
             if (_arcade != null) { ArcadeLevels(); return; }
             if (_rules == null) return;
             string[] notes = _rules.DifficultyNotes;
@@ -577,7 +647,7 @@ namespace PuttrApp
                 GameLevels.Save(_type, _picker.Level);
                 rules.Difficulty = _picker.Level;
                 string why = _hasBoard && !GameLevels.Posts(_picker.Level) ? " " + GameLevels.NotPosted(GameLevels.Names) : "";
-                _levelBox.Add(Ui.Box("", Form.Label("Difficulty"), Ui.Text("Each Player has their own level: tap it on their row to change it." + why, "muted wrap", Ui.Regular)));
+                _levelBox.Add(Ui.Box("", Form.Label("Handicap"), Ui.Text("Each Player has their own level, so a beginner and a strong putter can play the same game: tap it on their row to change it." + why, "muted wrap", Ui.Regular)));
                 return;
             }
             _levelBox.Add(LevelPills(GameLevels.Names, notes, rules.Difficulty, i => { rules.Difficulty = i; if (_picker != null) _picker.Level = i; GameLevels.Save(_type, i); },
@@ -611,8 +681,8 @@ namespace PuttrApp
                 GameLevels.Save(_type, _picker.Level);
                 _soloLevel = _picker.Level;
                 string why = _hasBoard ? Unposted(_picker.Level) : null;
-                Label line = Ui.Text("Each Player has their own level: tap it on their row to change it." + (string.IsNullOrEmpty(why) ? "" : " " + why), "muted wrap", Ui.Regular);
-                _levelBox.Add(Ui.Box("", Form.Label("Difficulty"), line));
+                Label line = Ui.Text("Each Player has their own level, so a beginner and a strong putter can play the same game: tap it on their row to change it." + (string.IsNullOrEmpty(why) ? "" : " " + why), "muted wrap", Ui.Regular);
+                _levelBox.Add(Ui.Box("", Form.Label("Handicap"), line));
                 return;
             }
             int now = _picker != null && kind == GameLevels.Kind.Levels ? _picker.Level : _soloLevel;
@@ -647,6 +717,7 @@ namespace PuttrApp
                 // GameBridge reads from where the pills saved it.
                 List<int> levels = GameLevels.ArcadeKind(_arcade) == GameLevels.Kind.Levels ? _picker.Levels : null;
                 PuttrArcade.Arcade.EmbeddedPuttr = puttr >= 0;
+                PuttrArcade.Arcade.PuttrSkill = PlayerPicker.PuttrLevel;
                 if (puttr >= 0)
                 {
                     if (names.Count > 2) { _app.Toast("Puttr plays one on one. Remove Puttr to play with more Players."); return; }
@@ -686,6 +757,7 @@ namespace PuttrApp
                 playing.UserIds = ids;
                 playing.First = first;
                 playing.Bot = puttr;
+                playing.BotLevel = PlayerPicker.PuttrLevel;
                 playing.Levels = _picker != null && _picker.LevelChips && playing.DifficultyNotes != null ? _picker.Levels.ToArray() : null;
                 // A fresh game for next time this page is used; its options start from the same choices.
                 _rules = RuleCatalog.Make(_game);

@@ -4,7 +4,8 @@
 //   node StoreAssets/upload.js upload IOS|TV_OS     replace that platform's screenshots and previews (iPhone 6.9", iPad 13", iPhone Duo / Apple TV)
 //   node StoreAssets/upload.js upload IOS APP_IPHONE_DUO   replace just that one screenshot set (no previews)
 //   node StoreAssets/upload.js listing IOS|TV_OS    listing.md -> that version's description, keywords, promo, URLs, what's new
-//   node StoreAssets/upload.js creative    iOS 27 product page header + search results images (creative/build.py)
+//   node StoreAssets/upload.js creative [header|search]   iOS 27 product page header + search results images (creative/build.py);
+//                                           with no editable iOS version they go into the asset library only, unplaced
 //
 // Key: ~/.appstoreconnect/private_keys/AuthKey_<ASC_KEY_ID>.p8 (never in the repo). ASC_KEY_ID and
 // ASC_ISSUER_ID override the defaults below. Only the en-US localization of the editable 1.0 versions is touched.
@@ -128,13 +129,16 @@ async function writeListing(platforms) {
 // iOS 27 creative assets: out/creative/header-3840x1646.png and search-3840x2560.png go into the App Asset
 // Library (category CREATIVE_ASSETS), then onto the iOS version as its product page header and search result.
 const CREATIVE = [
-  { file: 'creative/header-3840x1646.png', placementType: 'PRODUCT_PAGE_HEADER_ASSET', name: 'Puttr 3.0 header: Your putter is the controller' },
-  { file: 'creative/search-3840x2560.png', placementType: 'APP_STORE_SEARCH_RESULTS_ASSET', name: 'Puttr 3.0 search results: 40+ games on your mat' },
+  { file: 'creative/header-3840x1646.png', placementType: 'PRODUCT_PAGE_HEADER_ASSET', name: 'Puttr 3.0 header: The ultimate putting experience' },
+  { file: 'creative/search-3840x2560.png', placementType: 'APP_STORE_SEARCH_RESULTS_ASSET', name: 'Puttr 3.0 search results: The ultimate putting experience (product + game tiles)' },
 ];
 async function writeCreative() {
   const lib = (await api('GET', `/v1/apps/${APP_ID}/assetLibrary`)).data;
-  const { version, loc } = await versionLocalization('IOS');
-  for (const c of CREATIVE) {
+  // A placement needs an editable version (creative assets are reviewed with one). Without it, upload to the library only.
+  const target = await versionLocalization('IOS').catch(() => null);
+  if (!target) console.log('no editable iOS version: uploading to the asset library only, nothing is placed');
+  const only = process.argv[3];
+  for (const c of CREATIVE.filter((x) => !only || x.file.includes(`/${only}-`))) {
     const file = path.join(OUT, c.file), bytes = fs.readFileSync(file);
     const img = (await api('POST', '/v1/appAssetLibraryImages', { data: { type: 'appAssetLibraryImages',
       attributes: { fileName: path.basename(file), fileSize: bytes.length, category: 'CREATIVE_ASSETS', referenceName: c.name },
@@ -153,6 +157,8 @@ async function writeCreative() {
     }
     if (st.state !== 'PREPARE_FOR_SUBMISSION') throw new Error(`${c.file}: ${st.state} ${JSON.stringify(st.stateDetails)}`);
     console.log(`${c.file}: processed (spec ${st.specId}, ${st.imageAsset.width}x${st.imageAsset.height})`);
+    if (!target) { console.log(`  in the library as "${c.name}" (${img.id}), not placed`); continue; }
+    const { version, loc } = target;
     const pl = (await api('POST', '/v1/appAssetLibraryPlacements', { data: { type: 'appAssetLibraryPlacements',
       attributes: { placementType: c.placementType, placementGroup: 'DEFAULT_PROFILE' },
       relationships: { image: { data: { type: 'appAssetLibraryImages', id: img.id } },

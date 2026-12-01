@@ -132,6 +132,7 @@ namespace PuttrApp.EditorTools
             // One package for phones, tablets and TVs: Unity adds the LEANBACK_LAUNCHER category, leanback and
             // touchscreen as not required, and android:banner from the banner below.
             PlayerSettings.Android.androidTVCompatibility = true;
+            LauncherIcons();
             Texture2D banner = Icon("Banner-320x180");
             if (banner == null) return;
             var settings = new SerializedObject(Unsupported.GetSerializedAssetInterfaceSingleton("PlayerSettings"));
@@ -140,6 +141,38 @@ namespace PuttrApp.EditorTools
             SerializedProperty banners = settings.FindProperty("m_AndroidBanners");
             if (banners != null && banners.arraySize > 0) banners.GetArrayElementAtIndex(0).FindPropertyRelative("banner").objectReferenceValue = banner;
             settings.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// The Android launcher icon, every kind and size from docs/appicon/make_icons.py's pictures (Unity scales
+        /// them to each slot). With the slots empty Unity ships its own cube: Play builds 301 to 309 did.
+        /// </summary>
+        static void LauncherIcons()
+        {
+            Texture2D front = Icon("Front-432x432"), back = Icon("Back-432x432"), round = Icon("Round-192x192"), square = Icon("Square-192x192");
+            int filled = 0, slots = 0;
+            foreach (PlatformIconKind kind in PlayerSettings.GetSupportedIconKinds(NamedBuildTarget.Android))
+            {
+                PlatformIcon[] icons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, kind);
+                bool isRound = kind.ToString().Contains("Round");
+                foreach (PlatformIcon icon in icons)
+                {
+                    slots++;
+                    if (icon.maxLayerCount >= 2)
+                    {
+                        // Adaptive: the background first, the mark over it.
+                        if (front != null && back != null) { icon.SetTexture(back, 0); icon.SetTexture(front, 1); filled++; }
+                    }
+                    else
+                    {
+                        Texture2D one = isRound ? round : square;
+                        if (one != null) { icon.SetTextures(one); filled++; }
+                    }
+                }
+                PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, kind, icons);
+            }
+            Debug.Log("Puttr 2 Android: " + filled + " of " + slots + " launcher icon slots from " + Icons);
+            if (filled < slots) Debug.LogError("Puttr 2 Android: launcher icon slots left empty, the build would carry Unity's icon.");
         }
 
         static Texture2D Icon(string name)
@@ -154,7 +187,7 @@ namespace PuttrApp.EditorTools
                 importer.npotScale = TextureImporterNPOTScale.None;
                 importer.mipmapEnabled = false;
                 importer.textureCompression = TextureImporterCompression.Uncompressed;
-                importer.alphaIsTransparency = name.StartsWith("Front");
+                importer.alphaIsTransparency = name.StartsWith("Front") || name.StartsWith("Round");
                 importer.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);

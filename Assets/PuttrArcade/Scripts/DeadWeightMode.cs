@@ -312,7 +312,7 @@ namespace PuttrArcade
         // Easy), and now and then left short or sent through.
         Vector2 PuttrTarget()
         {
-            float spread = Arcade.Level == Arcade.Easy ? 1.5f : Arcade.Level == Arcade.Hard ? 0.7f : 1f;
+            float spread = Arcade.PuttrSkill == Arcade.Easy ? 1.5f : Arcade.PuttrSkill == Arcade.Hard ? 0.7f : 1f;
             float across = ((float)_dice.NextDouble() - (float)_dice.NextDouble()) * 3.2f * spread;
             float past = ((float)_dice.NextDouble() + (float)_dice.NextDouble() - 1f) * 5f * spread + 0.5f;
             if (_dice.Next(10) == 0) past += _dice.Next(2) == 0 ? -8f : 9f;

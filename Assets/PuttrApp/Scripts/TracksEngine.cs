@@ -327,6 +327,8 @@ namespace PuttrApp
         public double LongestPuttFt;
         /// <summary>This Player's user_tracks row (POST /tracks/round), once the API has made it.</summary>
         public string RoundId;
+        /// <summary>The level this Player plays at (TracksEngine.Levels): each Player has their own, as Tracks.js playerLevels.</summary>
+        public string Level = "pro";
 
         // The hole being played.
         public Vector2 Ball;

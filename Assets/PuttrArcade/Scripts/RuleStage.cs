@@ -29,6 +29,7 @@ namespace PuttrArcade
         public string Title = "", Sub = "";
         public bool HasEntry; public float EntryDeg;          // degrees off straight in, - left, + right
         public float OffLineDeg;                              // |entry - the tee's perfect line|
+        public float EntryOffDeg;                             // entry - the tee's perfect line, signed (- left, + right): what a game scores an entry by
         public bool HasRollout; public float RolloutIn;        // inches past (+) or short (-) of the cup
         public float LineIn;                                  // inches right (+) or left (-) of centre as it reached the hole
         public bool Reached;                                  // the ball got to the hole
@@ -67,6 +68,9 @@ namespace PuttrArcade
         /// cards at either side: how much of the screen's width that frame is. A scene whose subject is narrow (a lane
         /// running away from the camera) takes more, so the subject is not small in a sea of floor.</summary>
         public virtual float WideFrame => FreePuttMode.MiddleShare;
+        /// <summary>Upright, the scene is drawn down the whole screen and framed in the top of it (where every upright
+        /// game's picture is), and the app's cards lie over the rest (HORSE: the court is the whole screen; Matt, 2026-11-30).</summary>
+        public virtual bool UprightFull => false;
 
         /// <summary>Build the set. Called once, before Begin.</summary>
         public abstract void Build();
@@ -218,12 +222,21 @@ namespace PuttrArcade
         // Upright, the world is the top of the screen and the app's panel the rest. Wide, the world is the whole screen,
         // as an arcade game's is: the scene is framed in the middle of it (Picture) and the app's cards lie over the
         // sides (the tee and the game's board on the left, the ideal putt and the putt read on the right).
-        public override Rect Viewport => Portrait ? new Rect(0f, 1f - FreePuttMode.UprightShare, 1f, FreePuttMode.UprightShare) : new Rect(0f, 0f, 1f, 1f);
+        public override Rect Viewport => Portrait && !UprightFull ? new Rect(0f, 1f - FreePuttMode.UprightShare, 1f, FreePuttMode.UprightShare) : new Rect(0f, 0f, 1f, 1f);
+        /// <summary>How much of an upright screen's height the game frames itself in when its world is the whole screen:
+        /// more than a game with a solid panel under it, since only a few cards lie over the bottom.</summary>
+        public const float UprightFullShare = 0.7f;
+        /// <summary>The share of an upright screen's height the game being played is framed in, from the top.</summary>
+        public static float UprightPicture => UprightFull ? UprightFullShare : FreePuttMode.UprightShare;
+        static Rect UprightTop => new Rect(0f, 1f - UprightPicture, 1f, UprightPicture);
+        /// <summary>The game being played draws its world down the whole of an upright screen (RuleScene.UprightFull): the
+        /// app's panel lays its cards over it instead of standing as a solid sheet under it.</summary>
+        public static bool UprightFull => Instance != null && Instance._scene != null && Instance._scene.UprightFull;
         public override Rect Picture
         {
             get
             {
-                if (Portrait) return Viewport;
+                if (Portrait) return UprightTop;
                 float share = _scene != null ? Mathf.Clamp(_scene.WideFrame, 0.3f, 1f) : FreePuttMode.MiddleShare;
                 return new Rect((1f - share) * 0.5f, 0f, share, 1f);
             }

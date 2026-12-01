@@ -184,13 +184,13 @@ namespace PuttrArcade
         public override IEnumerator Play(ShotView v)
         {
             Vector3 start = new Vector3(TeeX(v.Tee), 0, -Reach);
-            bool inside = v.Made && v.HasEntry && Mathf.Abs(v.EntryDeg) <= 90f;
+            bool inside = v.Made && v.HasEntry && Mathf.Abs(v.EntryOffDeg) <= 90f;
             List<Vector3> pts;
             Vector3 rim = Vector3.zero;
             if (v.Made)
             {
-                float deg = v.HasEntry ? v.EntryDeg : 0f;
-                if (!inside) deg = v.HasEntry ? Mathf.Sign(v.EntryDeg) * Mathf.Max(120f, Mathf.Abs(v.EntryDeg)) : 180f;
+                float deg = v.HasEntry ? v.EntryOffDeg : 0f;
+                if (!inside) deg = v.HasEntry ? Mathf.Sign(v.EntryOffDeg) * Mathf.Max(120f, Mathf.Abs(v.EntryOffDeg)) : 180f;
                 rim = Rim(deg, CupR - BallR * 0.4f);
                 Vector3 outward = Rim(deg, 1f);
                 if (inside) pts = Bezier(start, Vector3.Lerp(start, outward * Lead * 2.2f, 0.5f), outward * Lead * 1.7f, rim);
@@ -221,7 +221,7 @@ namespace PuttrArcade
             {
                 Sound("doors_make", "cup_plop", 0.7f);   // puttr-app-2: the game's own sound, the shared one until recorded
                 yield return Drop(_ball, rim, BallR);
-                int door = inside ? DoorFor(v.EntryDeg) : -1;
+                int door = inside ? DoorFor(v.EntryOffDeg) : -1;
                 Sound(door >= 0 ? "gong" : "stone_grind", door >= 0 ? 0.7f : 0.5f);
                 if (door >= 0 && door < _doors.Count)
                 {

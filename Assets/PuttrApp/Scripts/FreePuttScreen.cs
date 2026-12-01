@@ -77,21 +77,28 @@ namespace PuttrApp
             else into.Add(TeePicker(session, Again));
         }
 
-        // Open.js PillRow: a row of tiles, each an icon, a word and a line under it, one lit.
+        // Open.js PillRow: a row of tiles, one lit. Each tile is a row itself (Matt, 2026-11-30): the icon, then the word
+        // with its line under it, so the row is short. The tiles share the width when they fit; on a narrow phone
+        // they keep their own width and the row scrolls sideways.
         internal static VisualElement Tiles((string icon, string label, string sub)[] options, int chosen, System.Action<int> pick)
         {
-            VisualElement row = Ui.Box("pr-tiles");
+            ScrollView row = Ui.Scroll(true);
+            row.AddToClassList("pr-tiles");
+            VisualElement lit = null;
             for (int i = 0; i < options.Length; i++)
             {
                 int index = i;
                 bool on = i == chosen;
                 VisualElement icon = Ui.Icon(options[i].icon, 20, on ? Color.white : (Color)Ui.Faint);
                 icon.AddToClassList("pr-tile-icon");
-                VisualElement tile = Ui.Box(on ? "pr-tile pr-tile-on" : "pr-tile", icon, Ui.Text(options[i].label, "pr-tile-label", Ui.Bold), Ui.Text(options[i].sub, "pr-tile-sub", Ui.Regular))
-                    .OnTap(() => pick(index));
+                VisualElement words = Ui.Box("pr-tile-words", Ui.Text(options[i].label, "pr-tile-label", Ui.Bold), Ui.Text(options[i].sub, "pr-tile-sub", Ui.Regular));
+                VisualElement tile = Ui.Box(on ? "pr-tile pr-tile-on" : "pr-tile", icon, words).OnTap(() => pick(index));
                 if (i == options.Length - 1) tile.style.marginRight = 0;
+                if (on) lit = tile;
                 row.Add(tile);
             }
+            // The page is drawn again on every pick: the lit tile stays in view.
+            if (lit != null) row.schedule.Execute(() => { if (row.panel != null) row.ScrollTo(lit); }).StartingIn(0);
             return row;
         }
 

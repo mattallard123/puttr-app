@@ -146,9 +146,8 @@ namespace PuttrApp.Tests
         {
             Assert.AreEqual(GameLevels.Kind.None, GameLevels.ArcadeKind("On Fire"), "On Fire's Distance is its difficulty");
             Assert.AreEqual(GameLevels.Kind.None, GameLevels.ArcadeKind(null));
-            Assert.AreEqual(GameLevels.Kind.Distance, GameLevels.ArcadeKind("Balloon Pop"));
             Assert.AreEqual(GameLevels.Kind.Distance, GameLevels.ArcadeKind("Beer Pong"));
-            foreach (string name in new[] { "Archery", "Cricket", "Derby", "Major League", "Lanes", "Putt Star", "Dead Weight", "Send It", "Slingshot", "Spot Kick", "Tug of War", "Turf War", "Under the Cup", "Windmill", "Putt-ball" })
+            foreach (string name in new[] { "Archery", "Cricket", "Derby", "Major League", "Lanes", "Putt Star", "Dead Weight", "Send It", "Slingshot", "Spot Kick", "Tug of War", "Turf War", "Under the Cup", "Windmill", "Putt-ball", "Balloon Pop", "Mini Golf" })
             {
                 Assert.AreEqual(GameLevels.Kind.Levels, GameLevels.ArcadeKind(name), name);
                 Assert.AreEqual(3, GameLevels.ArcadeNotes(name).Length, name);

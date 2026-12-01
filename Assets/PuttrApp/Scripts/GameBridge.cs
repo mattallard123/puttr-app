@@ -31,6 +31,20 @@ namespace PuttrApp
             Arcade.AppPutt += OnPutt;
             Arcade.AppGameEnded += OnEnded;
             Arcade.AppExit += OnExit;
+            Arcade.AppExitWarning = ExitWarning;
+            // A Versus match: the other Player's putt rolled on this Player's own mat, in the game's own picture, when
+            // the game shows the mat (VersusClipCard asks first, and falls back to its own top-down path when not).
+            VersusClipCard.SceneShows = () => _playing && _arcade != null && _arcade.CanGhost;
+            VersusClipCard.ToScene = putt =>
+            {
+                if (!_playing || _arcade == null) return false;
+                List<BallPoint> path = PuttrAnalysis.ParsePath(J.Str(putt, "ballPath"));
+                if (path == null || !PuttrAnalysis.TryParseHole(J.Str(putt, "holeBounds"), out Hole hole)) return false;
+                return _arcade.Ghost(path, hole, J.Int(putt, "made") == 1, Ui.Blue);
+            };
+            // An arcade game the app ends on its own game over page (the same test as LeaveArcadeAfter): no end card first.
+            Arcade.AppOwnsGameOver = () => !HostMode.On && _playing && _rule == null && _round == null && _practice == null && _live == null;
+            Arcade.AppExitConfirmed = () => _postOnExit = true;
             // The games' announcer (On Fire's calls, every game's distance and tee) speaks through the app's commentary,
             // which fetches the Puttr app's recordings and minds the Commentary switch.
             GameAudio.Speaker = GameVoice.Say;
@@ -91,6 +105,20 @@ namespace PuttrApp
         // A Versus turn waiting for its game to start (PlayVersus), and the one being played now.
         string _versusNext, _versusNow;
         bool _versusOpening;
+        VersusTurn _versusTurn;
+        PuttrArcade.GameMode _versusGame;
+
+        /// <summary>The Versus turn about to be played, for the game page (its level is the first round's), or null.</summary>
+        public VersusTurn Versus => _versusNext != null ? _versusTurn : null;
+
+        // A Versus turn that was set up and never started: its shared deal and its level go with it.
+        void DropVersus()
+        {
+            _versusNext = null;
+            _versusTurn = null;
+            PuttrArcade.Arcade.DealDice = null;
+            GameLevels.Forced = -1;
+        }
 
         /// <summary>A Versus turn is about to be played: the game page keeps it to one Player.</summary>
         public bool VersusPending => _versusNext != null;
@@ -100,29 +128,113 @@ namespace PuttrApp
         /// when its score is saved the turn is sent (POST /versus/:id/complete). A putt-list catalogue game still goes
         /// as a round, which sends its own turn.
         /// </summary>
-        public void PlayVersus(object game, string versusId)
+        public void PlayVersus(object game, VersusTurn turn)
         {
-            if (RuleFor(game) != null) { _versusNext = null; PlayCatalog(game, versusId); return; }
+            string versusId = turn.Id;
+            DropVersus();
+            _versusTurn = turn;
+            if (RuleFor(game) != null) { PlayCatalog(game, versusId); return; }   // a fixed list of putts: the same for both already
             _versusNext = versusId;
+            // The match's deal: both Players' games draw every random distance and tee from the same seed. The answer
+            // is also held to the first round's level, and to its distance in On Fire.
+            if (turn.Seed != 0) PuttrArcade.Arcade.DealDice = new System.Random(turn.Seed);
+            if (turn.Answering) GameLevels.Forced = turn.Level;
+            if (turn.Answering && turn.Feet >= 0) PuttrArcade.OnFireMode.FixedFeet = turn.Feet;
             _versusOpening = true;
-            try { if (!Open(game)) { _versusNext = null; _app.Toast("That game is not in this build yet."); } }
+            try { if (!Open(game)) { DropVersus(); _app.Toast("That game is not in this build yet."); } }
             finally { _versusOpening = false; }
         }
 
-        System.Collections.IEnumerator SendVersus(string versusId, string round)
+        /// <summary>A Versus turn straight into its game, past the game page (-app2Open versus:TYPE).</summary>
+        public void PlayVersusNow(object game, RuleGame rules, VersusTurn turn)
+        {
+            DropVersus();
+            _versusTurn = turn;
+            _versusNext = turn.Id;
+            if (turn.Seed != 0) PuttrArcade.Arcade.DealDice = new System.Random(turn.Seed);
+            if (turn.Answering) GameLevels.Forced = turn.Level;
+            if (rules != null) PlayRule(game, rules); else PlayWith(J.Str(game, "title"), new List<string> { "You" });
+        }
+
+        System.Collections.IEnumerator SendVersus(VersusTurn turn, string round)
         {
             if (Api.IsLocal(round)) { _app.Toast(Api.NotSaved + ": your Versus score was not sent to your opponent."); yield break; }
             object answer = null;
             string failed = null;
-            yield return Api.Post("/versus/" + versusId + "/complete", new Dictionary<string, object> { { "userGameId", int.TryParse(round, out int id) ? id : 0 } }, d => answer = d, w => failed = w);
+            turn.Sample();
+            yield return Api.Post("/versus/" + turn.Id + "/complete", new Dictionary<string, object> { { "userGameId", int.TryParse(round, out int id) ? id : 0 }, { "tape", J.Write(turn.TapeOut()) } }, d => answer = d, w => failed = w);
             if (answer == null) { Perf.Note("versus: turn not sent (" + failed + ")"); _app.Toast("Your Versus score could not be sent. Check your connection."); yield break; }
-            _app.Toast(J.Str(answer, "status") == "COMPLETE" ? "Versus complete. Open Versus to see who won." : "Your Versus score is in. Your opponent is up.");
+            // Said on the game over page (VersusTurn.OverBlock), not in a toast.
+            turn.Result = answer;
+        }
+
+        // The score bug goes over the game: in the game's own panel when it has one, else as the only thing on the
+        // app's layer (an arcade game draws everything else itself).
+        VersusHud _versusHud;
+        bool _versusFilming;
+
+        // A Versus round on tape: the camera with its sound, recorded against the round's saved game, as a tournament
+        // round is recorded without sound. It never holds the game up: with no camera, a camera refused or a recorder
+        // that will not start, the round is simply played without a tape.
+        System.Collections.IEnumerator FilmVersus(int run)
+        {
+            if (!VersusFilm.CanFilm(_app.Profile)) yield break;
+            string id = null;
+            // For as long as the game is up: the round opens at the start with a real Puttr (OnStarted), else on the first putt.
+            while (true)
+            {
+                if (run != _arcadeRun || !_playing) yield break;
+                id = _round != null ? _round.UserGameId : _saver.RoundId;
+                if (!string.IsNullOrEmpty(id)) break;
+                yield return null;
+            }
+            if (string.IsNullOrEmpty(id) || id == "0" || Api.IsLocal(id) || run != _arcadeRun || !_playing) yield break;
+            _versusFilming = true;
+            Capture.One.Begin("VSGAME", id, null, false, sound: true);
+            if (_rulePanel != null) _rulePanel.Filmed = true;
+            // The Player's own picture: a small tile in the bottom right of the picture, as a League game's.
+            while (run == _arcadeRun && _playing && _versusFilming)
+            {
+                if (Capture.One.Now == Capture.State.Failed) { Perf.Note("versus: no tape (" + Capture.One.Problem + ")"); StopVersusFilm(); yield break; }
+                float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : 0.46f;
+                bool wide = Screen.width > Screen.height;
+                float picture = _rule != null || _round != null ? 0.5f : 0.74f;   // where the game's picture ends on a phone held upright
+                if (wide) { float h = 0.10f * aspect * 16f / 9f; Capture.One.Place(new Rect(0.88f, 1f - h - 0.06f, 0.10f, h)); }
+                else { float h = 0.22f * aspect * 16f / 9f; Capture.One.Place(new Rect(0.76f, picture - h - 0.01f, 0.22f, h)); }
+                yield return new WaitForSecondsRealtime(1f);
+            }
+        }
+
+        void StopVersusFilm()
+        {
+            if (!_versusFilming) return;
+            _versusFilming = false;
+            Capture.One.End();
+        }
+        void ShowVersusHud(VersusTurn turn)
+        {
+            UnityEngine.UIElements.VisualElement panel = _rulePanel != null && _rule != null ? _rulePanel.Root : _roundPanel != null && _round != null ? _roundPanel.Root : null;
+            var hud = _versusHud = new VersusHud(_app, turn, panel);
+            if (panel != null)
+            {
+                // A game with a panel has a score bug of its own: the match's bug takes its place there (one bug, in
+                // the game's own layout), and says how far through the game is in the game's own words.
+                RuleGame rule = _rule;
+                CompetitionRound round = _round;
+                hud.Progress = () => rule != null ? (rule.Over ? "FINAL" : rule.Progress) : round != null ? (round.Session.Done ? "FINAL" : "PUTT " + (round.Session.Index + 1) + " OF " + round.Session.Putts.Count) : null;
+                VersusHud.Docked = hud;
+                if (_rule != null) _rulePanel.Show(); else _roundPanel.Show();
+                return;
+            }
+            _app.GameOverlay(hud.Root);
+            // An arcade game draws its own interface: the bug takes the place of the logo and game name, beside the pause button.
+            if (_arcade != null && _arcade.Hud != null) _arcade.Hud.ShowBrand(false);
         }
 
         /// <summary>Opens whatever plays this API game. False if nothing does yet.</summary>
         public bool Open(object game)
         {
-            if (!_versusOpening) _versusNext = null;   // any other way into a game drops a Versus turn that was never started
+            if (!_versusOpening) DropVersus();   // any other way into a game drops a Versus turn that was never started
             Analytics.Selected(game, Analytics.CurrentScreen);
             string arcade = ArcadeNameFor(game);
             // Games with a setup (who plays, options) set up on their own page, with the Start button.
@@ -269,12 +381,62 @@ namespace PuttrApp
             _arcadeObject.SetActive(true); // builds itself behind its own loader, then starts the game (if one is named)
         }
 
-        // Started before a backdrop's build finished: the game starts once the arcade is ready.
-        System.Collections.IEnumerator LaunchWhenReady(string arcadeName)
+        // ── Starting: the page stays up until the game is ready, then fades into it ──
+        //
+        // Matt, 2026-11-30: Start used to hide the app at once and leave whatever was behind it (or the full-screen
+        // Puttr loader, the launch screen's own picture) on show while the game was built, which read as a crash.
+        // Now the page a game is started from stays put, with nothing on it to press, until the arcade and the
+        // game's set are built; then the game is started under it and the page fades away. The full-screen loader
+        // is never shown inside the app after launch.
+
+        bool _starting;
+        int _startRun;
+
+        /// <summary>The page a game is started from, when it shows the wait itself (the game page's Start button):
+        /// told true when a start has to wait for the arcade or the game's set to be built, false once the game is
+        /// up. With nobody listening, the app draws a spinner over the page if the wait is more than a moment.</summary>
+        public System.Action<bool> StartWaits;
+
+        System.Collections.IEnumerator StartWhenReady(string arcadeName, UnityEngine.UIElements.VisualElement panel)
         {
-            PuttrArcade.Loader.Quiet = false;
-            while (_arcade == null || !_arcade.IsReady) yield return null;
-            if (_playing && _playingName == arcadeName) _arcade.Launch(_arcade.IndexOf(arcadeName));
+            int run = ++_startRun;
+            _starting = true;
+            bool waits = _arcade == null || !_arcade.IsReady || !_arcade.IsBuilt(_arcade.IndexOf(arcadeName));
+            System.Action<bool> page = StartWaits;
+            _app.HoldForGame(true, waits && page == null);
+            try
+            {
+                if (waits)
+                {
+                    page?.Invoke(true);
+                    // The wait is drawn before the work that holds the screen still.
+                    yield return null;
+                    yield return null;
+                    PuttrArcade.Loader.Quiet = true;
+                    if (_arcadeObject == null) MakeArcade(null); else _arcadeObject.SetActive(true);
+                    while (_arcade == null || !_arcade.IsReady) yield return null;
+                    if (!_playing || run != _startRun) yield break;
+                    _arcade.Prepare(_arcade.IndexOf(arcadeName));
+                    yield return null;   // the build's long frame is over before the fade starts
+                }
+                else _arcadeObject.SetActive(true);
+                if (!_playing || run != _startRun) yield break;
+                _app.EnterGame(panel, true);
+                _arcade.Launch(_arcade.IndexOf(arcadeName));
+                // The game's own interface draws over the app's layer: it comes on when the page has gone.
+                if (_arcade.Hud != null) _arcade.Hud.SetShown(false);
+                yield return _app.GameFade();
+                if (_playing && _arcade != null && _arcade.Hud != null) _arcade.Hud.SetShown(true);
+            }
+            finally
+            {
+                if (run == _startRun)
+                {
+                    _starting = false;
+                    _app.HoldForGame(false);
+                    if (waits) page?.Invoke(false);
+                }
+            }
         }
 
         public void PlayRule(object game, RuleGame rules)
@@ -283,6 +445,14 @@ namespace PuttrApp
             if (!ConnectGate.Clear(_app)) return;   // no Puttr, no game (puttr-app BleGate)
             _rule = rules;
             _ruleGame = game;
+            // A Versus turn: the game's rolls come from the match's seed, and the answer is played at the first round's level.
+            if (_versusNext != null && _versusTurn != null && _round == null)
+            {
+                if (_versusTurn.Seed != 0) rules.Seed(_versusTurn.Seed);
+                // The game's own options: the answer is set up as the first round was, which says how it was set up.
+                if (_versusTurn.Answering) rules.ApplyOptions(_versusTurn.Options); else _versusTurn.Options = rules.OptionState();
+                if (_versusTurn.Answering && _versusTurn.Level >= 0 && rules.DifficultyNotes != null) { rules.Levels = null; rules.Difficulty = _versusTurn.Level; }
+            }
             rules.Start();
             FreePuttMode.Label = rules.Title;
             FreePuttMode.Silent = true;
@@ -321,7 +491,7 @@ namespace PuttrApp
 
         System.Collections.IEnumerator BotTurn(RuleGame g, float wait)
         {
-            while (_arcade == null || !_arcade.IsReady) yield return null;
+            while (_arcade == null || !_arcade.IsReady || _starting) yield return null;
             yield return new WaitForSecondsRealtime(wait);
             if (_rule != g || g.Over || g.P != g.Bot || !_playing) yield break;
             g.BotPrepare(_botDice);
@@ -329,8 +499,8 @@ namespace PuttrApp
             if (_rulePanel != null) _rulePanel.Show();
             yield return new WaitForSecondsRealtime(1.2f);
             if (_rule != g || g.Over || g.P != g.Bot || !_playing) yield break;
-            // A decent putter: more short ones holed than long ones, a centred line when it goes in.
-            double make = Mathf.Lerp(0.75f, 0.4f, Mathf.InverseLerp(3f, 11f, g.Feet));
+            // More short ones holed than long ones, by the level on Puttr's row, a centred line when it goes in.
+            double make = GameLevels.PuttrMakes(g.BotLevel, g.Feet);
             bool good = _botDice.NextDouble() < make;
             float line = good ? (float)(_botDice.NextDouble() * 1.4 - 0.7) : (float)((_botDice.NextDouble() < 0.5 ? -1 : 1) * (1.4 + _botDice.NextDouble() * 2.6));
             float speed = good ? 34f + (float)_botDice.NextDouble() * 12f : 28f + (float)_botDice.NextDouble() * 40f;
@@ -349,7 +519,7 @@ namespace PuttrApp
         // The arcade is built on the first game: its sound is there once it is ready.
         System.Collections.IEnumerator StartBed(RuleGame rules)
         {
-            while (_arcade == null || !_arcade.IsReady) yield return null;
+            while (_arcade == null || !_arcade.IsReady || _starting) yield return null;
             if (_rule == rules && rules.Bed != null) _arcade.Audio.GameBed(rules.Bed, 0.3f);
         }
 
@@ -386,7 +556,7 @@ namespace PuttrApp
         // With made-up data there is no Puttr: a few made-up putts, so the screen has something to show. Never saved.
         System.Collections.IEnumerator DemoPutts()
         {
-            while (_arcade == null || !_arcade.IsReady) yield return null;
+            while (_arcade == null || !_arcade.IsReady || _starting) yield return null;
             var dice = new System.Random(11);
             for (int i = 0; i < 12 && _playing; i++)   // enough for a nine-putt game to reach its final screen
             {
@@ -477,7 +647,7 @@ namespace PuttrApp
                 Arcade.AppAcceptsPutts = () => _rule != null && !_rule.Over && (Capture.One.Now == Capture.State.Off || Capture.One.Ready)
                     && !(round.How != CompetitionRound.Mode.Local && TurnsAwayTestPutt());
                 _rulePanel.TakesTestPutts = () => round.How == CompetitionRound.Mode.Local;
-                if (film) _rulePanel.Root.Add(LeagueRound.Overlay(_app));
+                if (film) { _rulePanel.Filmed = true; _rulePanel.Root.Add(LeagueRound.Overlay(_app)); }
             }));
         }
 
@@ -499,6 +669,7 @@ namespace PuttrApp
         {
             if (_playing || _round != null) return;
             _versusNext = null;   // a round sends its own Versus turn (CompetitionRound.VersusId)
+            if (string.IsNullOrEmpty(round.VersusId)) DropVersus();
             if (!ConnectGate.Clear(_app)) return;   // no Puttr, no game (puttr-app BleGate)
             if (round.Session.Putts.Count == 0) { _app.Toast("This round has no putts set yet."); return; }
             string kicker = round.Session.Detail.Length > 0 ? round.Session.Detail : round.Session.Title;
@@ -562,7 +733,7 @@ namespace PuttrApp
                 // nothing. A tester with the test putt buttons on may play one in their own practice (the coach session,
                 // a drill, a catalog game, a quest level): OnPutt then makes it a test round. Never in a tournament
                 // round or a League game.
-                Arcade.AppAcceptsPutts = () => _round != null && !_round.Session.Done && (Capture.One.Now == Capture.State.Off || Capture.One.Ready)
+                Arcade.AppAcceptsPutts = () => _round != null && !_round.Session.Done && (_versusFilming || Capture.One.Now == Capture.State.Off || Capture.One.Ready)
                     && (TestPutts.RoundTakes(TestPutts.Available(_app.Profile), _round.What, _round.How) || !TurnsAwayTestPutt());
                 // Each putt's distance and tee is called, in a tournament round as in a League game (Matt, 2026-11-24).
                 // Today's coach session too, with the coach's opening line first and a word on every putt (CoachPutt).
@@ -638,7 +809,7 @@ namespace PuttrApp
                 if (_rule.P == _rule.Bot) return "Puttr's turn: that putt did not count.";
             }
             if (_round != null && _round.Session.Done) return null;
-            if ((_round != null || _rule != null) && Capture.One.Now != Capture.State.Off && !Capture.One.Ready) return "The camera is not recording yet: that putt did not count.";
+            if ((_round != null || _rule != null) && !_versusFilming && Capture.One.Now != Capture.State.Off && !Capture.One.Ready) return "The camera is not recording yet: that putt did not count.";
             return TooSoon;
         }
 
@@ -779,6 +950,8 @@ namespace PuttrApp
             // Brought over from Puttr Arcade (ArcadeExtras, unpublished rows 1611-1618).
             { "Dead Weight", "DEADWEIGHT" }, { "Send It", "SENDIT" }, { "Slingshot", "SLINGSHOT" }, { "Spot Kick", "SPOTKICK" },
             { "Tug of War", "TUGOFWAR" }, { "Turf War", "TURFWAR" }, { "Under the Cup", "UNDERTHECUP" }, { "Windmill", "WINDMILL" }, { "Putt-ball", "PUTTBALL" },
+            // Testers only, from its own tab on Play (MiniGolf.cs, unpublished row 1622).
+            { PuttrArcade.MiniGolfMode.Title, MiniGolf.GameType },
         };
 
         static string GameTypeFor(string arcadeName) => ArcadeGames.TryGetValue(arcadeName, out string type) ? type : arcadeName == FreePuttMode.Title ? FreePuttScreen.GameType : null;
@@ -796,6 +969,7 @@ namespace PuttrApp
             { "Archery", new[] { 1, 4, 0 } }, { "Derby", new[] { 1, 4, 0 } }, { "Lanes", new[] { 1, 4, 0 } }, { "Balloon Pop", new[] { 1, 4, 0 } },
             { "Dead Weight", new[] { 1, 4, 1 } }, { "Send It", new[] { 1, 4, 0 } }, { "Slingshot", new[] { 1, 4, 0 } }, { "Spot Kick", new[] { 1, 4, 0 } },
             { "Under the Cup", new[] { 1, 4, 0 } }, { "Windmill", new[] { 1, 4, 0 } }, { "Putt-ball", new[] { 1, 4, 0 } },
+            { PuttrArcade.MiniGolfMode.Title, new[] { 1, 4, 0 } },
         };
 
         /// <summary>Played in two sides: an even number of Players (2 or 4), or one against Puttr.</summary>
@@ -827,11 +1001,13 @@ namespace PuttrApp
         // An arcade game's putts and final scores, for its game over page, and how to start it again.
         readonly List<GameOverPutt> _arcadePutts = new List<GameOverPutt>();
         int[] _endScores;
+        bool _endLowWins;   // strokes: the lowest score wins (Windmill, Mini Golf)
         System.Action _arcadeAgain;
         int _arcadeRun;
 
-        // The arcade's own ending plays for a moment, then the app's game over page takes over (every game ends on
-        // the same page: Matt, 2026-11-24). Not if the Player has already started another game from the arcade's card.
+        // The last putt is seen for a beat, then the app's game over page takes over (every game ends on the same
+        // page: Matt, 2026-11-24). The arcade's own end card is not shown first (Matt, 2026-11-30:
+        // Arcade.AppOwnsGameOver); what the page is still waiting for (XP) is a placeholder on the page itself.
         System.Collections.IEnumerator LeaveArcadeAfter(int run, float seconds)
         {
             float until = Time.realtimeSinceStartup + seconds;
@@ -866,7 +1042,7 @@ namespace PuttrApp
                 string[] names = Arcade.EmbeddedNames;
                 var order = new List<int>();
                 for (int i = 0; i < scores.Length; i++) order.Add(i);
-                order.Sort((a, b) => scores[b].CompareTo(scores[a]));
+                order.Sort((a, b) => _endLowWins ? scores[a].CompareTo(scores[b]) : scores[b].CompareTo(scores[a]));
                 string Name(int i) => names != null && i < names.Length ? names[i] : "Player " + (i + 1);
                 bool tie = order.Count > 1 && scores[order[0]] == scores[order[1]];
                 spec.Outcome = tie ? "All square" : Name(order[0]) + " wins";
@@ -929,35 +1105,62 @@ namespace PuttrApp
             UnityEngine.UIElements.VisualElement panel = _live != null ? _livePanel.Root : _rule != null ? _rulePanel.Root : _round != null ? _roundPanel.Root : _panel != null ? _panel.Root : null;
             // A live match's panel (Live.cs) has no strip of its own: one over it, for "not your turn" and the like.
             if (_live != null) panel.Add(new PuttStrip(_app, () => false, true) { BesideSheet = true }.Root);
-            _app.EnterGame(panel);
             PuttrConsole console = Green.Console; // made here if this is the first thing to need it
             if (!_hearsRejects) { _hearsRejects = true; console.Rejected += OnRejected; }
 
             _backdropWanted = null;
-            PuttrArcade.Loader.Quiet = false;
-            if (_arcadeObject == null) MakeArcade(arcadeName);
-            else
-            {
-                _arcadeObject.SetActive(true);
-                if (_arcade.IsReady) _arcade.Launch(_arcade.IndexOf(arcadeName));
-                else App.Run(LaunchWhenReady(arcadeName));
-            }
+            // The page stays up until the game is ready, then fades into it (StartWhenReady).
+            App.Run(StartWhenReady(arcadeName, panel));
         }
 
         void OnStarted(GameMode game, int players)
         {
             // A rule game plays on a one-Player arcade mode: its own count of Players is the round's.
             _arcadeRun++;
-            if (_playing) _saver.Begin(_rule != null ? _rule.Players : players);
+            // A Versus turn that will be filmed opens its saved round now, not on the first putt: the film is recorded
+            // against the round's id, so waiting for a putt left the first putt (or, after 15 seconds, the whole game)
+            // off the tape (Matt, 2026-11-30).
+            if (_playing) _saver.Begin(_rule != null ? _rule.Players : players, openNow: _versusNext != null && VersusFilm.CanFilm(_app.Profile));
             // A Versus turn rides on a game played alone: its score goes to the opponent once the round is saved.
             _versusNow = null;
             _saver.Over = null;
+            VersusTurn turn = null;
+            if (_versusHud != null) { _versusHud.Dispose(); _versusHud.Root.RemoveFromHierarchy(); _versusHud = null; VersusHud.Docked = null; if (_arcade != null && _arcade.Hud != null) _arcade.Hud.ShowBrand(true); }   // the last game's bug
             if (_playing && _versusNext != null)
             {
                 string versus = _versusNext;
                 _versusNext = null;
-                if ((_rule != null ? _rule.Players : players) == 1) { _versusNow = versus; _saver.Over = round => App.Run(SendVersus(versus, round)); }
+                if ((_rule != null ? _rule.Players : players) == 1 && _versusTurn != null && _versusTurn.Id == versus)
+                {
+                    _versusNow = versus;
+                    turn = _versusTurn;
+                    _saver.Over = round => App.Run(SendVersus(turn, round));
+                }
                 else _app.Toast("A Versus turn is played on your own: this game will not be sent.");
+            }
+            // A catalogue game played as a round sends its own turn (CompetitionRound.VersusId): it still gets the bug.
+            else if (_playing && _round != null && _versusTurn != null && _round.VersusId == _versusTurn.Id) turn = _versusTurn;
+            if (turn == null) { DropVersus(); VersusTurn.Live = null; }
+            else
+            {
+                // What the first round was played at goes with it, so the answer can be played the same.
+                if (!turn.Answering)
+                {
+                    turn.Level = _rule != null ? (_rule.DifficultyNotes != null ? _rule.Difficulty : -1) : _round != null ? -1 : GameLevels.Last;
+                    turn.Feet = _playingName == "On Fire" ? PuttrArcade.OnFireMode.FixedFeet : -1;
+                }
+                _versusGame = game;
+                RuleGame rule = _rule;
+                CompetitionRound round = _round;
+                int me = _me;
+                turn.Marks.Clear();
+                turn.Shown = false;
+                turn.Score = () => rule != null ? (rule.Score.Length > 0 ? rule.Score[0] : 0) : round != null ? round.Session.Total : _versusGame != null ? _versusGame.Score(me) : 0;
+                turn.Taken = () => rule != null ? rule.Shots.Count : round != null ? round.Session.Index : _arcadePutts.Count;
+                VersusTurn.Live = turn;
+                GameLevels.Forced = -1;   // the level is set: the next game is its own
+                ShowVersusHud(turn);
+                App.Run(FilmVersus(_arcadeRun));
             }
             // The announcer's recordings, ahead of the first putt: On Fire calls through GameAudio.Say, Beer Pong opens here.
             if (_playing && (_playingName == "On Fire" || _playingName == "Beer Pong")) GameVoice.Warm(GameVoice.English);
@@ -1094,7 +1297,8 @@ namespace PuttrApp
             int mine = scores[Mathf.Clamp(_me, 0, scores.Length - 1)];
             _finishedScore = mine;
             _endScores = (int[])scores.Clone();
-            if (!HostMode.On) App.Run(LeaveArcadeAfter(_arcadeRun, 3.5f));
+            _endLowWins = game.LowerIsBetter;
+            if (!HostMode.On) App.Run(LeaveArcadeAfter(_arcadeRun, 0.8f));
             if (HostMode.On)
             {
                 // Host mode: each seat saves as whoever sat in it (a member, or no one), and the board keeps one row
@@ -1179,6 +1383,7 @@ namespace PuttrApp
         /// <summary>Back on a TV remote during a game: the first press warns, a second within 3 seconds leaves it.</summary>
         public bool TvBack()
         {
+            if (_starting) return true;   // a game is on its way up: there is nothing to go back from yet
             if (!_playing || _arcade == null) return false;
             if (Time.realtimeSinceStartup - _tvBackAt > 3f)
             {
@@ -1191,10 +1396,39 @@ namespace PuttrApp
             return true;
         }
 
+        // ── Leaving a tournament round part way ──────────────────────────────
+        // A tournament round is played once. Left before the first putt, nothing has happened and it can be started
+        // later. Left after a putt, the score so far is the round's score (Matt, 2026-11-26): the Player is told so
+        // first, on the game's own card, and going ahead posts it. A bad start cannot be quit and played again.
+
+        bool _postOnExit;
+
+        /// <summary>True for an entered tournament round with a putt played and more to play.</summary>
+        static bool PostsIfLeft(CompetitionRound round) => round != null && round.What == CompetitionRound.Kind.Tournament
+            && round.How == CompetitionRound.Mode.Entered && !round.Finished && !round.Session.Done && round.Session.Index > 0;
+
+        /// <summary>The leave card's words (Arcade.AppExitWarning): the headline, then its notes. Null: nothing to warn of.</summary>
+        string[] ExitWarning()
+        {
+            _postOnExit = false;
+            if (_rule != null || !PostsIfLeft(_round)) return null;
+            RoundSession s = _round.Session;
+            return new[]
+            {
+                "Your round will be posted",
+                "You have played " + s.Index + " of " + s.Putts.Count + " putts. Leave now and " + RoundSession.Points(s.Total) + " ft is posted as your Round " + _round.RoundNumber + " score.",
+                "A posted round cannot be played again.",
+            };
+        }
+
         void OnExit()
         {
             if (!_playing) return;
             _playing = false;
+            StopVersusFilm();
+            if (_versusHud != null) { _versusHud.Dispose(); VersusHud.Docked = null; }   // the game's panel goes with the game; its bug must not turn up in the next one
+            bool post = _postOnExit;
+            _postOnExit = false;
             // A finished game's last word (who won) is let finish; a game left part way goes quiet at once.
             if ((_rule != null && _rule.Over) || (_round != null && _round.Session.Done)) GameVoice.Leave(); else GameVoice.Hush();
             // A coach session left part way: the coach stops too (its last word on a finished one plays out).
@@ -1250,7 +1484,7 @@ namespace PuttrApp
                 // A Greenlands stage has its own card: stars and what opened, or out of balls (Greenlands.cs).
                 if (left is StageGame stage) { Greenlands.Finished(_app, stage, _saver.Real > 0); return; }
                 // Play again: the same Players in the same seats, saved as the same people (and Puttr still Puttr).
-                if (left.Over) _app.Push(new RuleFinalScreen(_app, row, left, () => { RuleGame again = RuleCatalog.Make(row); if (again == null) return; again.Names = left.Names; again.UserIds = left.UserIds; again.Bot = left.Bot; again.First = left.First; again.Difficulty = left.Difficulty; again.Levels = left.Levels; App.Run(Later(() => PlayRule(row, again))); }, _saver.Real > 0 ? _saver.RoundId ?? _saver.LastRoundId : null));
+                if (left.Over) _app.Push(new RuleFinalScreen(_app, row, left, () => { RuleGame again = RuleCatalog.Make(row); if (again == null) return; again.Names = left.Names; again.UserIds = left.UserIds; again.Bot = left.Bot; again.BotLevel = left.BotLevel; again.First = left.First; again.Difficulty = left.Difficulty; again.Levels = left.Levels; App.Run(Later(() => PlayRule(row, again))); }, _saver.Real > 0 ? _saver.RoundId ?? _saver.LastRoundId : null));
                 if (left.Over) { string note = SavedNote(_saver); if (note != null) _app.Toast(note); }
                 return;
             }
@@ -1265,9 +1499,20 @@ namespace PuttrApp
                 Metronome.Stop();
                 // Left part way: a tournament round stays open to pick up again, the coach's session row is left as the
                 // app leaves it, and anything else is marked abandoned (CompetitionRound.Abandon knows which).
-                left.Abandon();
+                // A tournament round left after a putt, with the Player's go-ahead (ExitWarning): the score so far is
+                // posted as the round's score and its game closed, so the round is played and cannot be started again.
+                bool posted = post && PostsIfLeft(left);
+                if (posted)
+                {
+                    double score = left.Score;
+                    int number = left.RoundNumber;
+                    App.Run(left.Finish(() => _app.Toast(left.Problem == null
+                        ? "Round " + number + " posted: " + RoundSession.Points(score) + " ft."
+                        : "Round " + number + " could not be posted. Open the round again to finish it.")));
+                }
+                else left.Abandon();
                 _app.LeaveGame();
-                Perf.Mark("round closed, " + left.Session.Index + " of " + left.Session.Putts.Count + " putts, " + left.How);
+                Perf.Mark("round closed, " + left.Session.Index + " of " + left.Session.Putts.Count + " putts, " + left.How + (posted ? ", posted as it stood" : ""));
                 if (left.Session.Done && left.OnDone != null) { left.OnDone(left); return; }
                 if (!left.Session.Done) { _app.ExitToTab(); return; }   // left part way: Exit
                 if (left.Session.Done) _app.Push(new FinalScreen(_app, left, left.Session.Detail.Length > 0 && left.What != CompetitionRound.Kind.Coach ? left.Session.Title + "   \u00B7   " + left.Session.Detail : left.Session.Title, Again(left)));

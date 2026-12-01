@@ -144,8 +144,7 @@ namespace PuttrApp
             "Make it, and everyone else must match it or take a letter. Call a swish to make them hit the center.",
             "Spell H-O-R-S-E and you're out. Last one standing wins.",
         };
-        // The caller picks the spot, so the level sets which spots can be called.
-        public override string[] DifficultyNotes => new[] { "Shots are called from 3 to 6 ft.", "Shots are called from anywhere, 3 to 11 ft.", "Shots are called from 8 to 11 ft." };
+        // No Difficulty: calling the spot is the game, so any spot can be called (Matt, 2026-11-30).
         protected override void Begin() { _letters = new int[4]; _caller = First; _calling = true; Feet = Math.Max(FeetFrom(), Math.Min(FeetTo(), 6)); Tee = 2; Listen(); }
         /// <summary>The caller picks the spot (a tap on the court in the scene): feet 3 to 11, tee 1 to 3.</summary>
         public void CallSpot(int feet, int tee)
@@ -186,6 +185,7 @@ namespace PuttrApp
             {
                 _letters[P]++;
                 Score[P] = _letters[P];
+                _lettersNow = "HORSE".Substring(0, Math.Min(5, _letters[P]));
                 sub = Wording.Does(Names[P], "takes", "take") + " " + "HORSE".Substring(_letters[P] - 1, 1) + (Out(P) ? (Names[P] == "You" ? " and are out." : " and is out.") : ".");
             }
             else sub = Names[P] + " matched it.";
@@ -196,14 +196,22 @@ namespace PuttrApp
         }
         public override string ScoreText(int p) => _letters[p] == 0 ? "–" : "HORSE".Substring(0, Math.Min(5, _letters[p]));
         public override int Winner { get { var left = Enumerable.Range(0, Players).Where(p => !Out(p)).ToList(); return left.Count == 1 ? left[0] : -1; } }
+        // Upright on a phone the court is the whole screen (Matt, 2026-11-30): the call is made on the court itself, the
+        // result comes up over it for a moment, and the spot is not said again on a card (it is on the court).
+        // A letter is shown as the letters that Player now has ("HO"), not the word; nothing is written under it and
+        // there is no card behind it (Matt, 2026-11-30).
+        string _lettersNow = "";
+        public override bool SplashBare => true;
+        public override bool Splash(Shot s, out string big, out string small)
+        {
+            big = s.Title == "LETTER" ? _lettersNow : s.Title; small = null;
+            return UprightOver;
+        }
         public override VisualElement Board()
         {
-            if (Over) return null;
-            if (_calling)
-            {
-                // The spot is picked on the court (HorseScene shows it): the panel keeps only the swish choice.
-                return Card("THE CALL", Form.Pills(new[] { "Any make", "Call swish" }, _swish ? 1 : 0, i => { _swish = i == 1; Changed?.Invoke(); }).Margin(8));
-            }
+            if (Over || UprightOver) return null;
+            // Calling, everything is on the court (HorseScene): the spot is tapped there, and CALL SWISH is painted on the floor.
+            if (_calling) return null;
             return Card("THE SHOT", Ui.Text(Feet + " ft   ·   " + PracticeSession.TeeName(Tee) + " tee" + (_swish ? "   ·   swish (center 30°)" : ""), "g-name", Ui.Bold));
         }
     }
@@ -417,7 +425,7 @@ namespace PuttrApp
             _hole = 0; _mc = 0; _sudden = false; _over = false; _first = null; _results.Clear();
         }
         protected override void Deal() { TournamentMath.Dealt d = _holes[_hole % 9]; Feet = d.Feet; Tee = d.Tee; }
-        public override string[] DifficultyNotes => new[] { "Every hole from 3 to 6 ft.", "Holes from 3 to 11 ft.", "Every hole from 8 to 11 ft." };
+        // No Difficulty: both Players putt the same hole, so a level would change nothing between them (Matt, 2026-11-30).
         public override bool Over => _over;
         public override string Progress => _sudden ? "SUDDEN DEATH" : "HOLE " + (_hole + 1) + " OF 9";
         protected override Shot Take(AppPutt.Verdict v)

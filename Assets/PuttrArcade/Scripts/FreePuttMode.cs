@@ -44,6 +44,9 @@ namespace PuttrArcade
         public override bool QuietBall => true;
         /// <summary>Whether a putt counts as made for the call, when the app has its own rule (a back door scores nothing in a round). Null: holed is made.</summary>
         public static Func<PuttResult, bool> Counts;
+        /// <summary>Practice (Matt, 2026-11-30): the putt's path stays on the mat until the next putt, drawn bold as Center
+        /// Cut draws it: bright green for a make, red for a miss. Set by the app's practice panel while it is up.</summary>
+        public static bool HoldPath;
         /// <summary>puttr-app-2: a rule game plays its own sounds for each putt, so the coin and buzzer stay quiet.</summary>
         public static bool Silent;
 

@@ -95,7 +95,8 @@ namespace PuttrApp
             get => _lists != null ? _lists[Math.Min(Math.Max(P, 0), _lists.Length - 1)] : _list;
             set { _list = value; _lists = null; }   // one list for everyone (a League round's fixed putts)
         }
-        protected readonly System.Random Dice = new System.Random();
+        protected System.Random Dice = new System.Random();
+        public override void Seed(int seed) { base.Seed(seed); Dice = new System.Random(seed); }
         protected int Index;          // the putt in the list being played
         protected int[] Played;       // putts played by each Player
         protected abstract List<TournamentMath.Dealt> MakeList();

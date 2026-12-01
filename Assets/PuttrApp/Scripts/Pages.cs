@@ -29,7 +29,68 @@ namespace PuttrApp
             return scroll;
         }
 
+        // ── The page foot ────────────────────────────────────────────────────
+        // A page's closing buttons (Continue, Save, Create, Send) stay at the bottom of the screen while the page
+        // scrolls behind them (docs/design-guidelines.md, "Page foot"). The foot belongs to the page's scroll view
+        // and sits under it, outside it: App.PinHeader puts it there as it lifts the header out above.
+
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ScrollView, VisualElement> Feet = new System.Runtime.CompilerServices.ConditionalWeakTable<ScrollView, VisualElement>();
+
+        /// <summary>The foot's bar for this scroll view, or null when the page has none.</summary>
+        public static VisualElement FootBar(ScrollView scroll) => scroll != null && Feet.TryGetValue(scroll, out VisualElement column) ? column.parent : null;
+
+        /// <summary>
+        /// Sets the page's fixed foot to these buttons (none: the foot goes away). inside is the page's scroll view or
+        /// anything in it (its body). Call it again whenever the buttons change, as a Draw does.
+        /// </summary>
+        public static void Foot(App app, VisualElement inside, params VisualElement[] children)
+        {
+            ScrollView scroll = inside as ScrollView ?? inside?.GetFirstAncestorOfType<ScrollView>();
+            if (scroll == null) return;
+            if (!Feet.TryGetValue(scroll, out VisualElement column))
+            {
+                column = Ui.Box("page-column pad");
+                Ui.Box("page-viewport page-foot", column);
+                Feet.Add(scroll, column);
+            }
+            VisualElement bar = column.parent;
+            column.Clear();
+            if (children != null) foreach (VisualElement child in children) if (child != null) { child.style.marginTop = column.childCount == 0 ? 0 : 8; column.Add(child); }
+            bar.style.display = column.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            bar.style.paddingBottom = (app != null ? app.SafeInsets().y : 0f) + 12f;
+            if (bar.parent != null || scroll.parent == null) return;   // in place already, or not on screen yet (App.PinHeader places it)
+            // The page is on screen already: under the scroll view, in the column PinHeader made or one made here.
+            VisualElement holder = scroll.parent;
+            if (!holder.ClassListContains("pinned-page"))
+            {
+                VisualElement page = Ui.Box("screen pinned-page");
+                holder.Insert(holder.IndexOf(scroll), page);
+                page.Add(scroll);
+                holder = page;
+            }
+            holder.Add(bar);
+        }
+
         public static VisualElement Note(string text) => Ui.Box("pad", Ui.Box("card", Ui.Text(text, "body-2", Ui.Regular)));
+        /// <summary>
+        /// Puts a sideways row of options back where it was scrolled to, after the page that holds it was redrawn (a
+        /// pick redraws the form, and a new row starts at its left end). Set once the row has its width: an offset
+        /// given before then is cut to 0.
+        /// </summary>
+        public static void ScrollTo(ScrollView row, float x)
+        {
+            if (row == null || x <= 0f) return;
+            EventCallback<GeometryChangedEvent> put = null;
+            put = _ =>
+            {
+                float max = row.contentContainer.layout.width - row.contentViewport.layout.width;
+                if (float.IsNaN(max) || max <= 0f) return;
+                row.contentContainer.UnregisterCallback(put);
+                row.scrollOffset = new Vector2(Mathf.Min(x, max), 0f);
+            };
+            row.contentContainer.RegisterCallback(put);
+        }
+
         public static VisualElement Loading() => Ui.Box("pad", Spinner.Big()).Margin(12);
 
         /// <summary>FreePuttScreen.Choice (its lit option follows the tap).</summary>
@@ -625,6 +686,9 @@ namespace PuttrApp
         readonly TextField _brandText, _model;
         string _brand, _length, _head, _shaft, _grip;
         bool _primary, _busy;
+        // Each row of options and how far it is scrolled sideways: a pick redraws the form, and the row stays where it was.
+        readonly Dictionary<string, ScrollView> _rows = new Dictionary<string, ScrollView>();
+        readonly Dictionary<string, float> _scrolled = new Dictionary<string, float>();
 
         public EditPutterScreen(App app, object putter)
         {
@@ -659,11 +723,15 @@ namespace PuttrApp
                 string option = o;
                 row.Add(Ui.Box(o == chosen ? "scope scope-on" : "scope", Ui.Text(o + suffix, "scope-text", Ui.Bold)).OnTap(() => { pick(chosen == option ? null : option); Draw(); }));
             }
+            _rows[title] = row;
+            if (_scrolled.TryGetValue(title, out float x)) Page.ScrollTo(row, x);
             return Ui.Box("edit-group", Ui.Text(title.ToUpperInvariant(), "caps caps-green", Ui.Bold), row.Margin(8));
         }
 
         void Draw()
         {
+            foreach (var r in _rows) _scrolled[r.Key] = r.Value.scrollOffset.x;
+            _rows.Clear();
             _body.Clear();
             VisualElement form = Ui.Box("pad");
             bool listed = Array.IndexOf(Brands, _brand) >= 0 && _brand != "Other";
@@ -676,7 +744,7 @@ namespace PuttrApp
             form.Add(Chips("Grip", Grips, _grip, v => _grip = v));
             bool lockedPrimary = _putter != null && J.Int(_putter, "isPrimary") == 1;
             form.Add(Ui.Box("set-row", Ui.Box("grow set-words", Ui.Text("Set as your gamer", "set-title", Ui.Bold)), lockedPrimary ? Ui.Text("Your gamer", "chip chip-green", Ui.Bold) : Rows.Switch(_primary, v => _primary = v)));
-            form.Add(Ui.Button(_putter == null ? "Add putter" : "Save changes", Save).Margin(16));
+            Page.Foot(_app, _body, Ui.Button(_putter == null ? "Add putter" : "Save changes", Save));   // fixed under the form
             if (_putter != null) form.Add(Ui.Button("Remove putter", Remove, "btn btn-red").Margin(12));
             _body.Add(form);
         }
@@ -723,6 +791,7 @@ namespace PuttrApp
         bool _busy, _photoBusy;
         static bool _cityOpened;
         object _lat, _lng;
+        ScrollView _handicapRow;
 
         static string[] BuildHandicaps()
         {
@@ -792,6 +861,8 @@ namespace PuttrApp
         {
             _body.Clear();
             ScrollView handicaps = Ui.Scroll(true);
+            Page.ScrollTo(handicaps, _handicapRow != null ? _handicapRow.scrollOffset.x : 0f);   // a pick redraws the form
+            _handicapRow = handicaps;
             foreach (string h in Handicaps)
             {
                 string value = h;
@@ -857,8 +928,8 @@ namespace PuttrApp
                 Group("More", Sub("Gender"), gender,
                     Sub("Birthday"), birth, birthday.Margin(4),
                     Named("Bio", _bio), Named("Website", _web)),
-                _error.Margin(8),
-                Ui.Button("Save", Save).Margin(16)));
+                _error.Margin(8)));
+            Page.Foot(_app, _body, Ui.Button("Save", Save));   // fixed under the form
         }
 
         DateTime Birth => new DateTime(_bYear, _bMonth, Mathf.Min(_bDay, DateTime.DaysInMonth(_bYear, _bMonth)));

@@ -336,8 +336,9 @@ namespace PuttrArcade
 
         void Deal()
         {
-            DealtFeetNow = _dice.Next(3, 12);
-            DealtTee = _dice.Next(1, 4);
+            System.Random dice = PuttrArcade.Arcade.Deal(_dice);
+            DealtFeetNow = dice.Next(3, 12);
+            DealtTee = dice.Next(1, 4);
             ShowTeeSign();
             if (Arcade != null) Arcade.Audio.Voice(VoicePrefix + "_distance_" + DealtFeetNow + "_feet", VoicePrefix + "_tee_" + DealtTeeWord[DealtTee - 1]);
         }

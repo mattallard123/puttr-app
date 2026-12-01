@@ -11,6 +11,8 @@ Writes over the pictures the icon slots already point at, so nothing in Player S
   Assets/PuttrArcade/AppIcons/Icon-NxN.png           every square size
   Assets/PuttrArcade/AppIcons/ (wide ones)           Icon-*x720/1440, Ground-*, Logo-*, AndroidBanner
   Assets/PuttrApp/TvIcons/                           Front-* (lockup, see-through) over Back-* (black), Shelf-*, Banner
+  Assets/PuttrApp/TvIcons/ (Android launcher)        Front-432x432 over Back-432x432 (adaptive), Round-192x192, Square-192x192
+The Android launcher slots are filled from those at build time (TvBuilds.Android): without them Unity ships its own cube.
 Never run Puttr > Make App Icons after this: it draws the old pictures again.
 """
 import pathlib, re, subprocess, tempfile
@@ -83,4 +85,19 @@ for w, h in [(1920, 720), (3840, 1440), (2320, 720), (4640, 1440)]:
     shelf.save(tv / ('Shelf-%dx%d.png' % (w, h))); shelf.save(app / ('Icon-%dx%d.png' % (w, h)))
 banner = flat(render(320, 180, LOCKUP, int(320 * 0.70), True))
 banner.save(tv / 'Banner-320x180.png'); banner.save(app / 'AndroidBanner-320x180.png')
+
+# Android launcher. Adaptive: the mark alone on a see-through layer over a black one. A launcher shows only the
+# middle of the 108dp layer and cuts it to its own shape, so the whole mark stays inside the 66dp circle every
+# shape keeps (radius 0.27 of the layer here, 0.306 being the limit).
+probe = render(432, 432, MARK, 432, False)
+box = probe.getbbox(); px = probe.load()
+far = max(((x - 216) ** 2 + (y - 216) ** 2) ** 0.5 for y in range(box[1], box[3]) for x in range(box[0], box[2]) if px[x, y][3] > 8)
+front = render(432, 432, MARK, int(432 * 0.27 * 432 / far), False)
+front.save(tv / 'Front-432x432.png'); Image.new('RGB', (432, 432), GROUND).save(tv / 'Back-432x432.png')
+# Older launchers: the square icon as on iOS, and a black disc with the mark inside it.
+master.resize((192, 192), Image.LANCZOS).save(tv / 'Square-192x192.png')
+from PIL import ImageDraw
+disc = Image.new('RGBA', (768, 768), (0, 0, 0, 0)); ImageDraw.Draw(disc).ellipse((0, 0, 767, 767), fill=GROUND + (255,))
+mark = render(768, 768, MARK, int(768 * 0.38 * 768 / (far * 768 / 432)), False)
+disc.alpha_composite(mark); disc.resize((192, 192), Image.LANCZOS).save(tv / 'Round-192x192.png')
 print('icons written to', app, 'and', tv)

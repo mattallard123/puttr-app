@@ -1,13 +1,17 @@
 // Versus: a 1v1 played in turns (puttr-app components/versus). The challenger picks a friend and a
-// game and plays first; the friend plays the same game's putts to beat the score. Nothing to accept:
-// a challenge is taken by playing it. The API scores both turns and says who won.
+// game and plays first; the friend plays the same putts against that round, putt by putt (VersusMatch.cs).
+// Nothing to accept: a challenge is taken by playing it. The API scores both turns and says who won.
 //
-//   POST /versus/create {gameId, challengedUserId, duration 1D|3D|1W, message}   -> the row (id)
+//   POST /versus/create {gameId, challengedUserId, duration 1D|3D|1W, message}   -> the row (id, seed)
 //   GET  /versus/inbox                     {sent, received}, each row from the viewer's side
 //   GET  /versus/:id                       {versus, challengerPutts, challengedPutts}
-//   POST /versus/:id/complete {userGameId} after each turn's game is over (Rounds.cs)
+//   POST /versus/:id/complete {userGameId, tape} after each turn's game is over (GameBridge, Rounds.cs)
 //
-// Sending a challenge is for Puttr Club members; taking one is for anyone. Off for Kid profiles.
+// The challenged Player hears nothing until the first round is in (the API sends the push then, and keeps the
+// row out of their inbox until then). The first Player's score is sealed: the answering Player sees it putt by
+// putt as they play, and the first Player sees the result by opening the match (Seen).
+//
+// Puttr Club members only, to send and to answer (Matt, 2026-11-27). Off for Kid profiles.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -55,7 +59,53 @@ namespace PuttrApp
             return (left.TotalDays >= 1 ? (int)left.TotalDays + "d" : left.TotalHours >= 1 ? (int)left.TotalHours + "h" : Math.Max(1, (int)left.TotalMinutes) + "m") + " left";
         }
 
-        public static string Fmt(double v) => v.ToString(v % 1 == 0 ? "0" : "0.#", CultureInfo.InvariantCulture);
+        public static string Fmt(double v) => v.ToString(v % 1 == 0 ? "#,0" : "#,0.#", CultureInfo.InvariantCulture);
+
+        /// <summary>The challenger's own challenge before their round is in: not sent yet.</summary>
+        public static bool Draft(object row) => !Done(row) && (J.Str(row, "challengerUserGameId").Length == 0 || J.Str(row, "challengerUserGameId") == "0");
+
+        // A finished match's result is sealed until this Player has opened it (or watched it happen, as the Player
+        // who answered did). Kept on the device: a match seen on another device is revealed again there.
+        static string SeenKey(string id) => "app2.versus.seen." + Auth.Uid + "." + id;
+        public static bool Seen(string id) => string.IsNullOrEmpty(id) || PlayerPrefs.GetInt(SeenKey(id), 0) == 1;
+        /// <summary>Seen on this device, or on another (the row's own seen time for this Player's side).</summary>
+        public static bool Seen(object row)
+        {
+            if (Seen(J.Str(row, "id"))) return true;
+            return J.Str(row, J.Str(row, "challengerId") == Auth.Uid ? "challengerSeenAt" : "challengedSeenAt").Length > 0;
+        }
+        /// <param name="tell">Tell the API too (POST /versus/:id/seen), so the match is revealed on every device.</param>
+        public static void MarkSeen(string id, bool tell = true)
+        {
+            if (string.IsNullOrEmpty(id) || Seen(id)) return;
+            PlayerPrefs.SetInt(SeenKey(id), 1);
+            PlayerPrefs.Save();
+            if (tell && !Fixtures.On) App.Run(Api.Post("/versus/" + id + "/seen", new Dictionary<string, object>(), _ => { }, _ => { }));
+        }
+        /// <summary>A finished match this Player has not opened: its result is not shown anywhere yet.</summary>
+        public static bool Sealed(object row) => J.Str(row, "status") == "COMPLETE" && !Seen(row);
+
+        /// <summary>A rematch, or a first challenge from the Rivals strip: the setup page with the Player picked, so it
+        /// goes with a message and a call-out like any other challenge.</summary>
+        public static void Rematch(App app, object game, string opponent, string name, string photo)
+        {
+            var friend = new Dictionary<string, object> { { "displayName", name }, { "photoURL", photo } };
+            Club.Require(app, "Versus", () => app.Push(new VersusSetupScreen(app, game, opponent, friend)));
+        }
+
+        /// <summary>The finished matches between this Player and another, from this Player's side.</summary>
+        public static void Record(List<object> rows, string them, string me, out int won, out int lost, out int tied)
+        {
+            won = lost = tied = 0;
+            foreach (object r in rows)
+            {
+                if (J.Str(r, "status") != "COMPLETE") continue;
+                string other = J.Str(r, "challengerId") == me ? J.Str(r, "challengedId") : J.Str(r, "challengerId");
+                if (other != them) continue;
+                string winner = J.Str(r, "winnerId");
+                if (winner.Length == 0) tied++; else if (winner == me) won++; else lost++;
+            }
+        }
 
         /// <summary>
         /// A game a Player can challenge another to: any game on the Play tab that ends in a score a Player makes on
@@ -89,9 +139,17 @@ namespace PuttrApp
             return games;
         }
 
-        /// <summary>Plays a Versus turn: the game's own row is found in the catalogue (a Versus row only names it),
-        /// then it plays as it does from the Play tab, with the turn's score sent when it is over.</summary>
-        public static void Play(App app, string gameId, string versusId, object fallback)
+        /// <summary>Plays this Player's turn of a match: the match is read for the round it answers (GET /versus/:id),
+        /// the game's own row is found in the catalogue (a Versus row only names it), then it plays as it does from
+        /// the Play tab, with the turn's score sent when it is over.</summary>
+        public static void Play(App app, object row)
+        {
+            string id = J.Str(row, "id");
+            App.Run(Api.Get("/versus/" + id, detail => Play(app, J.Str(row, "gameId"), VersusTurn.From(detail, Auth.Uid), J.Get(row, "game")),
+                _ => app.Toast("Could not load the match. Check your connection.")));
+        }
+
+        public static void Play(App app, string gameId, VersusTurn turn, object fallback)
         {
             App.Run(Api.Kept("/games/ALL", data =>
             {
@@ -101,15 +159,17 @@ namespace PuttrApp
                 if (game == null || !GameBridge.Playable(game)) { app.Toast("That game is not in this build yet."); return; }
                 // Under -app2HoldPlay (Api.Held: /versus/) the turn can be played, but its score will not reach the opponent.
                 if (Api.Holds("/versus/")) app.Toast(Api.NotSaved + ": your turn will not be sent.");
-                app.Games.PlayVersus(game, versusId);
+                app.Games.PlayVersus(game, turn);
             }, _ => app.Toast("Could not load the game. Check your connection.")));
         }
 
-        /// <summary>Opens a row: my turn plays it, anything else shows the result.</summary>
+        /// <summary>Opens a row: the Player who answers sees the matchup first, the challenger's unplayed round plays,
+        /// anything else shows the match.</summary>
         public static void Open(App app, object row)
         {
-            if (MyTurn(row)) Play(app, J.Str(row, "gameId"), J.Str(row, "id"), J.Get(row, "game"));
-            else app.Push(new VersusResultsScreen(app, J.Str(row, "id")));
+            if (!MyTurn(row)) { app.Push(new VersusResultsScreen(app, J.Str(row, "id"))); return; }
+            if (J.Str(row, "challengerId") == Auth.Uid) Club.Require(app, "Versus", () => Play(app, row));
+            else app.Push(new VersusMatchScreen(app, row));
         }
     }
 
@@ -128,6 +188,8 @@ namespace PuttrApp
         public override void Shown()
         {
             if (Kid.Blocked(_app, Kid.Online, _body)) return;
+            // A match is filmed, and a TV has no camera: Versus is played on a phone or tablet (Matt, 2026-11-27).
+            if (Tv.On) { _body.Clear(); _body.Add(Page.Note("Versus is played on a phone or tablet, where your round is filmed.")); return; }
             App.Run(Api.Get("/versus/inbox", data =>
             {
                 var rows = new List<object>();
@@ -146,10 +208,12 @@ namespace PuttrApp
             Rivals(rows);
             // Two blocks of rows. Each row says where it stands (Your turn, Waiting, the result, Expired), so the
             // headers do not say it again: games still in play (my turn first), then the finished ones.
+            // A finished match not opened yet leads, its result still sealed.
             (string title, Predicate<object>[] which)[] sections =
             {
+                ("Ready to watch", new Predicate<object>[] { VersusMath.Sealed }),
                 ("In play", new Predicate<object>[] { VersusMath.MyTurn, r => !VersusMath.Done(r) && !VersusMath.MyTurn(r) }),
-                ("Finished", new Predicate<object>[] { r => J.Str(r, "status") == "COMPLETE", r => J.Str(r, "status") == "EXPIRED" }),
+                ("Finished", new Predicate<object>[] { r => J.Str(r, "status") == "COMPLETE" && !VersusMath.Sealed(r), r => J.Str(r, "status") == "EXPIRED" }),
             };
             foreach (var s in sections)
             {
@@ -180,7 +244,7 @@ namespace PuttrApp
                 int w = 0, l = 0, t = 0;
                 foreach (object g in games)
                 {
-                    if (J.Str(g, "status") != "COMPLETE") continue;
+                    if (J.Str(g, "status") != "COMPLETE" || VersusMath.Sealed(g)) continue;
                     string win = J.Str(g, "winnerId");
                     if (win.Length == 0) t++; else if (win == Auth.Uid) w++; else l++;
                 }
@@ -189,8 +253,8 @@ namespace PuttrApp
                 if (w + l + t > 0) record.style.color = w > l ? Ui.Bright : l > w ? Ui.Red : Ui.Faint;
                 string opponent = order[i], gameId = J.Str(latest, "gameId");
                 VisualElement card = Ui.Box("card rival-card", Ui.Avatar(name, J.Str(latest, "opponentPhoto"), true), Ui.Text(name, "vs-name vs-name-mid", Ui.Bold), record,
-                    Ui.Button(w + l + t > 0 ? "Rematch" : "Challenge", () => Club.Require(_app, "Versus", () => App.Run(VersusSetupScreen.Send(_app, J.Get(latest, "game") ?? latest, opponent, "3D", null))), "btn btn-ghost vs-small"));
-                card.OnTap(() => _app.Push(new VersusResultsScreen(_app, J.Str(latest, "id"))));
+                    Ui.Button(w + l + t > 0 ? "Rematch" : "Challenge", () => VersusMath.Rematch(_app, J.Get(latest, "game") ?? latest, opponent, name, J.Str(latest, "opponentPhoto")), "btn btn-ghost vs-small"));
+                card.OnTap(() => _app.Push(new VersusRivalScreen(_app, opponent, name, J.Str(latest, "opponentPhoto"))));
                 if (i == 0) card.style.marginLeft = 16;
                 strip.Add(card);
             }
@@ -202,15 +266,17 @@ namespace PuttrApp
         {
             string name = J.Str(r, "opponentName", "A Player");
             bool sent = J.Flag(r, "sent") || J.Str(r, "challengerId") == Auth.Uid;
-            VisualElement words = Ui.Box("vs-words", Ui.Text(name, "vs-name", Ui.Bold), Ui.Text(J.Str(r, "gameTitle") + "  ·  " + (sent ? "Sent" : "Received"), "body-2", Ui.Regular));
+            bool draft = sent && VersusMath.Draft(r);
+            VisualElement words = Ui.Box("vs-words", Ui.Text(name, "vs-name", Ui.Bold), Ui.Text(J.Str(r, "gameTitle") + "  ·  " + (draft ? "Not sent yet" : sent ? "Sent" : "Called you out"), "body-2", Ui.Regular));
             if (J.Str(r, "message").Length > 0) words.Add(Ui.Text("\"" + J.Str(r, "message") + "\"", "muted", Ui.Regular));
             VisualElement side = Ui.Box("vs-side");
             string outcome = VersusMath.Outcome(r, out Color colour);
-            if (outcome != null) { Label o = Ui.Caps(outcome, "caps"); o.style.color = colour; side.Add(o); }
+            if (VersusMath.Sealed(r)) side.Add(Ui.Caps("Watch the match", "caps caps-green"));
+            else if (outcome != null) { Label o = Ui.Caps(outcome, "caps"); o.style.color = colour; side.Add(o); }
             else if (VersusMath.Done(r)) side.Add(Ui.Caps("Expired", "caps"));
             else
             {
-                side.Add(VersusMath.MyTurn(r) ? Ui.Caps("Your turn", "caps caps-green") : Ui.Caps("Waiting", "caps"));
+                side.Add(VersusMath.MyTurn(r) ? Ui.Caps(draft ? "Play your round" : "Your turn", "caps caps-green") : Ui.Caps("Waiting", "caps"));
                 if (VersusMath.Left(r).Length > 0) side.Add(Ui.Text(VersusMath.Left(r), "muted", Ui.Medium).Margin(4));
             }
             object row = r;
@@ -218,7 +284,7 @@ namespace PuttrApp
         }
     }
 
-    public sealed class VersusResultsScreen : AppScreen
+    public sealed partial class VersusResultsScreen : AppScreen
     {
         readonly App _app;
         readonly VisualElement _body;
@@ -242,24 +308,43 @@ namespace PuttrApp
             string me = challenger ? "challenger" : "challenged", them = challenger ? "challenged" : "challenger";
             string winner = J.Str(v, "winnerId");
             bool complete = J.Str(v, "status") == "COMPLETE";
-            string banner = !complete ? (J.Str(v, "status") == "EXPIRED" ? "Expired" : "In progress") : winner.Length == 0 ? "It's a tie" : winner == Auth.Uid ? "You won!" : "You lost";
-            _body.Add(Ui.Box("pad", Ui.Box("card center-box", Ui.Title(banner, "title center"), Ui.Text(J.Str(v, "gameTitle"), "body-2 center", Ui.Regular).Margin(4))));
+            // Sealed: a finished match this Player has not watched yet (the Player who went first), and the first
+            // round's score for a Player who has still to answer it.
+            bool unwatched = complete && !VersusMath.Seen(v);
+            bool toAnswer = !challenger && VersusMath.MyTurn(v);
+            string banner = unwatched ? "The match is in" : !complete ? (J.Str(v, "status") == "EXPIRED" ? "Expired" : VersusMath.Draft(v) ? "Not sent yet" : "In progress") : winner.Length == 0 ? "It's a tie" : winner == Auth.Uid ? "You won!" : "You lost";
+            _body.Add(Ui.Box("pad", Ui.Box("card center-box", Ui.Title(banner, "title center"), Ui.Text(J.Str(v, "gameTitle", J.Str(J.Get(v, "game"), "title")), "body-2 center", Ui.Regular).Margin(4))));
+            List<double> myMarks = VersusTurn.MarksOf(VersusTurn.Tape(v, me + "Tape")), theirMarks = VersusTurn.MarksOf(VersusTurn.Tape(v, them + "Tape"));
+            if (unwatched) { Sealed(v, data, me, them, myMarks, theirMarks); return; }
             VisualElement Side(string who, string label)
             {
                 string name = label ?? J.Str(v, who + "Name", "Opponent");
                 string game = J.Str(v, who + "UserGameId");
                 VisualElement card = Ui.Box("card vs-half center-box", Ui.Caps(label != null ? "You" : name, "caps vs-half-name"), Ui.Avatar(name, J.Str(v, who + "Photo"), true).Margin(8),
-                    Ui.Num(J.Get(v, who + "Score") != null && game.Length > 0 ? VersusMath.Fmt(J.Num(v, who + "Score")) : "–", "num-44 center").Margin(8));
-                if (game.Length > 0 && game != "0") card.Add(Ui.Button("View game", () => _app.Push(new GameViewScreen(_app, game)), "btn btn-ghost vs-small"));
+                    Ui.Num(toAnswer && label == null ? "Sealed" : J.Get(v, who + "Score") != null && game.Length > 0 ? VersusMath.Fmt(J.Num(v, who + "Score")) : "–", toAnswer && label == null ? "num-20 center" : "num-44 center").Margin(8));
+                if (game.Length > 0 && game != "0" && !(toAnswer && label == null)) card.Add(Ui.Button("View game", () => _app.Push(new GameViewScreen(_app, game)), "btn btn-ghost vs-small"));
                 return card;
             }
             _body.Add(Ui.Box("pad", Ui.Box("row", Side(me, J.Str(_app.Profile, "displayName", "You")), FreePuttScreen.Space(0).Width(12), Side(them, null))).Margin(12));
             if (J.Str(v, "message").Length > 0) _body.Add(Page.Note("\"" + J.Str(v, "message") + "\""));
-            if (VersusMath.MyTurn(v)) _body.Add(Ui.Box("pad", Ui.Button("Play your turn", () => VersusMath.Open(_app, v))).Margin(12));
+            // The clips: the challenger's call-out and, once the match is over, the other Player's reply.
+            void Tape(string url, string label, string what, bool theirs)
+            {
+                if (!url.StartsWith("http")) return;
+                _body.Add(Ui.Box("pad", VersusTapeBox.Make(_app, Root, _id, url, label, what, theirs)).Margin(12));
+            }
+            if (complete) Tape(J.Str(v, "replyVideo"), VersusTurn.Short(J.Str(v, "challengedName", "The")) + "'s reply", "reply", challenger);
+            if (!toAnswer) Tape(J.Str(v, "introVideo"), VersusTurn.Short(J.Str(v, "challengerName", "The")) + "'s call-out", "intro", !challenger);
+            // The whole match again, putt by putt, with both films.
+            if (complete) _body.Add(Ui.Box("pad", Ui.Secondary("Watch the match", () => _app.Push(new VersusCutScreen(_app, data)))).Margin(12));
+            if (VersusMath.MyTurn(v)) _body.Add(Ui.Box("pad", Ui.Button(challenger ? "Play your round" : "Play the match", () => { _app.Pop(); VersusMath.Open(_app, v); })).Margin(12));
+            if (toAnswer) return;   // the first round's putts stay sealed with its score
+            VisualElement cells = VersusTurn.Cells(VersusTurn.Short(J.Str(v, them + "Name", "Them")), theirMarks, "You", myMarks);
+            if (cells != null) { _body.Add(Ui.Section("The match")); _body.Add(Ui.Box("pad", Ui.Box("card", cells))); }
             if (complete)
             {
                 string opponent = J.Str(v, them + "Id");
-                _body.Add(Ui.Box("pad", Ui.Button("Rematch", () => Club.Require(_app, "Versus", () => App.Run(VersusSetupScreen.Send(_app, J.Get(v, "game") ?? v, opponent, "3D", null))))).Margin(12));
+                _body.Add(Ui.Box("pad", Ui.Button("Rematch", () => VersusMath.Rematch(_app, J.Get(v, "game") ?? v, opponent, J.Str(v, them + "Name", "A Player"), J.Str(v, them + "Photo")))).Margin(12));
             }
             // Putt by putt: mine against theirs, matched by distance.
             List<object> mine = J.List(J.Get(data, me + "Putts")), theirs = new List<object>(J.List(J.Get(data, them + "Putts")));
@@ -281,6 +366,50 @@ namespace PuttrApp
                 list.Add(Ui.Box("pc-pair", Half(a, "YOU", "pc-side pc-side-left"), Half(b, theirName, "pc-side")));
             }
             _body.Add(Ui.Box("pad", list));
+        }
+    }
+
+    // (VersusResultsScreen continues: the sealed match)
+    public sealed partial class VersusResultsScreen
+    {
+        /// <summary>A finished match not watched yet: both scores start at nothing, and Reveal plays the match back a
+        /// putt at a time, each Player's running score and the putts that scored, to the result.</summary>
+        void Sealed(object v, object data, string me, string them, List<double> myMarks, List<double> theirMarks)
+        {
+            string theirName = VersusTurn.Short(J.Str(v, them + "Name", "Them"));
+            double mine = J.Num(v, me + "Score"), theirs = J.Num(v, them + "Score");
+            int length = Mathf.Max(myMarks.Count, theirMarks.Count);
+            Label myScore = Ui.Num("–", "num-44 center"), theirScore = Ui.Num("–", "num-44 center"), putt = Ui.Caps("Sealed", "caps center");
+            VisualElement cells = new VisualElement();
+            _body.Add(Ui.Box("pad", Ui.Box("row",
+                Ui.Box("card vs-half center-box", Ui.Caps("You", "caps vs-half-name"), myScore.Margin(8)), FreePuttScreen.Space(0).Width(12),
+                Ui.Box("card vs-half center-box", Ui.Caps(theirName, "caps vs-half-name"), theirScore.Margin(8)))).Margin(12));
+            _body.Add(Ui.Box("pad", Ui.Box("card", putt, cells)).Margin(12));
+            VisualElement button = null;
+            void Finish() { VersusMath.MarkSeen(_id); Draw(data); }
+            void Step(int k)
+            {
+                if (Root.panel == null) return;   // the page was left part way: the match stays sealed
+                if (k > length) { Root.schedule.Execute(Finish).StartingIn(900); return; }
+                myScore.text = VersusMath.Fmt(VersusTurn.TheirsAfter(myMarks, mine, k));
+                theirScore.text = VersusMath.Fmt(VersusTurn.TheirsAfter(theirMarks, theirs, k));
+                putt.text = "PUTT " + k + " OF " + length;
+                cells.Clear();
+                VisualElement row = VersusTurn.Cells(theirName, theirMarks, "You", myMarks, k);
+                if (row != null) cells.Add(row.Margin(12));
+                Root.schedule.Execute(() => Step(k + 1)).StartingIn(k == length ? 1300 : 700);
+            }
+            // With the putts to hand the match is watched (the cut: both films, or the putts on the mat), and the
+            // result is its last frame. The score-by-score reveal is what is left for a match with no putts on record.
+            bool cut = J.List(J.Get(data, "challengerPutts")).Count + J.List(J.Get(data, "challengedPutts")).Count > 0;
+            button = Ui.Button(cut ? "Watch the match" : "Reveal the match", () =>
+            {
+                if (cut) { _app.Push(new VersusCutScreen(_app, data)); return; }
+                button.SetEnabled(false);
+                if (length == 0) Finish(); else Step(1);
+            });
+            _body.Add(Ui.Box("pad", button).Margin(12));
+            _body.Add(Ui.Box("pad", Ui.Text(cut || length > 0 ? "The match plays back putt by putt, then the result." : theirName + " has answered. Reveal the result.", "body-2 wrap center", Ui.Medium)).Margin(12));
         }
     }
 
@@ -312,6 +441,37 @@ namespace PuttrApp
                 }
                 list.Add(block.Margin(12));
             }));
+        }
+    }
+
+    /// <summary>The search field over a strip of the Players you follow (Versus and Live setup): typing hides the ones whose name does not match.</summary>
+    public static class FriendSearch
+    {
+        /// <summary>Adds the field and its "no match" line to the box; the caller adds the strip after.</summary>
+        public static void Add(VisualElement box, ScrollView row, List<(string name, VisualElement item)> people)
+        {
+            Label none = Ui.Text("No one you follow has that name.", "sub", Ui.Regular);
+            none.style.display = DisplayStyle.None;
+            var search = new TextField();
+            search.textEdition.placeholder = "Search who you follow...";
+            search.textEdition.hidePlaceholderOnFocus = false;
+            search.AddToClassList("field");
+            search.Face(Ui.Medium);
+            search.RegisterValueChangedCallback(change =>
+            {
+                string asked = change.newValue.Trim();
+                int shown = 0;
+                foreach (var each in people)
+                {
+                    bool match = asked.Length == 0 || each.name.IndexOf(asked, StringComparison.OrdinalIgnoreCase) >= 0;
+                    each.item.style.display = match ? DisplayStyle.Flex : DisplayStyle.None;
+                    if (match) shown++;
+                }
+                none.style.display = shown == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                row.scrollOffset = Vector2.zero;   // the matches start at the left
+            });
+            box.Add(search);
+            box.Add(none);
         }
     }
 
@@ -347,7 +507,8 @@ namespace PuttrApp
             body.Add(Ui.Section("Time to respond"));
             body.Add(Ui.Box("pad", FreePuttScreen.Choice(new[] { "1 day", "3 days", "1 week" }, 1, i => _duration = i)));
             body.Add(Ui.Box("pad", _message.Face(Ui.Medium)).Margin(12));
-            body.Add(Ui.Box("pad", Ui.Button("Let's play", Go)));
+            body.Add(Ui.Box("pad", Ui.Text("You play first. They hear about it when your round is in, and play the same putts.", "body-2 wrap", Ui.Medium)).Margin(12));
+            Page.Foot(app, body, Ui.Button("Let's play", Go));
             _friends.Add(Spinner.Small());
             App.Run(Api.Get("/profile/following/", data => Friends(J.List(data)), _ => Friends(new List<object>())));
         }
@@ -358,15 +519,21 @@ namespace PuttrApp
             // The Player chosen before this page leads the strip (added when they are not someone you follow).
             if (_seed != null && !people.Exists(p => J.Str(p, "userId") == _friend)) people.Insert(0, _seed);
             if (people.Count == 0) { _friends.Add(Ui.Text("Follow Players to challenge them.", "sub", Ui.Regular)); _friends.Add(Ui.Secondary("Find Players", () => _app.Push(new FindPlayersScreen(_app)))); return; }
+            // The strip is built once: a tap or a search changes classes on it, so it stays where it was swiped to.
             ScrollView row = Ui.Scroll(true);
+            var picks = new List<(string id, string name, VisualElement pick)>();
             foreach (object p in people)
             {
                 string id = J.Str(p, "userId"), name = J.Str(p, "displayName", "A Player");
                 VisualElement pick = Ui.Box(id == _friend ? "friend friend-on" : "friend", Ui.Avatar(name, J.Str(p, "photoURL"), true), Ui.Text(name, "muted center", Ui.Medium));
-                pick.OnTap(() => { _friend = id; Friends(people); });
+                pick.OnTap(() => { _friend = id; foreach (var each in picks) each.pick.EnableInClassList("friend-on", each.id == id); });
+                picks.Add((id, name, pick));
                 row.Add(pick);
             }
-            _friends.Add(row);
+            var names = new List<(string name, VisualElement item)>();
+            foreach (var each in picks) names.Add((each.name, each.pick));
+            FriendSearch.Add(_friends, row, names);
+            _friends.Add(row.Margin(12));
         }
 
         void Go()
@@ -380,14 +547,23 @@ namespace PuttrApp
         {
             object created = null;
             string failed = null;
+            // The call-out's camera starts now, while the challenge is made, so its page does not open on a wait.
+            bool film = VersusFilm.CanFilm(app.Profile) && !Api.Holds("/versus/");
+            string warm = film ? VersusFilm.Warm() : null;
             var body = new Dictionary<string, object> { { "gameId", J.Str(game, "gameId", J.Str(game, "id")) }, { "challengedUserId", friend }, { "duration", duration }, { "message", string.IsNullOrEmpty(message) ? null : message } };
             yield return Api.Post("/versus/create", body, data => created = data, why => failed = why);
-            if (created == null) { app.Toast(failed == "offline" ? "No connection. Try again." : "Could not send the challenge."); yield break; }
+            if (created == null) { if (warm != null) Capture.One.End(); app.Toast(failed == "offline" ? "No connection. Try again." : failed != null && failed.Contains("club_required") ? "Versus is for Puttr Club members." : "Could not send the challenge."); yield break; }
             if (popSetup) app.Pop();
             // Under -app2HoldPlay /versus/create is answered on the device: no challenge exists, so the friend hears nothing.
             if (Api.IsLocal(J.Str(created, "id"))) app.Toast(Api.NotSaved + ": the challenge was not sent.");
-            // The challenger plays first: the game as the Play tab plays it, with the turn's score sent at the end.
-            app.Games.PlayVersus(game, J.Str(created, "id"));
+            // The challenger plays first: the game as the Play tab plays it. The challenge reaches the other Player
+            // when this round's score is sent, at the end.
+            VersusTurn turn = VersusTurn.First(created, null);
+            string id = turn.Id;
+            // A call-out first, for a Player whose rounds are filmed: up to 15 seconds to camera, or Skip. Then the round.
+            if (film && !Api.IsLocal(id))
+                app.Push(new VersusClipScreen(app, id, false, turn.TheirName, _ => app.Games.PlayVersus(game, turn), warm));
+            else { if (warm != null) Capture.One.End(); app.Games.PlayVersus(game, turn); }
         }
     }
 
@@ -396,7 +572,7 @@ namespace PuttrApp
     {
         public static void Fill(App app, VisualElement slot)
         {
-            if (J.Flag(app.Profile, "isKid")) return;
+            if (J.Flag(app.Profile, "isKid") || Tv.On) return;   // a TV has no camera: Versus is not played there
             App.Run(Api.Get("/versus/inbox", data =>
             {
                 slot.Clear();
@@ -405,7 +581,7 @@ namespace PuttrApp
                 DateTime week = DateTime.UtcNow.AddDays(-7);
                 rows = rows.FindAll(r => J.Str(r, "status") != "EXPIRED" && (ProfileMath.Date(r, "updatedAt") ?? ProfileMath.Date(r, "createdAt") ?? DateTime.MinValue) > week);
                 if (rows.Count == 0) return;
-                int Rank(object r) => VersusMath.MyTurn(r) ? 0 : VersusMath.Done(r) ? 2 : 1;
+                int Rank(object r) => VersusMath.Sealed(r) || VersusMath.MyTurn(r) ? 0 : VersusMath.Done(r) ? 2 : 1;
                 rows.Sort((a, b) => Rank(a) != Rank(b) ? Rank(a).CompareTo(Rank(b)) : string.CompareOrdinal(J.Str(b, "createdAt"), J.Str(a, "createdAt")));
                 slot.Add(Ui.Section("Versus", "See all", () => app.Push(new VersusInboxScreen(app))));
                 ScrollView strip = Ui.Scroll(true);
@@ -413,9 +589,9 @@ namespace PuttrApp
                 {
                     object r = rows[i];
                     string name = J.Str(r, "opponentName", "A Player");
-                    string chip = VersusMath.MyTurn(r) ? "Your turn" : VersusMath.Outcome(r, out _) ?? (J.Str(r, "challengerId") == Auth.Uid ? "Waiting" : "Pending");
+                    string chip = VersusMath.Sealed(r) ? "Watch the match" : VersusMath.MyTurn(r) ? (VersusMath.Draft(r) ? "Play your round" : "Your turn") : VersusMath.Outcome(r, out _) ?? "Waiting";
                     VisualElement card = Ui.Box("card versus-card", Ui.Box("row", Ui.Avatar(name, J.Str(r, "opponentPhoto")), Ui.Box("vs-words", Ui.Text(name, "vs-name", Ui.Bold), Ui.Text(J.Str(r, "gameTitle") + (VersusMath.Done(r) ? "" : "   ·   " + VersusMath.Left(r)), "muted", Ui.Regular))),
-                        Ui.Caps(chip, VersusMath.MyTurn(r) ? "caps caps-green" : "caps").Margin(12));
+                        Ui.Caps(chip, VersusMath.MyTurn(r) || VersusMath.Sealed(r) ? "caps caps-green" : "caps").Margin(12));
                     card.OnTap(() => VersusMath.Open(app, r));
                     if (i == 0) card.style.marginLeft = 16;
                     strip.Add(card);

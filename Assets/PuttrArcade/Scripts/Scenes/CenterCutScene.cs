@@ -341,11 +341,15 @@ namespace PuttrArcade
             // Upright, the top of the picture lies under the app's title bar and score strip (and a phone's notch), and
             // the cup is in the middle: the block sits low on the right, clear of all three. (Matt, 2026-11-24: each
             // putt's score sat behind the title.)
-            float up = Portrait ? -0.6f : 0.5f;
-            _hud.position = cam.position + cam.forward * dist + cam.right * ((Portrait ? 0.5f : 0.12f) * _eye.aspect * half) + cam.up * (up * half);
+            // Upright and filmed (League Night), the Player's own picture covers that low right corner: the block goes
+            // to the middle, along the bottom of the picture (the middle of the screen), a little smaller so it stays
+            // under the front of the window where the entry is read. (Matt, 2026-11-26: the video lay over the score.)
+            bool middle = Portrait && HoleView.VideoTile;
+            float up = middle ? -0.78f : Portrait ? -0.6f : 0.5f;
+            _hud.position = cam.position + cam.forward * dist + cam.right * ((middle ? 0f : Portrait ? 0.5f : 0.12f) * _eye.aspect * half) + cam.up * (up * half);
             _hud.rotation = cam.rotation;
             float s = Root.lossyScale.x > 0f ? Root.lossyScale.x : 1f;
-            _hud.localScale = Vector3.one * (half / s);
+            _hud.localScale = Vector3.one * (half / s) * (middle ? 0.8f : 1f);
         }
 
         public override IEnumerator Play(ShotView v)

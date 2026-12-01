@@ -218,8 +218,9 @@ namespace PuttrArcade
 
         void Deal()
         {
-            DealtFeetNow = Arcade.DealFeet(_dice);   // puttr-app-2: 3 to 11 ft, or the range of the game page's Difficulty
-            DealtTee = _dice.Next(1, 4);
+            System.Random dice = PuttrArcade.Arcade.Deal(_dice);
+            DealtFeetNow = Arcade.DealFeet(dice, Active);   // puttr-app-2: 3 to 11 ft, or the range of this Player's Difficulty
+            DealtTee = dice.Next(1, 4);
             ShowTeeSign();
         }
 

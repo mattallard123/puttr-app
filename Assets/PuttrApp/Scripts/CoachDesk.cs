@@ -1121,7 +1121,7 @@ namespace PuttrApp
             _send.Clear();
             VisualElement send = Ui.Button(_sending ? "Sending..." : cert ? "Submit for Grading" : tutorial ? "Finish Practice Delivery" : "Send Lesson to " + first, () => App.Run(Send(cert, tutorial, studio, first)));
             if (_sending || _uploading) send.AddToClassList("btn-off");
-            _send.Add(Form.Bottom(send));
+            Page.Foot(_app, _body, send);   // fixed under the lesson
         }
 
         void Pick()
@@ -1307,7 +1307,7 @@ namespace PuttrApp
             p.Add(_payouts.Margin(12));
             p.Add(Ui.Box("card row", Ui.Box("grow set-words", Ui.Text("Accepting new lessons", "body", Ui.Bold), Ui.Text("Pause anytime. Lessons already booked are unaffected.", "body-2 wrap", Ui.Regular)), Rows.Switch(_accepting, on => _accepting = on)).Margin(12));
             _body.Add(p);
-            _body.Add(Form.Bottom(Ui.Button(_saving ? "Saving..." : "Save Profile", Save)));
+            Page.Foot(_app, _body, Ui.Button(_saving ? "Saving..." : "Save Profile", Save));
         }
 
         void Payouts(object s)
@@ -1404,7 +1404,7 @@ namespace PuttrApp
             _body.Add(_list);
             List();
             string verb = _planId != null ? "Save Changes" : _userId != null ? "Assign Plan" : "Attach Plan";
-            _body.Add(Form.Bottom(Ui.Button(_saving ? "Saving..." : verb + (_items.Count > 0 ? " · " + _items.Count + " item" + (_items.Count == 1 ? "" : "s") : ""), () => App.Run(Save()))));
+            Page.Foot(_app, _body, Ui.Button(_saving ? "Saving..." : verb + (_items.Count > 0 ? " · " + _items.Count + " item" + (_items.Count == 1 ? "" : "s") : ""), () => App.Run(Save())));
         }
 
         void List()

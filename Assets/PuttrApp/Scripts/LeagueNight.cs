@@ -736,7 +736,7 @@ namespace PuttrApp
                 League.Team pick = team;
                 // The picked team: a lighter fill and a 1 px bright green edge (never the team's own colour as an outline).
                 VisualElement cell = Ui.Box(team.Id == _chosen ? "glass team-cell team-on" : "glass team-cell", League.Crest(team, 56),
-                    Ui.Text(team.Name, "body center", Ui.Bold).Margin(8), Ui.Caps(team.Region, "caps center lg-team-region"), Ui.Text(team.Motto, "body-2 center", Ui.Medium).Margin(4));
+                    Ui.Text(team.Name, "body center", Ui.Bold).Margin(8), Ui.Caps(team.Region, "caps center lg-team-region"));
                 if (team.Id == _suggested) cell.Add(Ui.Caps("For you", "caps lg-foryou"));
                 grid.Add(Ui.Box("team-slot", cell.OnTap(() => { _chosen = pick.Id; Draw(); })));
             }
@@ -746,8 +746,8 @@ namespace PuttrApp
                 Ui.Text("Six regions. One season. Your team competes every week, and your best score counts.", "body-2", Ui.Medium).Margin(4),
                 Suggestion(),
                 grid,
-                Ui.Text("Locked for the season. You can switch teams next season.", "body-2 center", Ui.Medium).Margin(12),
-                chosen == null ? League.OffButton("Select a team") : Ui.Button("Join " + chosen.Name, () => Club.Require(_app, "League Night", Confirm))));
+                Ui.Text("Locked for the season. You can switch teams next season.", "body-2 center", Ui.Medium).Margin(12)));
+            Page.Foot(_app, _scroll, chosen == null ? League.OffButton("Select a team") : Ui.Button("Join " + chosen.Name, () => Club.Require(_app, "League Night", Confirm)));
         }
 
         // One more look before it is final.
@@ -978,8 +978,8 @@ namespace PuttrApp
             scroll.Add(Ui.Box("pad",
                 Ui.Caps(kicker, "caps caps-green center"),
                 Ui.Title(rules.Title, "title center").Margin(4),
-                how.Margin(16),
-                Ui.Button("Start", () => { app.Pop(); start(); })));
+                how.Margin(16)));
+            Page.Foot(app, scroll, Ui.Button("Start", () => { app.Pop(); start(); }));
             Root = scroll;
         }
     }

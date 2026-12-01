@@ -13,6 +13,10 @@ namespace PuttrArcade
         const float CenterCutCupR = 10.625f;   // Center Cut's cup radius in its units (2.125 in x 5): its camera is given in these
 
         public static bool Portrait => Screen.height > Screen.width;
+
+        /// <summary>The game is being filmed (a League Night game): upright, the Player's own picture covers the bottom
+        /// right of the scene, so nothing a scene shows after a putt may sit there. Set by the app's rule panel.</summary>
+        public static bool VideoTile;
         public static Vector3 From(float cupR) { float k = cupR / CenterCutCupR; return new Vector3(0f, (Portrait ? 92f : 54f) * k, (Portrait ? -66f : -38f) * k); }
         public static Vector3 Look(float cupR) { float k = cupR / CenterCutCupR; return new Vector3(0f, 0f, (Portrait ? 14f : 4f) * k); }
         public static float Fov => Portrait ? 42f : 38f;

@@ -156,6 +156,7 @@ namespace PuttrApp
         /// <summary>Films a 3D session on channel LAB_{sessionId}, as puttr-app's LabVideoCapture.</summary>
         public void BeginLab(string sessionId)
         {
+            _sound = false;
             if (!Supported) { Set(State.Failed, "3D sessions need the phone app."); return; }
             _labSession = sessionId;
             _call = false;
@@ -176,6 +177,7 @@ namespace PuttrApp
         /// Also a camera-only preview (channel CAMERA_SETUP) for the video drills.</summary>
         public void BeginCall(string channel, int uid, bool sound = true)
         {
+            _sound = false;
             _silent = !sound;
             _round = false;
             _labSession = null;
@@ -199,19 +201,31 @@ namespace PuttrApp
             _round = true;   // a round's tile, picture only, as the recorded round is
         }
 
-        public void PlaceRemote(Rect share) => PuttrCapture_PlaceRemote(share.x, share.y, share.width, share.height);
+        public void PlaceRemote(Rect share) { share = Sound(share); PuttrCapture_PlaceRemote(share.x, share.y, share.width, share.height); }
+
+        /// <summary>A share the phone can lay out. An element that has not been laid out yet measures as NaN, and a
+        /// view given a NaN frame closes the app (iOS raises on it): such a share is the hidden one, until the next Place.</summary>
+        static Rect Sound(Rect share) =>
+            float.IsFinite(share.x) && float.IsFinite(share.y) && float.IsFinite(share.width) && float.IsFinite(share.height) ? share : new Rect(0, 0, 0, 0);
         public void Mute(bool muted) => PuttrCapture_Mute(muted ? 1 : 0);
 
         public void SwitchCamera() => PuttrCapture_SwitchCamera();
         public void Snapshot() => PuttrCapture_Snapshot();
         public void Border(Color colour, float width) => PuttrCapture_Border(colour.r, colour.g, colour.b, width);
 
-        bool _live;
+        bool _live, _sound;
 
-        /// <summary>live: the round's own records go to production (Api.Post live), so its recording does too.</summary>
-        public void Begin(string gameType, string userGameId, int? segment, bool live = false)
+        /// <summary>The Agora channel the camera is on, and this phone's id in it (the cloud recorder films that id).</summary>
+        public string ChannelNow => _channel;
+        public int Uid => _uid;
+
+        /// <summary>live: the round's own records go to production (Api.Post live), so its recording does too.
+        /// sound: the microphone is on and recorded with the picture (a Versus round: what the Player says is part of
+        /// the tape). Every other recorded round is picture only.</summary>
+        public void Begin(string gameType, string userGameId, int? segment, bool live = false, bool sound = false)
         {
             _live = live;
+            _sound = sound;
             _labSession = null;
             _call = false;
             if (!Supported) { Set(State.Failed, "Recording needs the phone app."); return; }
@@ -235,6 +249,7 @@ namespace PuttrApp
             // (League Night, a tournament, a drill: the round's tile, picture only, so no microphone and no microphone
             // question: Matt, 2026-11-24), 0 a live call, the one thing that keeps its sound.
             int mode = _labSession != null || (_call && _silent && !_round) ? 1 : (!_call || _round) ? 2 : 0;
+            if (!_call && _labSession == null && _sound) mode = 0;   // a round on tape with its sound: the call's own way of filming
             PuttrCapture_Start(Config.AgoraAppId, token, _channel, _uid, ObjectName, mode);
             // The system's camera question may be on screen: the wait for the picture starts once it is answered.
             while (Has == CameraAccess.NotAsked && run == _run && Now == State.Starting) yield return null;
@@ -314,7 +329,7 @@ namespace PuttrApp
         }
 
         /// <summary>Where the Player sees themselves, as shares of the screen from the top left.</summary>
-        public void Place(Rect share) => PuttrCapture_Place(share.x, share.y, share.width, share.height);
+        public void Place(Rect share) { share = Sound(share); PuttrCapture_Place(share.x, share.y, share.width, share.height); }
 
         int _cameraDown;
         bool _cameraLost;

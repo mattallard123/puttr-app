@@ -155,6 +155,8 @@
 
 /* ── The Play tab's search ───────────────────────────────────────── */
 .play-search-btn { width: 34px; height: 34px; border-radius: 4px; background-color: rgb(21, 24, 27); align-items: center; justify-content: center; margin-right: 8px; flex-shrink: 0; }
+.scope.play-search-chip { width: 44px; padding: 0; align-items: center; flex-shrink: 0; background-color: rgb(21, 24, 27); }
+.play-search { min-height: 44px; }
 .play-search { flex-direction: row; align-items: center; height: 38px; border-radius: 4px; background-color: rgb(21, 24, 27); padding: 0 14px; margin-top: 10px; margin-bottom: 12px; }
 .play-search-field { flex-grow: 1; flex-shrink: 1; margin: 0 0 0 10px; }
 .play-search-field .unity-base-text-field__input { background-color: rgb(21, 24, 27); border-width: 0; padding: 0; color: rgb(255, 255, 255); font-size: 14px; min-height: 30px; }

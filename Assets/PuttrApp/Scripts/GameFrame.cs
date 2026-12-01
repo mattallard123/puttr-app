@@ -226,9 +226,14 @@ namespace PuttrApp
         }
 
         /// <summary>The tee sign: the tee marker in its place over the scene, top left under the score bug.</summary>
+        /// One row (Matt, 2026-11-26): the three tees, then the distance beside them, so the sign is wide and low and
+        /// stays off what a game draws under it (an entry window). The stacked marker is for pages, not over a scene.
         public static VisualElement TeeSign(int feet, int tee)
         {
-            VisualElement sign = Ui.Box("tee-sign", TeeMarker(feet, tee));
+            VisualElement marker = TeeMarker(feet, tee);
+            marker.AddToClassList("tee-marker-row");
+            if (marker.childCount > 1) marker[0].BringToFront();   // the distance after the tees, as the phone's band has it
+            VisualElement sign = Ui.Box("tee-sign", marker);
             sign.pickingMode = PickingMode.Ignore;
             return sign;
         }
@@ -321,8 +326,8 @@ namespace PuttrApp
             scroll.Add(Ui.Box("pad",
                 Ui.Text((string.Equals(kicker, title, StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(kicker) ? "" : kicker.ToUpperInvariant() + "   ·   ") + "ABOUT " + Mathf.Max(2, Mathf.CeilToInt(session.Putts.Count / 3f)) + " MIN", "kick center", Ui.Bold),
                 Ui.Title(title, "title center wrap"),
-                card.Margin(16), rules.Margin(12),
-                Ui.Button("Start", () => { app.Pop(); start(); })));
+                card.Margin(16), rules.Margin(12)));
+            Page.Foot(app, scroll, Ui.Button("Start", () => { app.Pop(); start(); }));
             Root = scroll;
             Frame.LoadPqs((pqs, _) =>
             {

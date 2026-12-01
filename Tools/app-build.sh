@@ -42,6 +42,9 @@ case "$1" in
     rm -rf "$T"; mkdir -p "$T"
     cp -R "$P/Builds/WebTV/." "$T/"
     cp "$P/Tools/tizen/config.xml" "$P/Tools/tizen/icon.png" "$P/Tools/tizen/.tproject" "$T/"
+    # Samsung's upload check warns on alert(): Unity's loader and framework call it on their error paths
+    # (out of memory, no Web Audio). A TV has no way to dismiss the box, so log instead.
+    perl -pi -e 's/(?<![\w.\$])alert\(/console.error(/g' "$T"/Build/*.js "$T/index.html"
     TIZEN="${TIZEN_STUDIO:-$HOME/tizen-studio}/tools/ide/bin/tizen"
     if [ -x "$TIZEN" ]; then
       "$TIZEN" package -t wgt -s "${TIZEN_PROFILE:-PuttrTV}" -- "$T" | tail -3

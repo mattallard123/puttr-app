@@ -271,7 +271,8 @@ namespace PuttrArcade
         public override void Begin(int players)
         {
             _calledCup = -1;
-            for (int i = 0; i < 10; i++) { _feet[i] = Arcade.DealFeet(_dice); _tee[i] = _dice.Next(1, 4); }
+            System.Random deal = PuttrArcade.Arcade.Deal(_dice);
+            for (int i = 0; i < 10; i++) { _feet[i] = Arcade.DealFeet(deal); _tee[i] = deal.Next(1, 4); }
             for (int p = 0; p < 2; p++) for (int i = 0; i < 10; i++) { _sunk[p][i] = false; _cups[p][i].gameObject.SetActive(true); _cups[p][i].localPosition = RackSpot(p, i); }
             _house = players <= 1;
             _p = _first = Mathf.Clamp(Arcade.EmbeddedFirst, 0, 1); _inTurn = 0; _winner = -1; _turnAllMade = true; _rebuttal = _overtime = _over = false;
@@ -361,6 +362,7 @@ namespace PuttrArcade
                 float window = Window;
                 // Fewer cups, smaller window: Puttr makes fewer too.
                 float chance = Mathf.Lerp(0.7f, 0.3f, Mathf.InverseLerp(3f, 11f, _feet[cup])) * Mathf.Lerp(0.55f, 1f, Mathf.InverseLerp(20f, 90f, window));
+                chance = Mathf.Min(0.95f, chance * (Arcade.PuttrSkill == Arcade.Easy ? 0.65f : Arcade.PuttrSkill == Arcade.Hard ? 1.35f : 1f));   // Puttr's own level
                 double roll = _dice.NextDouble();
                 bool make = roll < chance, rimmed = !make && roll < chance + 0.12;
                 float entry = make ? (float)(_dice.NextDouble() * 2.0 - 1.0) * window * 0.9f

@@ -105,7 +105,7 @@ namespace PuttrApp
         // The ways to play as top tabs, white titles like a sports game's modes. Local is the games; the others are the
         // section's own screen, shown in place (its back arrow hidden: a tab has nowhere to go back to).
         public static string OpenAt;
-        static readonly string[] Tabs = { "Local", "Online", "Tracks", "Quests", "Tournaments", "League" };   // Custom games live in Improve, Practice
+        static readonly string[] Tabs = { "Local", "Online", "Tracks", "Quests", "Tournaments", "League", MiniGolf.Tab };   // Mini Golf: testers only (Shows)   // Custom games live in Improve, Practice
         static readonly string[] Chips = { "All", "Solo", "Together", "Line", "Pace", "Sensor" };
         static int _tab;   // kept while the app runs
 
@@ -139,8 +139,9 @@ namespace PuttrApp
             _local = local;
             _tabRow = new VisualElement();
             _body = Ui.Box("play-body");
-            // The one tab header (docs/design-guidelines.md): the name, and search on the right. A TV draws its own bar.
-            VisualElement head = Tv.On ? null : Ui.TabHeader("Play", Ui.IconSquare("MagnifyingGlass", () => { if (_tab != 0) ShowTab(0); OpenSearch(); }));
+            // The one tab header (docs/design-guidelines.md): the name. Search is beside the game chips (Matt, 2026-11-30):
+            // a magnifier before "All" that turns the chip bar into the search field. A TV draws its own bar.
+            VisualElement head = Tv.On ? null : Ui.TabHeader("Play");
             Root = Ui.Box("play-page", head, _tabRow, _body);
             StyleSheet sheet = Resources.Load<StyleSheet>("PuttrApp/Home");
             if (sheet != null) Root.styleSheets.Add(sheet);
@@ -165,7 +166,9 @@ namespace PuttrApp
         // Kids play the games, Tracks, Quests and Tournaments; Online and League are not for a Kid profile.
         // A TV reads the profile itself, a moment after this screen is up (App.ShowTabs): until it is known those two
         // are left out, so a Kid's TV never shows Online and then takes it away (Matt, 2026-11-26).
-        bool Shows(int tab) => !(Kid.IsKid(_app.Profile) || (Tv.On && _app.Profile == null)) || (Tabs[tab] != "Online" && Tabs[tab] != "League");
+        // Online is Versus and Live, both on camera: neither is played on a TV (Matt, 2026-11-27).
+        // Mini Golf is a tester preview: its tab is there only for a profile with isTester (Matt, 2026-11-28).
+        bool Shows(int tab) => (Tabs[tab] != MiniGolf.Tab || MiniGolf.Offered(_app.Profile)) && (!(Kid.IsKid(_app.Profile) || (Tv.On && _app.Profile == null)) || (Tabs[tab] != "Online" && Tabs[tab] != "League")) && !(Tv.On && Tabs[tab] == "Online");
 
         /// <summary>Back on a TV remote with nothing on top: from another tab back to Local.</summary>
         public void TvBack() { if (_tab != 0) ShowTab(0); }
@@ -252,6 +255,7 @@ namespace PuttrApp
                     case "Tracks": screen = new TracksCoursesScreen(_app); break;
                     case "Quests": screen = new GreenlandsScreen(_app); break;   // Quests are Greenlands now (the old list: Quests.cs)
                     case "Tournaments": screen = new TournamentsScreen(_app); break;
+                    case MiniGolf.Tab: screen = new MiniGolfScreen(_app); break;
                     default: screen = new LeagueScreen(_app); break;
                 }
                 Embed(screen);
@@ -319,7 +323,7 @@ namespace PuttrApp
 
         void DrawChips()
         {
-            if (!_searching && _chipRow != null && _chipRow.parent == _chips)
+            if (!_searching && _chipRow != null && _chipRow.panel != null && _chips.Contains(_chipRow))
             {
                 foreach (VisualElement c in _chipRow.Children()) c.EnableInClassList("scope-on", c.userData is int n && n == _chip);
                 return;
@@ -340,7 +344,20 @@ namespace PuttrApp
                 chip.userData = index;
                 row.Add(chip);
             }
-            _chips.Add(row);
+            // Search stays put at the left while the chips scroll beside it. Not on a TV: a field is out of the remote's reach.
+            if (Tv.On) { _chips.Add(row); return; }
+            row.AddToClassList("grow");
+            // The rail takes the width left beside Search and no more (.hscroll alone is as wide as its chips, so it ran
+            // off the screen with nothing to scroll and sprang back: Matt, 2026-11-30).
+            // Set here, not by class: .hscroll comes after .grow in App.uss and turns both grow and shrink off.
+            row.style.flexGrow = 1;
+            row.style.flexShrink = 1;
+            row.style.flexBasis = 0;
+            row.style.minWidth = 0;
+            VisualElement find = Ui.Box("scope play-search-chip", Ui.Icon("MagnifyingGlass", 18, Color.white)).OnTap(OpenSearch);
+            find.style.marginTop = 10;
+            find.style.marginBottom = 12;
+            _chips.Add(Ui.Box("row", find, row));
         }
 
         // "Search games...": a magnifier, the field, and an X that clears the search and brings the chips back.

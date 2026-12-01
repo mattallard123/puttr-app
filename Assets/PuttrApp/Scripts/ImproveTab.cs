@@ -101,7 +101,7 @@ namespace PuttrApp
             body.Add(Ui.Box("glass club-card club-row",
                 Ui.Box("club-tile club-tile-grey", Ui.Icon("Question", 20, new Color(1f, 1f, 1f, 0.5f))),
                 Ui.Box("club-row-words", Ui.Text("Active membership?", "club-row-title", Ui.Medium), Ui.Text("Contact your caddie for help", "club-row-sub", Ui.Regular)),
-                Ui.Button("Chat", () => app.Push(new CaddieScreen(app)), "btn club-small")));
+                Ui.Button("Chat", () => Support.Open(app), "btn club-small")));
 
             body.Add(Ui.Box("club-links",
                 Ui.Text("Terms of Use", "club-link", Ui.Medium).OnTap(() => Application.OpenURL("https://puttr.co/terms")),

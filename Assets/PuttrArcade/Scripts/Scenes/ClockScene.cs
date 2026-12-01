@@ -169,13 +169,13 @@ namespace PuttrArcade
         public override IEnumerator Play(ShotView v)
         {
             Vector3 start = new Vector3(TeeX(v.Tee), 0, -Reach);
-            bool inside = v.Made && v.HasEntry && Mathf.Abs(v.EntryDeg) <= HalfArc;
+            bool inside = v.Made && v.HasEntry && Mathf.Abs(v.EntryOffDeg) <= HalfArc;
             List<Vector3> pts;
             Vector3 rim = Vector3.zero;
             if (v.Made)
             {
-                float deg = v.HasEntry ? v.EntryDeg : 0f;
-                if (!inside) deg = v.HasEntry ? Mathf.Sign(v.EntryDeg) * Mathf.Max(HalfArc + 8f, Mathf.Abs(v.EntryDeg)) : 180f;
+                float deg = v.HasEntry ? v.EntryOffDeg : 0f;
+                if (!inside) deg = v.HasEntry ? Mathf.Sign(v.EntryOffDeg) * Mathf.Max(HalfArc + 8f, Mathf.Abs(v.EntryOffDeg)) : 180f;
                 rim = Rim(deg, CupR - BallR * 0.4f);
                 Vector3 outward = Rim(Mathf.Clamp(deg, -115f, 115f), 1f);
                 pts = Bezier(start, Vector3.Lerp(start, outward * 160f, 0.5f), outward * 110f, rim);
@@ -198,7 +198,7 @@ namespace PuttrArcade
                 yield return Drop(_ball, rim, BallR);
                 if (inside && _n > 0)
                 {
-                    int s = Mathf.Clamp(Mathf.FloorToInt((v.EntryDeg + HalfArc) / (2f * HalfArc / _n)), 0, _n - 1);
+                    int s = Mathf.Clamp(Mathf.FloorToInt((v.EntryOffDeg + HalfArc) / (2f * HalfArc / _n)), 0, _n - 1);
                     bool fresh = v.Points > 0;
                     Renderer w = _wedges[s];
                     Vector3 at = At(Rim(Centre(s), (WedgeIn + WedgeOut) / 2f) + Vector3.up * 2f);

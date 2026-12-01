@@ -104,6 +104,11 @@
 .stepper-button:active { background-color: rgb(48, 53, 58); }
 .stepper-sign { font-size: 20px; }
 .stepper-value { font-size: 15px; -unity-text-align: middle-center; flex-grow: 1; }
+.metro { justify-content: space-between; }
+.metro-bpm { width: 190px; flex-shrink: 1; }
+.metro-toggle { height: 52px; min-width: 88px; margin-left: 12px; padding-left: 16px; padding-right: 16px; border-radius: 4px; background-color: rgb(34, 38, 42); align-items: center; justify-content: center; }
+.metro-toggle:active { background-color: rgb(48, 53, 58); }
+.metro-toggle-word { font-size: 15px; color: rgb(255, 255, 255); margin: 0; padding: 0; }
 .score-mid { font-size: 44px; -unity-font-style: bold-and-italic; -unity-text-align: middle-center; margin-top: 4px; }
 .stat { align-items: center; flex-basis: 0; }
 .stat-value { font-size: 20px; -unity-font-style: bold-and-italic; -unity-text-align: middle-center; margin: 0; padding: 0; }
@@ -119,6 +124,10 @@
 /* Wide, the cards are two docks at the sides of the screen (left: tee and the game's cards; right: under the ideal putt). */
 .sheet-dock { padding-left: 0; padding-right: 0; }
 .sheet-over .tee-band { background-color: rgba(14, 16, 18, 0.86); border-bottom-width: 0; border-radius: 4px; }
+/* Upright over a world that fills the screen (HORSE's court): the cards carry words and controls down half the screen,
+   so they are close to solid; the court shows round and between them. */
+.sheet-upright-over .sheet-card { background-color: rgba(14, 16, 18, 0.965); border-color: rgb(38, 42, 46); }
+.sheet-upright-over .tee-band { background-color: rgba(14, 16, 18, 0.965); margin-top: 8px; }
 .tee-docked.tee-sign { position: relative; left: 0; top: 0; align-self: flex-start; }
 .sheet-card { background-color: rgb(21, 24, 27); border-width: 1px; border-color: rgb(38, 42, 46); border-radius: 4px; padding: 12px; margin-top: 10px; }
 .sheet-note { background-color: rgb(34, 38, 42); border-radius: 4px; padding: 10px 12px; margin-top: 10px; font-size: 13px; -unity-text-align: middle-center; white-space: normal; }
@@ -321,6 +330,22 @@
 .splash { position: absolute; left: 0; top: 0; align-items: center; justify-content: center; }
 .splash-card { background-color: rgba(9, 11, 13, 0.9); border-width: 1px; border-color: rgb(38, 42, 46); border-radius: 4px; padding: 18px 40px 22px 40px; align-items: center; }
 .splash-big { font-size: 112px; -unity-text-align: middle-center; -unity-font-style: bold-and-italic; }
+.splash-word { font-size: 44px; }
+.splash-bare { background-color: rgba(0, 0, 0, 0); border-width: 0; padding: 0; }
+.splash-bare > .splash-big { text-shadow: 0 3px 10px rgba(0, 0, 0, 0.9); -unity-text-outline-width: 1px; -unity-text-outline-color: rgba(0, 0, 0, 0.6); }
+.splash-bare > .splash-word { font-size: 52px; }
+.splash-small.splash-word-sub { font-size: 13px; letter-spacing: 1px; white-space: normal; max-width: 300px; margin-top: 6px; }
+/* A game's own control on its picture (HORSE's call, on the court): centred, just above the cards. */
+.on-picture { position: absolute; left: 0; right: 0; align-items: center; padding-bottom: 12px; }
+.court-call-box { align-items: center; background-color: rgba(14, 16, 18, 0.965); border-width: 1px; border-color: rgb(38, 42, 46); border-radius: 4px; padding: 8px; }
+.court-call-box > .court-call { background-color: rgba(0, 0, 0, 0); border-width: 0; padding: 0; }
+.court-call-hint { color: rgb(255, 196, 61); margin-bottom: 6px; }
+.sheet-upright-over { border-top-width: 0; }
+.court-call { flex-direction: row; background-color: rgba(14, 16, 18, 0.965); border-width: 1px; border-color: rgb(38, 42, 46); border-radius: 4px; padding: 4px; }
+.court-call-item { flex-direction: row; align-items: center; height: 44px; padding: 0 16px; border-radius: 4px; }
+.court-call-on { background-color: rgb(255, 255, 255); }
+.court-call-text { font-size: 13px; color: rgb(255, 255, 255); margin: 0 0 0 8px; padding: 0; }
+.court-call-on .court-call-text { color: rgb(0, 0, 0); }
 .splash-small { font-size: 20px; color: rgb(196, 201, 205); letter-spacing: 2px; margin-top: 2px; -unity-text-align: middle-center; }
 .hoppers { flex-direction: row; justify-content: space-around; margin-top: 10px; }
 .hopper { flex-grow: 1; flex-basis: 0; align-items: center; margin: 0 4px; }
@@ -356,6 +381,22 @@
 .tee-marker-tv .tee-ball { width: 38px; height: 38px; border-radius: 19px; }
 .tee-marker-tv .tee-caption { font-size: 16px; margin-top: 10px; }
 /* The same circles as buttons (Frame.TeePicker): no plate of its own inside a card or a sheet. */
+/* The tee sign over a game's scene: the tees and the distance on one row. */
+.tee-marker-row { flex-direction: row; align-items: center; padding: 4px 14px; }
+.tee-marker-row .tee-spots { margin-top: 0; }
+.tee-marker-row .tee-marker-top { margin-left: 10px; }
+.tee-marker-row .tee-num { font-size: 38px; }
+.tee-marker-row .tee-unit { margin: 0 0 7px 5px; }
+.tee-marker-row.tee-marker-tablet { padding: 4px 18px; }
+.tee-marker-row.tee-marker-tablet .tee-num { font-size: 52px; }
+.tee-marker-row.tee-marker-tablet .tee-unit { font-size: 15px; margin: 0 0 10px 6px; }
+.tee-marker-row.tee-marker-tablet .tee-marker-top { margin-left: 14px; }
+.tee-marker-row.tee-marker-tablet .tee-spots { margin-top: 0; }
+.tee-marker-row.tee-marker-tv { padding: 6px 24px; }
+.tee-marker-row.tee-marker-tv .tee-num { font-size: 72px; }
+.tee-marker-row.tee-marker-tv .tee-unit { font-size: 20px; margin: 0 0 14px 8px; }
+.tee-marker-row.tee-marker-tv .tee-marker-top { margin-left: 20px; }
+.tee-marker-row.tee-marker-tv .tee-spots { margin-top: 0; }
 .tee-picker { background-color: rgba(0, 0, 0, 0); border-width: 0; padding: 8px 0 4px 0; }
 .tee-picker .tee-spot { width: 44px; height: 44px; border-radius: 22px; border-width: 3px; margin: 0 8px; }
 .tee-picker .tee-ball { width: 26px; height: 26px; border-radius: 13px; }
@@ -450,6 +491,9 @@
    The app fills the screen; the page is a centred column up to 1000 wide (the RN app's tablet width);
    tab roots put their cards in two columns. */
 .app.tablet { max-width: none; }
+/* A computer (App.Desktop): whatever can be clicked answers the pointer. Buttons have their own :hover fills. */
+.desk .tappable:hover { opacity: 0.86; }
+.desk .tab:hover .tab-label { color: rgb(255, 255, 255); }
 .wide .page-viewport { align-items: center; }
 .wide .page-column { width: 100%; max-width: 1000px; }
 .wide .tabs { flex-direction: row; flex-shrink: 0; border-top-width: 1px; border-top-color: rgb(38, 42, 46); padding: 0 6px 8px 6px; background-color: rgb(0, 0, 0); }
@@ -616,7 +660,14 @@
 .adm-barcol > Label { font-size: 11px; color: rgb(139, 147, 153); white-space: nowrap; margin: 0; padding: 0; -unity-text-align: middle-center; }
 .adm-bar { width: 60%; margin: 4px 0; }
 .adm-putt { margin: 0 4px 8px 4px; padding: 12px; }
-.adm-path { height: 200px; border-radius: 4px; border-width: 1px; border-color: rgb(38, 42, 46); overflow: hidden; margin-bottom: 8px; }
+.adm-putt-when { margin-bottom: 10px; }
+/* A user's last 20 putts: one row of small cards, scrolled sideways (AdminPutts.Strip). */
+.adm-putt-s { width: 150px; flex-shrink: 0; padding: 8px; margin: 0 0 8px 8px; }
+.adm-putt-s-first { margin-left: 16px; }
+.adm-putt-s-name { font-size: 13px; color: rgb(255, 255, 255); margin: 0; padding: 0; }
+.adm-putt-s-when { font-size: 11px; color: rgb(139, 147, 153); margin: 2px 0 6px 0; padding: 0; white-space: nowrap; }
+.adm-putt-s .adm-path { height: 98px; }
+.adm-path { height: 147px; border-radius: 4px; border-width: 1px; border-color: rgb(38, 42, 46); overflow: hidden; margin-bottom: 0; }
 .adm-proof { width: 44px; height: 44px; border-radius: 4px; background-color: rgb(34, 38, 42); -unity-background-scale-mode: scale-and-crop; }
 .adm-criterion { padding: 12px 0; border-bottom-width: 1px; border-bottom-color: rgb(38, 42, 46); }
 .adm-reason { margin-bottom: 8px; }
@@ -896,9 +947,9 @@
 .game-scroll .page-column { width: 100%; }
 /* The game page over its backdrop (the game's set, GameBridge.ShowBackdrop): the set shows round solid panels.
    Every word is on a solid ground (the column, the foot, the side panel), never on the scene itself. */
-.game-see { background-color: rgba(9, 11, 13, 0.25); }
+.game-see { background-color: rgba(9, 11, 13, 0.55); }
 /* The setup card is let through a little, so the game's 3D shows behind it: phone, tablet and TV alike (Matt, 2026-11-26). */
-.game-see .game-column { background-color: rgba(10, 12, 13, 0.72); border-width: 1px; border-color: rgb(38, 42, 46); border-radius: 4px; padding: 12px 16px 16px 16px; margin-top: 12px; }
+.game-see .game-column { background-color: rgba(10, 12, 13, 0.965); border-width: 1px; border-color: rgb(38, 42, 46); border-radius: 4px; padding: 12px 16px 16px 16px; margin-top: 12px; }
 .game-see .game-foot { background-color: rgb(10, 12, 13); border-top-color: rgb(38, 42, 46); }
 .game-see .game-side { background-color: rgb(10, 12, 13); }
 /* Spinner (PuttrSpinner): centred in its box; the cover sits over a screen that has nothing in it yet. */
@@ -1167,6 +1218,54 @@
 .chat-send-btn:active { background-color: rgb(36, 112, 48); }
 .chat-send-btn.chat-send-off { background-color: rgb(34, 38, 42); }
 .chat-keyboard-room { flex-shrink: 0; height: 0; background-color: rgb(10, 12, 13); }
+/* Support threads (Support.cs): more than one speaker, things that happened, cards, pictures. */
+.caps.chat-who { font-size: 11px; color: rgb(139, 147, 153); margin: 12px 16px 0 52px; }
+.chat-event { font-size: 11px; color: rgb(139, 147, 153); -unity-text-align: middle-center; white-space: normal; margin: 12px 24px 0 24px; }
+.chat-card { margin: 12px 16px 0 16px; }
+.chat-pic-window { width: 220px; flex-shrink: 0; }
+.chat-pic { width: 218px; height: 164px; background-color: rgb(21, 24, 27); }
+.chat-pic-bar { padding: 8px 12px; background-color: rgb(21, 24, 27); border-top-width: 1px; border-top-color: rgb(38, 42, 46); }
+.chat-attach { width: 44px; height: 44px; border-radius: 4px; border-width: 1px; border-color: rgb(38, 42, 46); background-color: rgb(21, 24, 27); align-items: center; justify-content: center; flex-shrink: 0; margin-right: 8px; }
+.chat-attach:active { background-color: rgb(34, 38, 42); }
+.caps.sup-state { position: absolute; right: 0; top: -6px; color: rgb(139, 147, 153); }
+.sup-words { margin-right: 8px; min-width: 0; }
+.sup-clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.caps.sup-new { color: rgb(0, 0, 0); background-color: rgb(255, 255, 255); border-radius: 4px; padding: 4px 8px; flex-shrink: 0; }
+.sup-dot { width: 8px; height: 8px; border-radius: 4px; background-color: rgb(45, 140, 60); margin-left: 8px; flex-shrink: 0; }
+.sup-faint { color: rgb(139, 147, 153); }
+.caps.sup-sent { color: rgb(139, 147, 153); }
+.sup-pair > .btn { flex-grow: 1; flex-basis: 0; }
+.sup-gap { width: 8px; flex-shrink: 0; }
+.sup-stars > .fb-star { margin-right: 8px; }
+/* Support for admins (AdminSupport.cs). Admin's tabs: one row that scrolls sideways. */
+.adm-strip { flex-grow: 0; flex-shrink: 0; }
+.adm-strip .scope.adm-chip { flex-direction: row; align-items: center; flex-shrink: 0; }
+.adm-chip-count { min-width: 18px; height: 18px; border-radius: 4px; background-color: rgb(45, 140, 60); font-size: 11px; color: rgb(255, 255, 255); -unity-text-align: middle-center; padding: 0 4px; margin: 0 0 0 8px; }
+.scope-on .adm-chip-count { color: rgb(255, 255, 255); }
+.sup-right { align-items: flex-end; flex-shrink: 0; }
+.sup-right > .adm-line { margin-top: 0; }
+.sup-right > .sup-who { color: rgb(255, 255, 255); margin-top: 4px; }
+.sup-right > .sup-second { margin-top: 4px; }
+.sup-dot.sup-dot-row { margin-left: 0; margin-right: 8px; }
+.sup-facts { flex-shrink: 0; padding: 0 16px 8px 16px; }
+.sup-strip { flex-direction: row; align-items: center; padding: 12px; }
+.sup-strip:active { background-color: rgb(34, 38, 42); }
+.caps.sup-wrap { white-space: normal; }
+.caps.sup-trouble { margin-top: 8px; }
+.sup-tools { flex-shrink: 0; border-top-width: 1px; border-top-color: rgb(38, 42, 46); padding: 8px 0 0 0; background-color: rgb(10, 12, 13); }
+.sup-modes { flex-grow: 0; flex-shrink: 0; }
+.sup-modes .scope { flex-shrink: 0; min-height: 36px; padding: 4px 12px; }
+.sup-note { border-left-width: 4px; border-left-color: rgb(255, 179, 0); padding: 12px; }
+.sup-note-text { color: rgb(196, 201, 205); }
+.sup-pick { margin-top: 8px; }
+.caps.sup-order-state { flex-shrink: 0; -unity-text-align: upper-right; }
+/* Puttr health (AdminSupport.Health): flags, and the hole reading over its window. */
+.caps.sup-flag { margin-top: 4px; }
+.caps.sup-flag-top { margin-bottom: 8px; }
+.sup-hole { margin: 4px 0 8px 0; background-color: rgb(10, 12, 13); }
+.sup-hole-view { height: 96px; }
+.sup-hole-bar { align-items: center; padding: 8px 12px; background-color: rgb(21, 24, 27); border-top-width: 1px; border-top-color: rgb(38, 42, 46); }
+.sup-area .unity-base-text-field__input { min-height: 88px; -unity-text-align: upper-left; white-space: normal; }
 /* Tracks course cards: the whole course from overhead (TracksArt), 2:1, the hole numbers laid over it. */
 .tracks-ccard { padding: 0; overflow: hidden; background-color: rgb(21, 24, 27); border-width: 1px; border-color: rgb(38, 42, 46); border-radius: 4px; }
 .tracks-ccard:active { background-color: rgb(34, 38, 42); }
@@ -1297,6 +1396,12 @@
 .tv .hscroll.play-tabs .unity-scroll-view__content-container { padding: 0; }
 /* A text field for the remote (Tv.TextEntry): looks like .field, takes the focus ring, OK opens the TV's keyboard. */
 .tv-putt-hint { font-size: 13px; margin-top: 10px; }
+/* A settings row on a TV (a switch row is one target): the whole ring, also on the last row of a card, which has no rule under it. */
+.tv .set-row.tv-focus { border-radius: 4px; }
+.tv .set-row.tv-focus:focus { border-width: 3px; border-color: rgb(255, 255, 255); scale: 1.02 1.02; }
+/* Every text field on a TV is one remote target (Tv.AdoptFields): the ring goes on the box that is seen, the input. */
+.tv .unity-text-field.tv-focus:focus { border-width: 0; scale: 1 1; }
+.tv .unity-text-field.tv-focus:focus .unity-base-text-field__input { border-width: 3px; border-color: rgb(255, 255, 255); }
 .tv-entry { background-color: rgb(21, 24, 27); border-width: 1px; border-color: rgb(38, 42, 46); border-radius: 4px; padding: 12px 14px; min-height: 50px; justify-content: center; }
 .tv-entry-t { font-size: 16px; color: rgb(255, 255, 255); }
 .tv-entry-empty { color: rgb(139, 147, 153); }
@@ -1475,8 +1580,12 @@
 /* App.PinHeader: a pushed page's title and back button above its scroll view, so they stay while it scrolls. */
 .pinned-page { flex-direction: column; flex-grow: 1; }
 .pinned-page > .screen { flex-grow: 1; flex-shrink: 1; min-height: 0; }
-.pinned-top { flex-shrink: 0; border-bottom-width: 1px; border-bottom-color: rgba(255, 255, 255, 0.05); }
+/* No line under any header (Matt, 2026-11-30; docs/design-guidelines.md "Header"). */
+.pinned-top { flex-shrink: 0; border-bottom-width: 0; }
 .pinned-top-bare { border-bottom-width: 0; }
+/* Page.Foot: a page's closing buttons under its scroll view, fixed while the page scrolls behind them. */
+.page-foot { flex-shrink: 0; padding-top: 12px; background-color: rgb(10, 12, 13); border-top-width: 1px; border-top-color: rgb(38, 42, 46); }
+.page-foot .btn { margin-top: 0; }
 
 /* Greenlands (Greenlands.cs, GreenlandsScreens.cs): the world map, its nodes, the stage panel and the result card. */
 .gl-head { margin-top: 4px; }
@@ -1629,6 +1738,7 @@
 /* XP and levels (Xp.cs; the guidelines' Rank badge, XP panel, Level card, Levels sheet, Level up). The badge's fill
    and ink, the ring and the card's left edge are the rank's colour, set in code from the guidelines' rank table. */
 .xp-badge { font-size: 11px; height: 18px; min-width: 22px; padding: 0 5px; margin: 0 0 0 6px; border-radius: 4px; -unity-text-align: middle-center; flex-shrink: 0; }
+.xp-badge-name { font-size: 11px; letter-spacing: 1.5px; height: 22px; padding: 0 8px; margin: 8px 0 0 0; align-self: flex-start; }
 .xp-badge-big { font-size: 15px; height: 26px; min-width: 34px; padding: 0 6px; }
 .xp-named { align-items: center; }
 .xp-named > Label { flex-shrink: 1; }
@@ -1648,6 +1758,7 @@
 .xp-panel-value { color: rgb(255, 255, 255); margin-left: 12px; }
 .xp-rank-row > .xp-badge { margin-left: 0; margin-right: 12px; }
 .xp-you { color: rgb(255, 255, 255); }
+.xp-log-value { margin-left: 12px; flex-shrink: 0; }
 .xp-up { justify-content: space-between; }
 .xp-up-middle { flex-grow: 1; justify-content: center; padding-left: 16px; padding-right: 16px; }
 .xp-up-number { font-size: 96px; -unity-text-align: middle-center; margin: 8px 0 0 0; padding: 0; }
@@ -1726,3 +1837,111 @@
 /* The greeting wraps to a second line beside the avatar and rank (it used to be cut short with an ellipsis). */
 .title-20.home-greet { font-size: 15px; white-space: normal; }
 .tablet .title-20.home-greet { font-size: 20px; }
+
+/* ── Versus match (VersusMatch.cs; docs/design-guidelines.md, Score bug) ── */
+.vs-hud { position: absolute; top: 6px; left: 12px; right: 68px; background-color: rgb(21, 24, 27); border-width: 1px; border-color: rgb(38, 42, 46); border-radius: 4px; }
+.vs-hud-wide { left: 16px; right: auto; width: 560px; }
+.vs-hud-wide .vs-bug { height: 40px; }
+.vs-hud-wide .vs-bug-under { height: 28px; }
+.vs-hud-wide .caps { font-size: 13px; }
+.vs-hud-wide .vs-bug-num { font-size: 28px; }
+.vs-bug { flex-direction: row; align-items: stretch; height: 40px; }
+.vs-bug-side { flex-grow: 1; flex-basis: 0; flex-direction: row; align-items: center; justify-content: space-between; padding: 0 12px; overflow: hidden; }
+.vs-bug-right { flex-direction: row-reverse; }
+.vs-bug-mid { justify-content: center; padding: 0 12px; border-left-width: 1px; border-right-width: 1px; border-color: rgb(38, 42, 46); }
+.vs-bug-name { color: rgb(139, 147, 153); flex-shrink: 1; overflow: hidden; }
+.vs-bug-num { color: rgb(255, 255, 255); flex-shrink: 0; margin: 0 6px; }
+.vs-bug-putt { color: rgb(255, 255, 255); }
+.vs-bug-under { flex-direction: row; align-items: center; height: 28px; padding: 0 12px; border-top-width: 1px; border-top-color: rgb(38, 42, 46); }
+.vs-bug-slash { color: rgb(122, 212, 70); font-size: 13px; margin-right: 6px; }
+.vs-bug-line { color: rgb(255, 255, 255); flex-grow: 1; flex-shrink: 1; flex-basis: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vs-bug-gap { color: rgb(139, 147, 153); flex-shrink: 0; margin-left: 8px; }
+.vs-over { align-items: stretch; }
+.vs-over-score { align-items: flex-end; }
+.vs-over-theirs { color: rgb(139, 147, 153); margin-left: 12px; margin-bottom: 2px; }
+.vs-cells { flex-direction: row; align-items: center; margin-top: 4px; }
+.vs-cells-name { width: 64px; flex-shrink: 0; color: rgb(139, 147, 153); overflow: hidden; }
+.vs-cells-me { color: rgb(255, 255, 255); }
+.vs-cell { flex-grow: 1; flex-basis: 0; height: 16px; margin-left: 4px; border-radius: 4px; background-color: rgb(34, 38, 42); }
+.vs-cell-on { background-color: rgb(45, 140, 60); }
+.vs-cell-none { background-color: rgb(21, 24, 27); border-width: 1px; border-color: rgb(38, 42, 46); }
+.vs-match-who { align-items: center; }
+.vs-amber { color: rgb(255, 179, 0); }
+
+/* ── Versus on tape (VersusTape.cs; docs/design-guidelines.md, Tape window) ── */
+.vs-clip-window { height: 380px; background-color: rgb(21, 24, 27); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.vs-clip-under { padding: 12px 16px; background-color: rgb(21, 24, 27); border-width: 1px; border-top-width: 0; border-color: rgb(38, 42, 46); border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; }
+.vs-clip-bar { height: 4px; background-color: rgb(34, 38, 42); }
+.vs-clip-fill { height: 4px; width: 0; background-color: rgb(255, 82, 82); }
+.vs-tape { margin-bottom: 12px; }
+.vs-tape > .thumb-big { border-bottom-left-radius: 0; border-bottom-right-radius: 0; margin: 0; }
+.vs-tape-under { padding: 10px 12px; background-color: rgb(34, 38, 42); border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; }
+.vs-card { position: absolute; left: 16px; right: 16px; top: 72px; background-color: rgb(10, 12, 13); border-width: 1px; border-color: rgb(38, 42, 46); border-radius: 4px; }
+.vs-card-wide { left: 50%; right: auto; width: 360px; margin-left: -180px; }
+.vs-card-window { height: 300px; border-width: 0; border-bottom-width: 1px; border-color: rgb(38, 42, 46); border-radius: 0; overflow: hidden; background-color: rgb(21, 24, 27); }
+.vs-card-picture { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.vs-card-bar { flex-direction: row; align-items: center; padding: 10px 12px; background-color: rgb(21, 24, 27); }
+.vs-card-line { color: rgb(255, 255, 255); }
+.vs-card-skip { color: rgb(139, 147, 153); padding: 6px 12px 8px 12px; background-color: rgb(21, 24, 27); }
+.vs-card-mat { height: 96px; border-width: 0; border-bottom-width: 1px; border-color: rgb(38, 42, 46); border-radius: 0; overflow: hidden; }
+.vs-card-mat-alone { height: 150px; }
+.vs-tile { position: absolute; background-color: rgb(10, 12, 13); border-width: 1px; border-color: rgb(86, 135, 255); border-radius: 4px; overflow: hidden; }
+.vs-tile > .window { border-width: 0; border-radius: 0; overflow: hidden; background-color: rgb(21, 24, 27); }
+.vs-tile-bar { flex-direction: row; align-items: center; padding: 4px 6px; background-color: rgb(21, 24, 27); border-top-width: 1px; border-top-color: rgb(38, 42, 46); }
+.vs-tile-avatar { width: 16px; height: 16px; margin-right: 5px; }
+.vs-tile-avatar .avatar-letter { font-size: 9px; }
+.vs-tile-name { color: rgb(255, 255, 255); font-size: 10px; flex-shrink: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vs-hud-theirs { border-color: rgb(86, 135, 255); }
+.vs-hud-theirs .vs-bug-slash { color: rgb(86, 135, 255); }
+.vs-card-path { border-width: 0; border-bottom-width: 1px; border-color: rgb(38, 42, 46); border-radius: 0; overflow: hidden; }
+.vs-card-avatar { width: 32px; height: 32px; margin-right: 10px; }
+.vs-card-avatar .avatar-letter { font-size: 13px; }
+.vs-bug-who { flex-shrink: 1; align-items: center; overflow: hidden; }
+.vs-bug-avatar { width: 24px; height: 24px; margin-right: 8px; }
+.vs-bug-avatar .avatar-letter { font-size: 11px; }
+.vs-over-head { align-items: center; }
+.vs-over-avatar { width: 32px; height: 32px; margin-right: 10px; }
+.vs-over-avatar .avatar-letter { font-size: 13px; }
+.vs-card-mat-view { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+
+/* ── The cut (VersusCut.cs) ── */
+.vs-cut-window { height: 380px; background-color: rgb(21, 24, 27); border-bottom-left-radius: 0; border-bottom-right-radius: 0; overflow: hidden; }
+.vs-cut-mat { position: absolute; left: 0; top: 0; right: 0; bottom: 0; justify-content: center; }
+.vs-cut-inset { position: absolute; right: 8px; bottom: 8px; width: 96px; height: 170px; overflow: hidden; background-color: rgb(21, 24, 27); }
+.vs-cut-result { align-items: center; }
+.vs-cut-stamp { color: rgb(255, 255, 255); flex-shrink: 0; margin-left: 8px; }
+.vs-cut-bug { border-width: 1px; border-color: rgb(38, 42, 46); border-radius: 4px; background-color: rgb(21, 24, 27); height: 44px; }
+.vs-cut-ticks { flex-direction: row; }
+.vs-cut-tick { flex-grow: 1; flex-basis: 0; height: 16px; margin-right: 2px; border-radius: 4px; background-color: rgb(34, 38, 42); }
+.vs-cut-tick-done { background-color: rgb(45, 140, 60); }
+.vs-cut-tick-on { background-color: rgb(255, 255, 255); }
+.vs-cut-chips { flex-direction: row; min-height: 44px; }
+.vs-cut-chip { flex-grow: 1; flex-basis: 0; margin-right: 6px; min-height: 44px; padding: 8px 2px; font-size: 11px; -unity-text-align: middle-center; }
+.vs-cut-chip:last-child { margin-right: 0; }
+.vs-cut-window-short { height: 200px; }
+.vs-cut-buttons > .btn { flex-basis: 0; margin-right: 8px; }
+.vs-tape-report { color: rgb(139, 147, 153); flex-shrink: 0; margin-left: 12px; padding: 6px 0; }
+.vs-cut-mat > .vs-card-mat-view { position: relative; left: auto; top: auto; right: auto; bottom: auto; height: 170px; }
+.vs-cut-buttons > .btn:last-child { margin-right: 0; }
+
+/* The match's bug in a game's panel, where the game's own bug goes (VersusHud.Docked). */
+.vs-hud-docked { position: relative; left: auto; right: auto; top: auto; width: 360px; max-width: 94%; align-self: center; }
+.vs-hud-docked .vs-bug { height: 40px; }
+.vs-hud-docked .vs-bug-under { height: 26px; }
+
+/* The game page's setup, compact (Matt, 2026-11-30): its secondary buttons, rows and tiles were far taller than they
+   need to be on a phone. Start (in the foot) is the page's only full-size button; every control here still gives a
+   40 px or taller place to press. */
+.game-column .form-label { margin-top: 12px; margin-bottom: 6px; }
+.game-column .btn.game-rules { min-height: 36px; padding: 6px 14px; margin-top: 8px; }
+.game-column .btn.game-rules .btn-text { font-size: 13px; }
+.game-column .btn.picker-add-btn { min-height: 40px; padding: 6px 16px; margin-top: 6px; align-self: flex-start; }
+.game-column .btn.picker-add-btn .btn-text { font-size: 13px; }
+.game-column .picker-row { padding: 6px 10px; }
+.game-column .picker-row .field .unity-base-text-field__input { min-height: 40px; padding: 8px 12px; font-size: 15px; }
+.game-column .picker-row .avatar { width: 32px; height: 32px; }
+.game-column .picker-first { min-height: 40px; }
+.game-column .spot-row { padding: 6px 12px; margin-bottom: 4px; }
+.game-column .spot-row-way { margin-top: 2px; }
+.game-column .set-card .set-row { min-height: 44px; padding: 4px 0; }
+.game-column .choice-item { padding: 8px 4px; }

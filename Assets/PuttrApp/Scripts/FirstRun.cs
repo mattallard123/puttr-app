@@ -286,12 +286,15 @@ namespace PuttrApp
             if (_source.clip != null) _source.PlayOneShot(_source.clip);
         }
 
-        /// <summary>The pill: bpm with - and +, and play or stop.</summary>
+        /// <summary>The pill: bpm with - and + (no wider than it needs), and Start or Stop.</summary>
         public static VisualElement Pill()
         {
-            Label play = Ui.Text(Running ? "Stop" : "Play", "sec-link", Ui.Bold);
+            Label word = Ui.Text(Running ? "Stop" : "Start", "metro-toggle-word", Ui.Bold);
             VisualElement stepper = FreePuttScreen.Stepper(() => Bpm + " bpm", d => { Bpm = Mathf.Clamp(Bpm + d, 50, 120); if (Running) Start(Bpm); });
-            return Ui.Box("row", stepper, play.Margin(0).OnTap(() => { if (Running) Stop(); else Start(Bpm); play.text = Running ? "Stop" : "Play"; }));
+            stepper.RemoveFromClassList("grow");
+            stepper.AddToClassList("metro-bpm");
+            VisualElement toggle = Ui.Box("metro-toggle", word).OnTap(() => { if (Running) Stop(); else Start(Bpm); word.text = Running ? "Stop" : "Start"; });
+            return Ui.Box("row metro", stepper, toggle);
         }
     }
 

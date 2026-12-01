@@ -683,7 +683,7 @@ namespace PuttrArcade
         // How far off center a holed putt went in, in inches across the hole: from where it
         // entered the cup, or failing that the line it held to the hole.
         static float CutInches(PuttResult putt) =>
-            putt.HasEntry ? HoleInches * Mathf.Sin(Mathf.Min(Mathf.Abs(putt.EntryAngle), 90) * Mathf.Deg2Rad) : Mathf.Abs(Line(putt));
+            putt.HasEntry ? HoleInches * Mathf.Sin(Mathf.Min(Mathf.Abs(putt.OffCenter), 90) * Mathf.Deg2Rad) : Mathf.Abs(Line(putt));   // off the dealt tee's line, not the hole's middle
 
         // What the rings are measured on. Easy: the closest the ball came, and holed is gold.
         // Hard: the hole is the whole target, so only a holed putt scores, gold only when it

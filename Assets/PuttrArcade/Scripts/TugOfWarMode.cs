@@ -390,7 +390,8 @@ namespace PuttrArcade
             while (_house && !Over && _turn == 1)
             {
                 yield return new WaitForSecondsRealtime(0.9f);
-                int pull = _rng.Next(3) < 2 ? 1 : 2;
+                // Two steps one pull in three on Medium, one in ten on Easy, six in ten on Hard.
+                int pull = _rng.NextDouble() < (Arcade.PuttrSkill == Arcade.Easy ? 0.1 : Arcade.PuttrSkill == Arcade.Hard ? 0.6 : 1.0 / 3.0) ? 2 : 1;
                 from = _flag;
                 _flag = Mathf.Clamp(_flag + pull, -Steps, Steps);
                 hud.Banner("PUTTR PULLS", pull == 1 ? "1 step" : "2 steps", AmberLight, 1.8f);

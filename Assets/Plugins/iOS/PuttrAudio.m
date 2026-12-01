@@ -18,7 +18,10 @@ void PuttrAudio_Play(void)
 void PuttrAudio_Restore(void)
 {
     AVAudioSession *session = [AVAudioSession sharedInstance];
-    [session setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
+    // While the camera films with its sound the session is play-and-record on the loudspeaker (PuttrCapture.m): it is
+    // kept, or the microphone would be cut off mid-round. Only the engine is restarted.
+    if (![session.category isEqualToString:AVAudioSessionCategoryPlayAndRecord])
+        [session setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
     [session setActive:YES error:nil];
     [[NSNotificationCenter defaultCenter] postNotificationName:AVAudioSessionInterruptionNotification object:session
         userInfo:@{AVAudioSessionInterruptionTypeKey: @(AVAudioSessionInterruptionTypeEnded)}];

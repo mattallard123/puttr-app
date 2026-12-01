@@ -15,6 +15,7 @@ A cut with "card" instead of "take" is a plain black card (the logo open, the en
 "layout" ({"bg": {"take", "at"} or "studio", "cells": [...]}) places whole takes on a blurred take or the drawn studio;
 a cell with "device": "phone" | "tablet" | "tv" is shown inside that drawn device (devices/devices.py).
 "drift": 0.08 grows the picture that much across the cut.
+"text2" lays a second text over the first ("hold2" keeps it still); a layout cell's "src": "w:h:x:y" takes part of its take.
 "hold": true keeps a text still when the cut before carried the same one. "pos" is where the
 crop sits when the take's shape is not the output's (x,y from 0 to 1). "push" starts the cut that much larger and
 eases it back to 1 over the first beat (the punch-in). Texts slam in: 1.35x to 1x over five frames.
@@ -40,7 +41,7 @@ cards = {}
 for key, t in E.get('texts', {}).items():
     png = work / f'text-{key}.png'
     size = t.get('size', 10) * (t.get('portrait_scale', 1.7) if H > W else 1.0)
-    args = [f"{k}={v}" for k, v in t.items() if k in ('h', 'k', 'a', 'c', 'sub')] + [f'size={size}']
+    args = [f"{k}={v}" for k, v in t.items() if k in ('h', 'k', 'a', 'c', 'sub', 'live', 'foot')] + [f'size={size}']
     run(['python3', str(here / 'text.py'), str(W), str(H), str(png)] + args)
     cards[key] = png
 
@@ -67,8 +68,19 @@ for i, (c, sf, ef) in enumerate(segs):
     zoom = f"(1+({push}-1)*{ease}*{ease}+{drift}*t/{dur:.4f})"
     if 'take' in c:
         src = takes / f"{c['take']}.mov"
+        pre = ''
+        if c.get('src'):
+            # "src": "w:h:x:y" keeps part of the take (the 3D without the game's text); "band" lays it full width
+            # across the middle of a black frame, its top and bottom edges fading into the black
+            pre = f"crop={c['src']},"
+            if c.get('band'):
+                sw, sh = (int(v) for v in c['src'].split(':')[:2])
+                bh = int(W * sh / sw) // 2 * 2
+                f = int(bh * 0.18)
+                pre += (f"scale={W}:{bh},format=yuv444p,geq=lum='16+(lum(X,Y)-16)*clip(min(Y,{bh}-Y)/{f},0,1)':cb='128+(cb(X,Y)-128)*clip(min(Y,{bh}-Y)/{f},0,1)':cr='128+(cr(X,Y)-128)*clip(min(Y,{bh}-Y)/{f},0,1)',"
+                        f"pad={W}:{H}:0:({H}-{bh})/2:black,")
         # cover-fit to W x H at the pushed size, then crop W x H around pos
-        vf = (f"fps={FPS},scale=w='if(gt(iw/ih,{W}/{H}),-2,{W})*{zoom}':h='if(gt(iw/ih,{W}/{H}),{H},-2)*{zoom}':eval=frame,"
+        vf = (f"fps={FPS},{pre}scale=w='if(gt(iw/ih,{W}/{H}),-2,{W})*{zoom}':h='if(gt(iw/ih,{W}/{H}),{H},-2)*{zoom}':eval=frame,"
               f"crop={W}:{H}:x='(iw-{W})*{px}':y='(ih-{H})*{py}',setsar=1")
         inputs = ['-ss', str(c['at']), '-t', f'{dur + 0.5:.3f}', '-i', str(src)]
     elif 'grid' in c:
@@ -106,13 +118,17 @@ for i, (c, sf, ef) in enumerate(segs):
             gf = [f"[0:v]fps={FPS},format=rgba,setsar=1[b0]"]
         else:
             gin = ['-ss', str(L['bg']['at']), '-t', f'{dur + 0.5:.3f}', '-i', str(takes / f"{L['bg']['take']}.mov")]
-            gf = [f"[0:v]fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=28:2,eq=brightness=-0.3,setsar=1[b0]"]
+            # "blur" and "dim" on the bg: how soft and how dark the take behind the devices is
+            blur = L['bg'].get('blur', 28)
+            gf = [f"[0:v]fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+                  + (f"boxblur={blur}:2," if blur else '') + f"eq=brightness=-{L['bg'].get('dim', 0.3)},format=rgba,setsar=1[b0]"]
         k = 1
         for j, cell in enumerate(L['cells']):
             cw, ch = int(cell['w'] * W) // 2 * 2, int(cell['h'] * H) // 2 * 2
             sx, sy = int(cell['x'] * W), int(cell['y'] * H)
             gin += ['-ss', str(cell['at']), '-t', f'{dur + 0.5:.3f}', '-i', str(takes / f"{cell['take']}.mov")]
             vi = k; k += 1
+            src = f"crop={cell['src']}," if cell.get('src') else ''   # "w:h:x:y": part of the take (a card on a screen)
             if cell.get('device'):
                 # a drawn device: the take, rounded to the screen, under the device's body
                 sys.path.insert(0, str(here / 'devices')); import devices
@@ -121,12 +137,12 @@ for i, (c, sf, ef) in enumerate(segs):
                 fr.save(fpng); devices.screen_mask(cell['device'], cw, ch).save(mpng)
                 gin += ['-loop', '1', '-t', f'{dur + 0.5:.3f}', '-i', str(mpng), '-loop', '1', '-t', f'{dur + 0.5:.3f}', '-i', str(fpng)]
                 mi, fi = k, k + 1; k += 2
-                gf.append(f"[{vi}:v]fps={FPS},scale={cw}:{ch}:force_original_aspect_ratio=increase,crop={cw}:{ch},format=rgba,setsar=1[v{j}]")
+                gf.append(f"[{vi}:v]fps={FPS},{src}scale={cw}:{ch}:force_original_aspect_ratio=increase,crop={cw}:{ch},format=rgba,setsar=1[v{j}]")
                 gf.append(f"[{mi}:v]fps={FPS},format=gray,setsar=1[m{j}];[v{j}][m{j}]alphamerge[r{j}]")
                 gf.append(f"[{fi}:v]fps={FPS},format=rgba,setsar=1[f{j}]")
                 gf.append(f"[b{j}][f{j}]overlay={sx - ox}:{sy - oy}:format=auto[s{j}];[s{j}][r{j}]overlay={sx}:{sy}:format=auto[b{j + 1}]")
             else:
-                gf.append(f"[{vi}:v]fps={FPS},scale={cw}:{ch}:force_original_aspect_ratio=increase,crop={cw}:{ch},pad={cw + 12}:{ch + 12}:6:6:color=0x1c1f1d,setsar=1[d{j}]")
+                gf.append(f"[{vi}:v]fps={FPS},{src}scale={cw}:{ch}:force_original_aspect_ratio=increase,crop={cw}:{ch},pad={cw + 12}:{ch + 12}:6:6:color=0x1c1f1d,setsar=1[d{j}]")
                 gf.append(f"[b{j}][d{j}]overlay={sx - 6}:{sy - 6}[b{j + 1}]")
         gf.append(f"[b{len(L['cells'])}]format=yuv420p[out]")
         run(['ffmpeg', '-v', 'error', '-y'] + gin + ['-filter_complex', ';'.join(gf), '-map', "[out]", '-frames:v', str(n + 15),
@@ -141,13 +157,16 @@ for i, (c, sf, ef) in enumerate(segs):
     if c.get('flash'): vf += f",fade=t=in:st=0:d={min(0.2, dur):.3f}:color=white"
     filt = f"[0:v]{vf}[v0]"
     last = 'v0'
-    if c.get('text'):
-        png = cards[c['text']]
+    # "text" and an optional "text2" over it; "hold" / "hold2" keep one still when the cut before carried it
+    for ti, (tk, hk) in enumerate((('text', 'hold'), ('text2', 'hold2'))):
+        if not c.get(tk): continue
+        png = cards[c[tk]]
         slam = "max(1,1.35-t*0.35/0.17)"     # 1.35x at the cut to 1x by frame 5
-        if c.get('hold'): slam = "1"         # the same text as the cut before: it stays put
-        filt += (f";[1:v]format=rgba,scale=w='iw*{slam}':h='ih*{slam}':eval=frame[t];"
-                 f"[{last}][t]overlay=x='(W-w)/2':y='(H-h)/2':eval=frame:shortest=1[v1]")
-        last = 'v1'
+        if c.get(hk): slam = "1"
+        idx = sum(1 for a in inputs if a == '-i')
+        filt += (f";[{idx}:v]format=rgba,scale=w='iw*{slam}':h='ih*{slam}':eval=frame[t{ti}];"
+                 f"[{last}][t{ti}]overlay=x='(W-w)/2':y='(H-h)/2':eval=frame:shortest=1[w{ti}]")
+        last = f'w{ti}'
         inputs += ['-loop', '1', '-t', f'{dur + 0.5:.3f}', '-i', str(png)]
     run(['ffmpeg', '-v', 'error', '-y'] + inputs + ['-filter_complex', filt, '-map', f'[{last}]', '-frames:v', str(n),
          '-c:v', 'libx264', '-preset', 'medium', '-crf', '14', '-pix_fmt', 'yuv420p', '-r', str(FPS), '-an', str(part)])

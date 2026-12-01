@@ -108,7 +108,8 @@ namespace PuttrApp
             if (first > 0) name = name.Substring(0, first);
 
             _over.Clear();
-            _over.Add(Ui.Box("frame-bug", Frame.ScoreBug(name, J.Str(_app.Profile, "photoURL"), RoundSession.Points(session.Total),
+            // A Versus match's bug (both Players) stands in for the round's own.
+            _over.Add(Ui.Box("frame-bug", VersusHud.Docked != null ? VersusHud.Docked.Root : Frame.ScoreBug(name, J.Str(_app.Profile, "photoURL"), RoundSession.Points(session.Total),
                 session.Done ? "FINAL" : "PUTT " + (session.Index + 1) + " OF " + session.Putts.Count)));
             _tee.Clear();
             if (!session.Done && Frame.TeeInBand) _tee.Add(Frame.TeeBand(session.Now.Feet, session.Now.Tee));

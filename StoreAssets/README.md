@@ -115,3 +115,42 @@ sensor games and quest stages two up as their 3D windows, a nine-game wall under
   26 games once each (Tracks' drive + putt count as one): the intro has its own games, Putt Star / Major League / Derby
   appear only on the phone / tablet / TV, and the end card sits on the drawn studio instead of a wall of takes. Keep
   similar-looking games apart (Dead Weight and Archery read as the same target).
+
+## No "40+ games" anywhere (2026-11-26)
+Matt: never use "40+ games" (it undersells the app). Removed from the listing text (promo, description, Play text),
+every screenshot caption (the Play tab shot is now "Games for the whole house"), the header tag (AI coaching · Stats ·
+Games · Tracks), the search creative ("Coaching. Stats. Games."), and the preview and reel text cards. iPhone and iPad
+app-screen stills were retaken from the 2026-11-26 build (Store iPhone / Store iPad, launch flags in
+`-app2Fixture -app2Connected` + home | `-app2Tab improve` | `-app2Tab improve -app2Scroll 1095` (stats) |
+`-app2Open analysis -app2Scroll 420` | coachchat | labsession (review) | findcoach (coaches) | league | `-app2Tab play`);
+`creative/stills/x-stats.png` is the hole-entry gauge cropped from the new analysis still (y 1232, 1206×678).
+Old stills in `~/Library/Caches/puttr-app2-capture/old/2026-11-26`. Check before any upload:
+`grep -rIn "40+" --exclude-dir=out StoreAssets` must print only this README's history.
+- 2026-11-30 (Matt): PUTTR then APP land in step, one line (text class `logoappin`: three half beats of the logo with
+  APP's room kept, then APP slams in beside it); Play on Mobile / Tablet / TV straight after the intro (on the drop);
+  "Your putting… / …now in 3D" before the end card over the Improve tab's 3D stroke card (`f_improve.mov`,
+  `-app2Tab improve`, cell `"src": "1100:734:54:401"` = the card's 3D picture), the second line as `text2`. Seven
+  games + Tracks between. Scripted taps (-app2Click) do nothing on the iOS simulator (no mouse), and the 3D body model
+  is switched off in this build (LabViewer.ShowStrokeModel), so the stroke card is the app's 3D view to film.
+- 2026-11-30: the intro (The all-new / PUTTR / APP) sits on text-free 3D: TV takes (`../tv/<game>`) cropped with
+  `"src": "840:500:540:200"` and `"band": true` (full width across the middle of black, edges faded). Logo and APP are
+  separate beats (`logofull`, `appfull` at 17vw). "Your putting…" and "…now in 3D" are two cuts, same size and place.
+- 2026-11-30 (later): Matt wants game play full screen throughout; the band intro was reverted. Text over game play
+  gets the `box` class (solid black box, radius 4). Intro moments picked between result banners (scan: bright text in
+  y .52-.70 of the take). "Your putting… / …now in 3D" cuts Doors, the 3D stroke, Horse, the 3D stroke.
+- `-app2Open heromat` / `herostroke` (App.cs HeroShotScreen): Home's session mat (Arena.Frame.Full) or the Improve
+  stroke, alone and full screen. Takes `hero_mat.mov` / `hero_stroke.mov` (LEAD=8 take.sh); the 3D beat is Doors, mat,
+  Horse, stroke.
+- 2026-12-01 (Matt: the search image "looks weird on my phone", then "show the actual puttr product and say the
+  ultimate putting experience"): the search card shows the whole 3:2 image about 390 pt wide, so the old strip of five
+  small dimmed thumbnails read as an empty dark box. Now the studio product photo (`creative/stills/product.jpg`, copy of
+  `marketing/assets/images/Puttr Studios/...0705243949.jpg`, only 800x1200, so soft at full size) fills the right half
+  and the logo + "The ultimate putting experience" sit on a solid black slab inside the safe area, over a wall of the
+  app's own game cards (`creative/stills/cards`, copies of `Resources/PuttrApp/Cards`, `TILES` in `creative/build.py`;
+  Matt: "put the game tiles to show graphics in 3d worlds"). No blur, dimming or glow. Check any change at 828 px wide before uploading. Old image in
+  `~/Library/Caches/puttr-app2-capture/old/2026-12-01`. Uploaded 2026-12-01 (library image
+  `34000005-b1cd-8573-8009-0dd9e669f506`). iOS 3.0.0 was already live, so on Matt's yes iOS **3.0.1** was created
+  (`8c5b579a-b5e9-4ed2-bf59-7e8b47eb6f07`, PREPARE_FOR_SUBMISSION, no build attached, "what's new" still the 3.0.0
+  text). A new version inherits the live header and search placements: the inherited search placement was deleted
+  from 3.0.1 and the new image placed there. Live 3.0.0 untouched and still shows "Coaching. Stats. Games." until
+  3.0.1 ships with a build and passes review.

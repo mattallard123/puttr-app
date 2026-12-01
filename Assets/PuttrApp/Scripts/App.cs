@@ -26,12 +26,29 @@ namespace PuttrApp
         public virtual void Hidden() { }
     }
 
+    /// <summary>A screen with nothing of its own (a block shown alone to check it from a script).</summary>
+    public sealed class PlainScreen : AppScreen { }
+
     public sealed class App : MonoBehaviour
     {
         public static App I { get; private set; }
 
-        static readonly string[] TabKeys = { "home", "play", "improve", "profile" };
-        static readonly string[] TabNames = { "Home", "Play", "Improve", "Profile" };
+        // Admin is the last tab and only an admin's (Matt, 2026-12-01): it is in the bar when profile.isAdmin is 1 (AdminTab).
+        static readonly string[] TabKeys = { "home", "play", "improve", "profile", "admin" };
+        static readonly string[] TabNames = { "Home", "Play", "Improve", "Profile", "Admin" };
+        VisualElement _adminTab;
+        bool _adminTabOn;
+
+        /// <summary>The Admin tab comes and goes with the profile: there once an admin's profile has been read, gone on sign-out.</summary>
+        void AdminTab()
+        {
+            if (_adminTab == null) return;
+            bool on = !Tv.On && Adm.IsAdmin(Profile);
+            if (on == _adminTabOn) return;
+            _adminTabOn = on;
+            _adminTab.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!on) { _screens.Remove("admin"); if (_tab == "admin" && _stack.Count == 0 && !_tabBar.ClassListContains("hidden")) ShowTabs("home"); }
+        }
 
         UIDocument _document;
         PanelSettings _panel;
@@ -86,6 +103,7 @@ namespace PuttrApp
             Tv.Detect(tvArgs);
             Portrait(true);
             ReadArguments();
+            DeskWindow();
             if (Tv.On && _startTab == null) _startTab = "play";   // a TV is the Play tab
             if (Tv.On)
             {
@@ -121,6 +139,7 @@ namespace PuttrApp
             Analytics.Begin();
             Feedback.Begin(this);
             ConnectGate.Begin(this);   // the hole warning when a Puttr connects with a bad read
+            PuttrHealth.Begin(this);   // connects, failed connects and drops, reported for support
         }
 
         // ── The loader on first launch ───────────────────────────────────────
@@ -246,6 +265,7 @@ namespace PuttrApp
             for (int i = 0; i < args.Count; i++)
             {
                 if (args[i] == "-app2Fixture") Fixtures.On = true;
+                if (args[i] == "-app2VersusNoFilm") VersusFilm.Off = true;   // Versus with video off, for walking it on a simulator
                 // -app2Host: this run starts in host mode (the attract screen), without the switch being kept.
                 if (args[i] == "-app2Host") HostMode.Force();
                 // -app2HostVenue: the same, in Venue Mode (the lounge), whatever the kit says.
@@ -254,6 +274,7 @@ namespace PuttrApp
                 if (args[i] == "-app2Kit" && i + 1 < args.Count && !BrandKit.LoadFile(args[i + 1])) Debug.LogWarning("Puttr 2: could not read the kit at " + args[i + 1]);
                 if (args[i] == "-app2NotMember") Fixtures.NotMember = true;
                 if (args[i] == "-app2XpUp") Fixtures.XpUp = true;
+                if (args[i] == "-app2Handoff") Fixtures.Handoff = true;
                 if (args[i] == "-app2TestPutts") ConnectGate.UseTestPutts();
                 if (args[i] == "-app2Connected") { Fixtures.Connected = true; PuttrArcade.Arcade.EmbeddedConnected = true; }
                 if (args[i] == "-app2FixtureDelay" && i + 1 < args.Count) float.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out Fixtures.Delay);
@@ -288,7 +309,8 @@ namespace PuttrApp
         }
 
         string _startTab;
-        bool _forceSignIn, _forcePhone;
+        bool _forceSignIn;
+        static bool _forcePhone;
 
         // The arguments are read more than once in a run: one auto-putter only, or its putts land on each other.
         bool _autoPutting;
@@ -328,6 +350,10 @@ namespace PuttrApp
             // play:TYPE (setup) or start:TYPE (straight in): any game by its gameType, for checking it from a script.
             // playquests, playquests:3 (that world's map), playquestsall:3 (every stage cleared, in memory only): the
             // Play tab's Quests, for checking the Greenlands maps from a script.
+            // minigolf: the Play tab's Mini Golf (testers only), for checking the park page from a script.
+            if (page == "minigolf") { PlayScreen.OpenAt = MiniGolf.Tab; _screens.Remove("play"); ShowTabs("play"); yield break; }
+            // minigolf:3: that park's page (1 to 6). The park is kept, so start:MINIGOLF after it plays that park.
+            if (page.StartsWith("minigolf:") && int.TryParse(page.Substring(9), out int golfPark)) { Push(new MiniGolfParkScreen(this, golfPark - 1)); yield break; }
             if (page.StartsWith("playquests"))
             {
                 int colon = page.IndexOf(':');
@@ -339,7 +365,7 @@ namespace PuttrApp
             // stage:1-4: a Greenlands stage straight in, whether or not it is open yet.
             if (page.StartsWith("stage:")) { GreenStage stage = Greenlands.ByCode(page.Substring(6).ToUpperInvariant()); if (stage != null) { if (!Fixtures.On) yield return GreenProgress.Load(Greenlands.WorldOf(stage), null);   // the API's level ids, so the stars are saved as they are from the map
                     Games.PlayRule(Greenlands.Row, new StageGame(stage)); } yield break; }
-            if (page.StartsWith("play:") || page.StartsWith("start:") || page.StartsWith("vs:"))
+            if (page.StartsWith("play:") || page.StartsWith("start:") || page.StartsWith("vs:") || page.StartsWith("versus:"))
             {
                 string type = page.Substring(page.IndexOf(':') + 1).ToUpperInvariant();
                 // start:TYPE:n: n Players (1 to 4), for an arcade game that needs more than one (Tug of War's two teams).
@@ -355,10 +381,13 @@ namespace PuttrApp
                 if (Fixtures.On && Fixtures.For("/games/ALL") is List<object> catalog) known.AddRange(catalog);
                 known.AddRange(ArcadeExtras.All);
                 known.AddRange(SensorGames.All);
+                known.Add(MiniGolf.Row);
                 object named = known.Find(g => J.Str(g, "gameType").ToUpperInvariant() == type);
                 if (named != null) row["title"] = J.Str(named, "title", type);
                 else foreach (var pair in GameBridge.ArcadeGames) if (pair.Value == type) { row["title"] = pair.Key; break; }
                 RuleGame rules = RuleCatalog.Make(row);
+                // versus:TYPE: the game straight in as the answer to the fixture's Versus match (the score bug, the shared deal).
+                if (page.StartsWith("versus:")) { Games.PlayVersusNow(row, rules, VersusTurn.From(Fixtures.For("/versus/502"), Auth.Uid)); yield break; }
                 if (rules != null && page.StartsWith("start:")) { Games.PlayRule(row, rules); yield break; }
                 // An arcade game straight in, with made-up Players (store captures run these with -puttrDemo).
                 if (rules == null && page.StartsWith("start:") && GameBridge.ArcadeGames.ContainsValue(type))
@@ -386,6 +415,7 @@ namespace PuttrApp
                 case "games": Push(new GamesScreen(this)); break;
                 case "settings": Push(new SettingsScreen(this)); break;
                 case "levels": Push(new LevelsScreen(this)); break;      // XP: the Levels sheet
+                case "xplog": Push(new XpLogScreen(this)); break;        // XP history
                 case "levelup": Push(new LevelUpScreen(this, 15)); break;   // an ordinary level
                 case "rankup": Push(new LevelUpScreen(this, 20)); break;    // a new rank (Scratch)
                 case "host": case "hostevent": Host.Open(this, BrandKit.Event); break;   // the Settings rows
@@ -402,8 +432,14 @@ namespace PuttrApp
                 case "editgame": Push(new EditGameScreen(this, J.Parse("{\"id\":5001,\"title\":\"Lag ladder\",\"description\":\"Long putts, all three tees.\",\"gameType\":\"STANDARD\",\"puttData\":\"[{\\\"distance\\\":9,\\\"tee\\\":1},{\\\"distance\\\":10,\\\"tee\\\":2},{\\\"distance\\\":11,\\\"tee\\\":3}]\"}"))); break;
                 case "coachchat": Push(new CoachChatScreen(this, null, false)); break;
                 case "caddie": Push(new CaddieScreen(this)); break;
+                case "help": Support.Load(() => Push(new HelpScreen(this))); break;
+                case "support": Push(new SupportThreadScreen(this, "1")); break;
+                case "supportsolved": Push(new SupportThreadScreen(this, "2")); break;
+                case "adminticket": Push(new AdminTicketScreen(this, "1")); break;
+                case "adminorders": { var ordersPage = new PlainScreen(); ordersPage.Root = Page.Make(this, "Orders", out VisualElement ordersInto); AdminSupport.Orders(this, ordersInto, "a"); Push(ordersPage); } break;   // a Player's Orders block alone, to check it
                 case "coach": Push(new CoachScreen(this)); break;
                 case "coachlanding": Push(new CoachLandingScreen(this)); break;
+                case "academypreview": Push(new CoachAcademyScreen(this, true)); break;
                 case "coachapply": Push(new CoachApplyScreen(this, null)); break;
                 case "coachstatus": Push(new CoachApplicationStatusScreen(this)); break;
                 case "academy": Push(new CoachAcademyScreen(this)); break;
@@ -436,7 +472,7 @@ namespace PuttrApp
                 case "leaderboard": Push(new GameLeaderboardScreen(this, "102", "Center Cut")); break;
                 case "ghost": Push(new GhostOpponentScreen(this, J.Parse("{\"id\":102,\"title\":\"Center Cut\",\"gameType\":\"CENTERCUT\",\"isOnline\":1}"))); break;
                 case "clubpay": Push(new ClubScreen(this, null)); break;
-                case "admin": Push(new AdminScreen(this)); break;
+                case "admin": for (float until = Time.realtimeSinceStartup + 8f; !Adm.IsAdmin(Profile) && Time.realtimeSinceStartup < until;) yield return null; ShowTabs("admin"); break;
                 case "adminuser": Push(new AdminUserScreen(this, "a")); break;
                 case "adminapp": Push(new AdminApplicationScreen(this, "31")); break;
                 case "admincert": Push(new AdminCertGradeScreen(this, J.Parse("{\"id\":801,\"coachName\":\"Tom Ellery\",\"deliveredAt\":\"2026-11-15T00:00:00.000Z\",\"lessonVideoLength\":312}"))); break;
@@ -447,6 +483,9 @@ namespace PuttrApp
                 case "learn": Push(new LearnScreen(this, "BASICS")); break;
                 case "lesson": Library.Load(() => Push(new LessonScreen(this, Library.In("BASICS")[0]))); break;
                 case "versus": Push(new VersusInboxScreen(this)); break;
+                case "versuscut": Run(Api.Get("/versus/499", d => Push(new VersusCutScreen(this, d)))); break;
+                case "versusrival": Push(new VersusRivalScreen(this, "a", "Ava Chen", "")); break;
+                case "versusmatch": Push(new VersusMatchScreen(this, J.List(J.Get(Fixtures.For("/versus/inbox"), "received"))[0])); break;
                 case "versuspick": Push(new VersusPickerScreen(this)); break;
                 case "versusresult": Push(new VersusResultsScreen(this, "499")); break;
                 case "live": Push(new LiveLobbyScreen(this)); break;
@@ -470,6 +509,9 @@ namespace PuttrApp
                 case "level": Push(new LevelScreen(this)); break;
                 case "wifi": Push(new WifiScreen(this)); break;
                 case "vertex": Push(new VertexScreen(this)); break;
+                // heromat / herostroke: Home's session mat or the Improve stroke, alone and full screen (for the store reel).
+                case "heromat": Push(new HeroShotScreen(Arena.Today(TodaysSession.Build(AnalysisMath.Grid(new List<object>()), null, DateTime.Now, out _, out _), Arena.Frame.Full))); break;
+                case "herostroke": Push(new HeroShotScreen(Arena.Stroke())); break;
                 case "lab": Push(new LabIntroScreen(this)); break;
                 // labguide: the intro with its setup video already playing (for checking the in-app player from a script).
                 case "labguide": { var intro = new LabIntroScreen(this); Push(intro); intro.Root.schedule.Execute(intro.Guide).StartingIn(800); break; }
@@ -532,6 +574,10 @@ namespace PuttrApp
             Screen.autorotateToLandscapeRight = true;
             Screen.autorotateToPortraitUpsideDown = Tablet;
             Screen.orientation = ScreenOrientation.AutoRotation;
+            // -app2Landscape: held on its side (for recording a tablet in landscape from a script; the simulator
+            // records its portrait screen, the picture turned).
+            string dev = string.Join(" ", Environment.GetCommandLineArgs()) + " " + (Environment.GetEnvironmentVariable("PUTTR_ARGS") ?? "");
+            if (dev.Contains("-app2Landscape")) Screen.orientation = ScreenOrientation.LandscapeLeft;
         }
 
         void BuildCamera()
@@ -578,6 +624,13 @@ namespace PuttrApp
                 string key = TabKeys[i];
                 VisualElement tab = Ui.Box("tab", new TabIcon(key), Ui.Text(TabNames[i], "tab-label")).OnTap(() => ShowTabs(key));
                 if (key == "improve") _improveLabel = tab.Q<Label>();
+                if (key == "admin")
+                {
+                    _adminTab = tab; tab.style.display = DisplayStyle.None;
+                    // The tab says how many tickets need a reply (AdminSupport), as Coach says how many lessons do.
+                    Label name = tab.Q<Label>();
+                    AdminSupport.Changed += () => { if (name != null) name.text = AdminSupportMath.TabName(AdminSupport.Open); };
+                }
                 _tabs.Add(tab);
                 _tabBar.Add(tab);
             }
@@ -609,6 +662,8 @@ namespace PuttrApp
             Perf.Tick();
             Analytics.Tick();
             Layout();
+            AdminTab();
+            DeskInput();
             Tv.Tick();
             if (_perfShown) _perf.text = Perf.Summary();
             if (_shotPath != null && Time.realtimeSinceStartup > _shotAt) StartCoroutine(Shoot());
@@ -620,8 +675,58 @@ namespace PuttrApp
         }
 
         /// <summary>A tablet: the short side is 3.3 inches or more (or -app2Tablet on a desktop window).</summary>
-        public static bool Tablet => _forceTablet || (Application.isMobilePlatform && Screen.dpi > 0f && Mathf.Min(Screen.width, Screen.height) / Screen.dpi >= 3.3f);
+        public static bool Tablet => _forceTablet || (Application.isMobilePlatform && Screen.dpi > 0f && Mathf.Min(Screen.width, Screen.height) / Screen.dpi >= 3.3f) || (Desktop && Screen.width > Screen.height);
         static bool _forceTablet;
+
+        /// <summary>
+        /// A computer (the Mac app), used with a mouse and a keyboard (Matt, 2026-12-01). A window wider than it is tall
+        /// is laid out as a tablet on its side, a unit a point, not as a phone column with empty space either side; a
+        /// tall window is still the phone, which is how the pages are checked from a script. -app2Phone keeps the phone.
+        /// </summary>
+        public static bool Desktop => !Application.isMobilePlatform && !Tv.On && !_forcePhone;
+
+        // Pixels a point on a computer: 2 on a Retina display, 1 on an ordinary monitor.
+        static float DeskScale => Screen.dpi >= 180f ? 2f : 1f;
+
+        /// <summary>The window the Mac app opens in the first time: 1280 x 800 points. After that it is whatever size
+        /// it was left at (Unity keeps it). Not when a script names a size.</summary>
+        void DeskWindow()
+        {
+            if (!Desktop || Application.isEditor || PlayerPrefs.GetInt("app2.deskWindow", 0) == 1) return;
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-screen-width") >= 0) return;
+            PlayerPrefs.SetInt("app2.deskWindow", 1);
+            float s = DeskScale;
+            Screen.SetResolution(Mathf.RoundToInt(1280 * s), Mathf.RoundToInt(800 * s), FullScreenMode.Windowed);
+        }
+
+        /// <summary>
+        /// The keyboard and the mouse on a computer. Escape, Cmd+[ and the mouse's back button go back: out of a text
+        /// field first, then the sheet on top, then the game (asked twice, as on a TV), then the page. Cmd+1 to 4 are the
+        /// tabs (the bare numbers are test putts in a game).
+        /// </summary>
+        void DeskInput()
+        {
+            if (!Desktop || _stage == null) return;
+            UnityEngine.InputSystem.Keyboard kb = UnityEngine.InputSystem.Keyboard.current;
+            UnityEngine.InputSystem.Mouse mouse = UnityEngine.InputSystem.Mouse.current;
+            bool cmd = kb != null && (kb.leftCommandKey.isPressed || kb.rightCommandKey.isPressed || kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed);
+            bool back = (kb != null && (kb.escapeKey.wasPressedThisFrame || (cmd && kb.leftBracketKey.wasPressedThisFrame))) || (mouse != null && mouse.backButton.wasPressedThisFrame);
+            if (back) { DeskBack(); return; }
+            if (!cmd || _tabBar == null || _tabBar.ClassListContains("hidden") || _tabBar.resolvedStyle.display == DisplayStyle.None || (Games != null && Games.Busy)) return;
+            for (int i = 0; i < TabKeys.Length; i++)
+                if ((TabKeys[i] != "admin" || _adminTabOn) && kb[(UnityEngine.InputSystem.Key)((int)UnityEngine.InputSystem.Key.Digit1 + i)].wasPressedThisFrame) { Perf.Wake(); ShowTabs(TabKeys[i]); return; }
+        }
+
+        void DeskBack()
+        {
+            Perf.Wake();
+            if (Typing) { (_stage.focusController.focusedElement as VisualElement)?.Blur(); return; }
+            VisualElement modal = null;
+            _stage.Query<VisualElement>(className: "modal-dim").ForEach(e => { if (Tv.Shown(e)) modal = e; });
+            if (modal != null) { modal.RemoveFromHierarchy(); return; }
+            if (Games != null && Games.TvBack()) return;
+            if (_stack.Count > 0) Pop();
+        }
 
         /// <summary>
         /// How big a unit is. A phone fills its width upright (390 units) and its height on its side (390), so a
@@ -644,7 +749,7 @@ namespace PuttrApp
             if (Tablet)
             {
                 // Points: an iPad is 2 pixels a point (1x older ones); Android is dpi / 160.
-                float scale = _forceTablet ? 1f : Application.platform == RuntimePlatform.IPhonePlayer ? Mathf.Max(1f, Mathf.Round(Screen.dpi / 150f)) : Mathf.Max(1f, Screen.dpi / 160f);
+                float scale = _forceTablet ? 1f : Desktop ? DeskScale : Application.platform == RuntimePlatform.IPhonePlayer ? Mathf.Max(1f, Mathf.Round(Screen.dpi / 150f)) : Mathf.Max(1f, Screen.dpi / 160f);
                 if (_panel.scaleMode != PanelScaleMode.ConstantPixelSize) _panel.scaleMode = PanelScaleMode.ConstantPixelSize;
                 if (!Mathf.Approximately(_panel.scale, scale)) _panel.scale = scale;
             }
@@ -663,6 +768,7 @@ namespace PuttrApp
             if (_app != null)
             {
                 _app.EnableInClassList("tablet", roomy);
+                _app.EnableInClassList("desk", Desktop);
                 _app.EnableInClassList("wide", roomy && units >= 700f);
             }
         }
@@ -715,6 +821,13 @@ namespace PuttrApp
             Swap(screen);
         }
 
+        /// <summary>The front screen gives its place to another (the Caddie handing a conversation to its Support thread): Back goes where it would have.</summary>
+        public void Replace(AppScreen screen)
+        {
+            if (_stack.Count > 0) _stack[_stack.Count - 1] = screen; else { _stack.Add(screen); _tabBar.AddToClassList("hidden"); }
+            Swap(screen);
+        }
+
         public void Pop()
         {
             if (_stack.Count > 0) _stack.RemoveAt(_stack.Count - 1);
@@ -759,6 +872,7 @@ namespace PuttrApp
             if (_startTab != null) { tab = _startTab; _startTab = null; }
             if (Tv.On) tab = "play";   // the only tab on a TV
             if (_forceSignIn) { _forceSignIn = false; ShowSignIn(); return; }
+            if (tab == "admin" && !Adm.IsAdmin(Profile)) tab = "home";
             _tab = tab;
             _tabBar.RemoveFromClassList("hidden");
             // A TV has no Home to read the profile: read it here (the Play tab's account button and the Players need it).
@@ -768,7 +882,7 @@ namespace PuttrApp
             // used to restart the sensor scan and fetch every message): the sensor once per sign-in, the inbox at most
             // once a minute here (a push and coming back to the front read it too).
             if (_vertexFor != Auth.Uid) { _vertexFor = Auth.Uid; Vertex.Boot(); }
-            if (_inboxFor != Auth.Uid || Time.realtimeSinceStartup - _inboxAt > 60f) { _inboxFor = Auth.Uid; _inboxAt = Time.realtimeSinceStartup; Inbox.Load(); }
+            if (_inboxFor != Auth.Uid || Time.realtimeSinceStartup - _inboxAt > 60f) { _inboxFor = Auth.Uid; _inboxAt = Time.realtimeSinceStartup; Inbox.Load(); Support.Freshen(); AdminSupport.Freshen(this); }
             for (int i = 0; i < _tabs.Count; i++)
             {
                 bool on = TabKeys[i] == tab;
@@ -781,6 +895,7 @@ namespace PuttrApp
                 {
                     case "home": screen = new HomeScreen(this); break;
                     case "play": screen = new PlayScreen(this); break;
+                    case "admin": screen = new AdminScreen(this, tab: true); break;
                     case "improve": screen = Coach.Is(Profile) ? (AppScreen)new CoachScreen(this) : new ImproveScreen(this); break;
                     default: screen = new ProfileScreen(this); break;
                 }
@@ -800,24 +915,80 @@ namespace PuttrApp
         /// </summary>
         public static void PinHeader(AppScreen screen)
         {
-            if (!(screen.Root is ScrollView scroll) || scroll.contentContainer.childCount == 0) return;
-            VisualElement header = scroll.contentContainer[0];
-            if (!header.ClassListContains("top")) return;
-            header.RemoveFromHierarchy();
-            var bar = new VisualElement();
-            bar.AddToClassList("page-viewport");   // centred to the page column on a wide screen, as the scroll's content is
-            bar.AddToClassList("pinned-top");
-            // A header that is only a back button has no line under it (Matt, 2026-11-24): the page's own title follows.
-            Label title = header.Q<Label>(className: "top-title");
-            if (title == null || string.IsNullOrEmpty(title.text)) bar.AddToClassList("pinned-top-bare");
-            header.AddToClassList("page-column");
-            bar.Add(header);
+            if (!(screen.Root is ScrollView scroll)) return;
+            // The page's fixed foot, when it has one (Page.Foot): its closing buttons, under the scroll view.
+            VisualElement foot = Page.FootBar(scroll);
+            VisualElement header = scroll.contentContainer.childCount > 0 ? scroll.contentContainer[0] : null;
+            if (header != null && !header.ClassListContains("top")) header = null;
+            if (header == null && foot == null) return;
             var page = new VisualElement();
             page.AddToClassList("screen");
             page.AddToClassList("pinned-page");
-            page.Add(bar);
+            if (header != null)
+            {
+                header.RemoveFromHierarchy();
+                var bar = new VisualElement();
+                bar.AddToClassList("page-viewport");   // centred to the page column on a wide screen, as the scroll's content is
+                bar.AddToClassList("pinned-top");
+                // A header that is only a back button has no line under it (Matt, 2026-11-24): the page's own title follows.
+                Label title = header.Q<Label>(className: "top-title");
+                if (title == null || string.IsNullOrEmpty(title.text)) bar.AddToClassList("pinned-top-bare");
+                header.AddToClassList("page-column");
+                bar.Add(header);
+                page.Add(bar);
+                if (!bar.ClassListContains("pinned-top-bare")) GapUnder(scroll);
+            }
             page.Add(scroll);
+            if (foot != null) page.Add(foot);
+            // A style sheet the screen put on its scroll view styles the foot's buttons too.
+            for (int i = 0; i < scroll.styleSheets.count; i++) page.styleSheets.Add(scroll.styleSheets[i]);
             screen.Root = page;
+        }
+
+        /// <summary>The space between a header's line and the first thing drawn under it: the gap between two cards.</summary>
+        public const float HeaderGap = 12f;
+
+        // The first thing painted on the page: down through wrappers that draw nothing of their own.
+        static VisualElement FirstDrawn(VisualElement box)
+        {
+            for (int depth = 0; depth < 8; depth++)
+            {
+                VisualElement first = null;
+                foreach (VisualElement child in box.Children())
+                {
+                    if (child.resolvedStyle.display == DisplayStyle.None || child.resolvedStyle.position == Position.Absolute || child.layout.height < 1f) continue;
+                    // In a row the things sit side by side: the one that reaches highest is the one nearest the line.
+                    if (first == null) { first = child; if (box.resolvedStyle.flexDirection != FlexDirection.Row) break; }
+                    else if (child.worldBound.yMin < first.worldBound.yMin) first = child;
+                }
+                if (first == null) return depth == 0 ? null : box;
+                IResolvedStyle st = first.resolvedStyle;
+                if (first is TextElement || first is Image || first.childCount == 0 || first.ClassListContains("btn") || st.backgroundColor.a > 0.01f || st.borderTopWidth > 0f || st.backgroundImage.texture != null) return first;
+                box = first;
+            }
+            return box;
+        }
+
+        /// <summary>
+        /// Every page with a lined header starts its content the same distance under the line (Matt, 2026-11-30: the
+        /// first card sat against it on Past seasons, Followers, Challenges). Measured, not styled, so a page that
+        /// already leaves the space is left alone and one that redraws its list is kept right.
+        /// </summary>
+        static void GapUnder(ScrollView scroll)
+        {
+            VisualElement content = scroll.contentContainer;
+            float added = 0f, own = -1f;
+            content.RegisterCallback<GeometryChangedEvent>(_ =>
+            {
+                if (own < 0f) own = content.resolvedStyle.paddingTop;
+                VisualElement first = FirstDrawn(content);
+                if (first == null) return;
+                float gap = first.worldBound.yMin - content.worldBound.yMin - added;   // what the page leaves by itself
+                float want = Mathf.Max(0f, HeaderGap - gap);
+                if (Mathf.Abs(want - added) < 0.5f) return;
+                added = want;
+                content.style.paddingTop = own + added;
+            });
         }
 
         void Swap(AppScreen screen)
@@ -860,6 +1031,7 @@ namespace PuttrApp
             Auth.SignOut();
             BrandKit.Forget();   // the worlds go back to Puttr; the kit stays with its owner
             Profile = null;
+            Profiles.Family = null;   // the next Player's profiles are their own
             if (_screens.TryGetValue("home", out AppScreen was) && was is HomeScreen old) old.Forget();
             _screens.Clear();
             ShowSignIn();
@@ -884,13 +1056,23 @@ namespace PuttrApp
         VisualElement _overlay;
 
         /// <summary>Hands the screen to a game. With a panel, the game shares it: the game draws its
-        /// part (GameMode.Viewport) and the panel, one of the app's own, sits over the rest.</summary>
-        public void EnterGame(VisualElement panel = null)
+        /// part (GameMode.Viewport) and the panel, one of the app's own, sits over the rest.
+        /// With fade, the page stays drawn over the game, out of the layout, until GameFade has taken it away.</summary>
+        public void EnterGame(VisualElement panel = null, bool fade = false)
         {
             Perf.InGame = true;
             Screen.sleepTimeout = SleepTimeout.NeverSleep; // nobody touches the screen while putting
             _overlay = panel;
-            if (panel == null) _stage.style.display = DisplayStyle.None;
+            if (fade)
+            {
+                _app.style.position = Position.Absolute;
+                _app.style.top = 0;
+                _app.style.bottom = 0;
+                _stage.AddToClassList("stage-clear");
+                if (panel != null) { panel.style.opacity = 0f; _stage.Add(panel); }
+                if (_hold != null) _hold.BringToFront();
+            }
+            else if (panel == null) _stage.style.display = DisplayStyle.None;
             else
             {
                 _app.style.display = DisplayStyle.None;
@@ -898,6 +1080,77 @@ namespace PuttrApp
                 _stage.Add(panel);
             }
             Portrait(false);
+        }
+
+        // ── The hand-over to a game: the page waits, then fades into it ──────
+
+        public const float GameFadeSeconds = 0.25f;
+        int _gameFade;
+        VisualElement _hold;
+
+        /// <summary>After EnterGame(panel, fade: true): the page fades out over the game (and the game's panel in),
+        /// then the screen is the game's as it would have been without the fade.</summary>
+        public System.Collections.IEnumerator GameFade()
+        {
+            int run = ++_gameFade;
+            VisualElement panel = _overlay;
+            float t = 0f;
+            while (t < 1f && run == _gameFade)
+            {
+                // A long frame (the game's first) does not eat the fade.
+                t += Mathf.Min(Time.unscaledDeltaTime, 1f / 30f) / GameFadeSeconds;
+                float k = Mathf.SmoothStep(0f, 1f, t);
+                _app.style.opacity = 1f - k;
+                if (panel != null) panel.style.opacity = k;
+                yield return null;
+            }
+            if (run != _gameFade) yield break;   // the game was left part way: LeaveGame put the page back
+            EndGameFade(panel);
+            if (_overlay == null) _stage.style.display = DisplayStyle.None; else _app.style.display = DisplayStyle.None;
+        }
+
+        void EndGameFade(VisualElement panel)
+        {
+            _gameFade++;
+            _app.style.opacity = StyleKeyword.Null;
+            _app.style.position = StyleKeyword.Null;
+            _app.style.top = StyleKeyword.Null;
+            _app.style.bottom = StyleKeyword.Null;
+            if (panel != null) panel.style.opacity = StyleKeyword.Null;
+        }
+
+        /// <summary>A game is starting: nothing on the page can be pressed until it is up or the start is given up.
+        /// spinner: the page has no wait of its own to show (the game page's Start button does), so one is drawn in
+        /// the middle if the start takes more than a moment.</summary>
+        public void HoldForGame(bool on, bool spinner = false)
+        {
+            if (_hold != null) { _hold.RemoveFromHierarchy(); _hold = null; }
+            if (!on) return;
+            VisualElement hold = new VisualElement();
+            hold.style.position = Position.Absolute;
+            hold.style.left = hold.style.top = hold.style.right = hold.style.bottom = 0;
+            hold.style.alignItems = Align.Center;
+            hold.style.justifyContent = Justify.Center;
+            _hold = hold;
+            _stage.Add(hold);
+            if (spinner) hold.schedule.Execute(() => { if (_hold == hold && hold.childCount == 0) hold.Add(Spinner.Big()); }).StartingIn(400);
+        }
+
+        /// <summary>The app's layer over the game's own interface (a Versus match's clip of the other Player's putt), or
+        /// back under it, where it lives while a game is played.</summary>
+        public void GameFront(bool front) { if (_panel != null) _panel.sortingOrder = front ? 50 : -1; }
+
+        /// <summary>Something of the app's over a game that has no panel of its own (a Versus match's score bug over an
+        /// arcade game). It leaves with the game, as a panel does.</summary>
+        public void GameOverlay(VisualElement over)
+        {
+            if (_overlay != null) { _overlay.Add(over); return; }
+            _overlay = over;
+            _stage.pickingMode = PickingMode.Ignore;   // nothing here is pressed: the game's own buttons are under it
+            _app.style.display = DisplayStyle.None;
+            _stage.style.display = DisplayStyle.Flex;
+            _stage.AddToClassList("stage-clear");
+            _stage.Add(over);
         }
 
         /// <summary>Screen pixels to panel units, and the safe area's insets in panel units (left, bottom, right, top).</summary>
@@ -960,7 +1213,11 @@ namespace PuttrApp
             Portrait(true);
             Application.targetFrameRate = 60;
             Screen.sleepTimeout = SleepTimeout.SystemSetting;
+            EndGameFade(_overlay);   // left during the fade into it: the page is whole again
+            HoldForGame(false);
             if (_overlay != null) { _overlay.RemoveFromHierarchy(); _overlay = null; }
+            GameFront(false);
+            _stage.pickingMode = PickingMode.Position;
             _stage.RemoveFromClassList("stage-clear");
             _app.style.display = DisplayStyle.Flex;
             _stage.style.display = DisplayStyle.Flex;
@@ -968,6 +1225,21 @@ namespace PuttrApp
             HomeStale();
             if (_stack.Count > 0) Swap(_stack[_stack.Count - 1]); else ShowTabs(_tab ?? "home");
             PuttrArcade.Arcade.FreeUnused();   // what the game alone used (a scene's textures and meshes)
+        }
+    }
+
+    /// <summary>One live 3D scene filling the screen, nothing over it (-app2Open heromat / herostroke, for the store reel).</summary>
+    public sealed class HeroShotScreen : AppScreen
+    {
+        public HeroShotScreen(Action<Live3D.Stage> build)
+        {
+            Root = new VisualElement();
+            Root.style.flexGrow = 1;
+            Root.style.backgroundColor = Color.black;
+            var view = new Live3D(build) { Name = "hero shot", Fps = 30 };
+            view.style.position = Position.Absolute;
+            view.style.left = 0; view.style.top = 0; view.style.right = 0; view.style.bottom = 0;
+            Root.Add(view);
         }
     }
 }

@@ -556,6 +556,182 @@ namespace PuttrApp.Tests
         }
 
         [Test]
+        public void VersusMatch()
+        {
+            // The first round, as the answering Player reads it off GET /versus/:id: its level, its marks, its putts.
+            object detail = J.Parse("{\"versus\":{\"id\":7,\"seed\":99,\"challengerId\":\"ava\",\"challengerName\":\"Ava Chen\",\"challengerScore\":525,\"challengerTape\":\"{\\\"level\\\":2,\\\"feet\\\":0,\\\"marks\\\":[225,375,525]}\"},\"challengerPutts\":[{\"distance\":5,\"tee\":2,\"made\":1},{\"distance\":7,\"tee\":1,\"made\":0}]}");
+            VersusTurn turn = VersusTurn.From(detail, "sam");
+            Assert.IsTrue(turn.Answering);
+            Assert.AreEqual(99, turn.Seed);
+            Assert.AreEqual(2, turn.Level);
+            Assert.AreEqual(0, turn.Feet);
+            Assert.AreEqual("Ava", turn.TheirName);
+            CollectionAssert.AreEqual(new[] { 225.0, 375.0, 525.0 }, turn.TheirMarks);
+            // Sealed: the other Player's score only up to the putt in play, and their last mark once their round has ended.
+            Assert.AreEqual(0, turn.TheirsAfter(0));
+            Assert.AreEqual(225, turn.TheirsAfter(1));
+            Assert.AreEqual(525, turn.TheirsAfter(3));
+            Assert.AreEqual(525, turn.TheirsAfter(9));
+            Assert.AreEqual(3, turn.TheirLength);
+            Assert.AreEqual("5 ft   ·   center   ·   holed", VersusTurn.PuttLine(turn.TheirPutts[0]));
+            Assert.AreEqual("7 ft   ·   left   ·   missed", VersusTurn.PuttLine(turn.TheirPutts[1]));
+            Assert.AreEqual("150 behind", VersusTurn.Gap(375, 525));
+            Assert.AreEqual("Level", VersusTurn.Gap(525, 525));
+            Assert.AreEqual("50 ahead", VersusTurn.Gap(575, 525));
+            // The challenger's own turn has nothing to play against and sets no level of its own.
+            VersusTurn first = VersusTurn.From(detail, "ava");
+            Assert.IsFalse(first.Answering);
+            Assert.AreEqual(-1, first.Level);
+            Assert.AreEqual(0, first.TheirMarks.Count);
+
+            // The tape: a mark a putt, the last following the score until the next putt is taken.
+            int taken = 0; double score = 0;
+            turn.Taken = () => taken; turn.Score = () => score;
+            turn.Sample();
+            Assert.AreEqual(0, turn.Marks.Count);
+            taken = 1; turn.Sample();           // the putt is in, its points are not yet
+            score = 150; turn.Sample();
+            taken = 2; score = 150; turn.Sample();
+            score = 400; turn.Sample();
+            CollectionAssert.AreEqual(new[] { 150.0, 400.0 }, turn.Marks);
+            object sent = J.Parse(J.Write(turn.TapeOut()));
+            CollectionAssert.AreEqual(new[] { 150.0, 400.0 }, VersusTurn.MarksOf(sent));
+            Assert.IsNull(J.Get(sent, "level"), "only the first round says what level it was played at");
+            first.Level = 1; first.Feet = 6;
+            Assert.AreEqual(6, J.Int(J.Parse(J.Write(first.TapeOut())), "feet"));
+
+            // A draft is the challenger's own challenge before their round: it has not been sent.
+            Assert.IsTrue(VersusMath.Draft(new Dictionary<string, object> { { "status", "PENDING" }, { "challengerId", "ava" } }));
+            Assert.IsFalse(VersusMath.Draft(new Dictionary<string, object> { { "status", "ACTIVE" }, { "challengerId", "ava" }, { "challengerUserGameId", 12.0 } }));
+            // The series between two Players, from one side.
+            var rows = new List<object>
+            {
+                new Dictionary<string, object> { { "status", "COMPLETE" }, { "challengerId", "ava" }, { "challengedId", "sam" }, { "winnerId", "sam" } },
+                new Dictionary<string, object> { { "status", "COMPLETE" }, { "challengerId", "sam" }, { "challengedId", "ava" }, { "winnerId", "ava" } },
+                new Dictionary<string, object> { { "status", "COMPLETE" }, { "challengerId", "sam" }, { "challengedId", "ava" }, { "winnerId", "" } },
+                new Dictionary<string, object> { { "status", "COMPLETE" }, { "challengerId", "sam" }, { "challengedId", "jo" }, { "winnerId", "sam" } },
+                new Dictionary<string, object> { { "status", "ACTIVE" }, { "challengerId", "sam" }, { "challengedId", "ava" } },
+            };
+            VersusMath.Record(rows, "ava", "sam", out int won, out int lost, out int tied);
+            Assert.AreEqual((1, 1, 1), (won, lost, tied));
+            Assert.AreEqual("1,250", VersusMath.Fmt(1250));
+            Assert.AreEqual("21.5", VersusMath.Fmt(21.5));
+        }
+
+        [Test]
+        public void VersusTape()
+        {
+            // A game's own options go from the first round to its answer: every simple field, by name.
+            var first = new DeadCenterGame();
+            Dictionary<string, object> state = first.OptionState();
+            Assert.Greater(state.Count, 0, "Dead Center has options of its own");
+            object sent = J.Parse(J.Write(state));   // as it travels in the tape
+            var answer = new DeadCenterGame();
+            answer.ApplyOptions(sent);
+            CollectionAssert.AreEquivalent(state, answer.OptionState());
+            answer.ApplyOptions(null);                                              // an older row: nothing to apply
+            answer.ApplyOptions(new Dictionary<string, object> { { "nope", 3.0 } }); // a field this build does not have
+            CollectionAssert.AreEquivalent(state, answer.OptionState());
+
+            // Where a putt is on the other Player's film: the replay's timing, run on for the reaction.
+            var videos = new List<object> { new Dictionary<string, object> { { "videoUrl", "https://x/y.mp4" }, { "created_at", "2026-11-15T18:00:00.000Z" } } };
+            var putts = new List<object>
+            {
+                new Dictionary<string, object> { { "created_at", "2026-11-15T18:00:20.000Z" } },
+                new Dictionary<string, object> { { "distance", 5.0 } },
+            };
+            Assert.IsTrue(VersusFilm.ClipFor(videos, putts, 0, out string url, out float start, out float end));
+            Assert.AreEqual("https://x/y.mp4", url);
+            Assert.AreEqual(21f - GameReplay.Lead, start);
+            Assert.AreEqual(21f + VersusFilm.Reaction, end);
+            Assert.IsFalse(VersusFilm.ClipFor(videos, putts, 1, out _, out _, out _), "a putt with no time has no clip");
+            Assert.IsFalse(VersusFilm.ClipFor(new List<object>(), putts, 0, out _, out _, out _), "no film");
+            Assert.IsFalse(VersusFilm.ClipFor(videos, putts, 5, out _, out _, out _));
+            Assert.AreEqual("VERSUS_12_INTRO", VersusFilm.Room("12", false));
+            Assert.AreEqual("VERSUS_12_REPLY", VersusFilm.Room("12", true));
+            // Juniors play Versus without film.
+            Assert.IsTrue(VersusFilm.Junior(new Dictionary<string, object> { { "membershipSource", "junior" } }));
+            Assert.IsFalse(VersusFilm.Junior(new Dictionary<string, object> { { "membershipSource", "shopify" } }));
+            // When each of the other Player's putts was watched goes with the round, and the first round's options.
+            var turn = new VersusTurn { Id = "1", Answering = true };
+            turn.Watched.Add("2026-11-27T10:00:00.0000000Z");
+            Assert.AreEqual(1, J.List(J.Get(J.Parse(J.Write(turn.TapeOut())), "watched")).Count);
+            var opening = new VersusTurn { Id = "1", Options = state };
+            Assert.IsNotNull(J.Get(J.Parse(J.Write(opening.TapeOut())), "options"));
+            // A finished match is sealed until this Player's side of the row says it was seen (on any device).
+            string me = Auth.Uid ?? "";
+            var row = new Dictionary<string, object> { { "id", "versus-test-row" }, { "status", "COMPLETE" }, { "challengerId", "someone-else" }, { "challengedSeenAt", "" } };
+            Assert.IsTrue(VersusMath.Sealed(row));
+            row["challengedSeenAt"] = "2026-11-27T10:00:00.000Z";
+            Assert.IsFalse(VersusMath.Sealed(row));
+        }
+
+        [Test]
+        public void VersusCutOrder()
+        {
+            // The cut goes putt by putt, the challenger's then the other Player's, and a shorter round just runs out.
+            var a = new List<object> { "a1", "a2", "a3" };
+            var b = new List<object> { "b1", "b2" };
+            List<VersusCut.Beat> beats = VersusCut.Beats(a, b);
+            CollectionAssert.AreEqual(new[] { "a1", "b1", "a2", "b2", "a3" }, beats.ConvertAll(x => (string)x.Putt));
+            Assert.IsTrue(beats[0].Challenger);
+            Assert.IsFalse(beats[1].Challenger);
+            Assert.AreEqual(2, beats[4].Index);
+            Assert.AreEqual(0, VersusCut.Beats(null, null).Count);
+            // A reaction is found on the watcher's own film by when they watched.
+            var videos = new List<object>
+            {
+                new Dictionary<string, object> { { "videoUrl", "https://x/one.mp4" }, { "created_at", "2026-11-15T18:00:00.000Z" } },
+                new Dictionary<string, object> { { "videoUrl", "https://x/two.mp4" }, { "created_at", "2026-11-15T18:05:00.000Z" } },
+            };
+            Assert.IsTrue(VersusCut.FilmAt(videos, "2026-11-15T18:00:30.000Z", out string url, out float at));
+            Assert.AreEqual("https://x/one.mp4", url);
+            Assert.AreEqual(31f, at);
+            Assert.IsTrue(VersusCut.FilmAt(videos, "2026-11-15T18:05:10.000Z", out url, out at));
+            Assert.AreEqual("https://x/two.mp4", url);
+            Assert.IsFalse(VersusCut.FilmAt(videos, "2026-11-15T17:00:00.000Z", out _, out _), "before any film started");
+            Assert.IsFalse(VersusCut.FilmAt(videos, "", out _, out _));
+            // Stamps come off the row as the JSON text the API keeps.
+            List<object> stamps = VersusCut.StampsOf(new Dictionary<string, object> { { "stamps", "[{\"by\":\"ava\",\"putt\":2,\"stamp\":\"ROBBED\"}]" } });
+            Assert.AreEqual("ROBBED", VersusCut.StampOn(stamps, "ava", 2));
+            Assert.IsNull(VersusCut.StampOn(stamps, "ava", 3));
+            Assert.IsNull(VersusCut.StampOn(stamps, "sam", 2));
+            Assert.AreEqual(0, VersusCut.StampsOf(new Dictionary<string, object>()).Count);
+        }
+
+        [Test]
+        public void VersusSharedDeal()
+        {
+            // Two Players of one match are dealt the same putts whatever each of them holes: a rule game's rolls come
+            // from the match's seed, and so does every distance and tee an arcade game deals.
+            (int, int) First(int seed)
+            {
+                var game = new TourJuiceGame();
+                game.Seed(seed);
+                game.Start();
+                return (game.Feet, game.Tee);
+            }
+            var seen = new HashSet<(int, int)>();
+            for (int seed = 1; seed <= 40; seed++)
+            {
+                Assert.AreEqual(First(seed), First(seed), "seed " + seed);
+                seen.Add(First(seed));
+            }
+            Assert.Greater(seen.Count, 1, "the seed is what deals: different matches get different putts");
+            try
+            {
+                PuttrArcade.Arcade.DealDice = new System.Random(7);
+                var own = new System.Random(1);
+                Assert.AreSame(PuttrArcade.Arcade.DealDice, PuttrArcade.Arcade.Deal(own));
+                int a = PuttrArcade.Arcade.DealFeet(PuttrArcade.Arcade.Deal(own));
+                PuttrArcade.Arcade.DealDice = new System.Random(7);
+                Assert.AreEqual(a, PuttrArcade.Arcade.DealFeet(PuttrArcade.Arcade.Deal(new System.Random(2))));
+            }
+            finally { PuttrArcade.Arcade.DealDice = null; }
+            Assert.AreSame(PuttrArcade.Arcade.Deal(null), null);
+        }
+
+        [Test]
         public void VersusTurns()
         {
             string me = "me-uid";
@@ -846,15 +1022,17 @@ namespace PuttrApp.Tests
         }
 
         [Test]
-        public void CenterCutReadsCenterFromAnyLine()
+        public void OffCenterIsMeasuredFromTheTeesLine()
         {
-            // The putt simulator rolls a center cut from its own spot, not the dealt tee: it must still read 0.
-            foreach (float heading in new[] { -6f, -3f, 0f, 3f, 6f })
+            // Dead center is the entry a perfect putt from the dealt tee makes (Matt, 2026-11-30), not the line the ball
+            // happened to come in on and not the middle of the hole: the same putt reads differently from each tee.
+            foreach (int tee in new[] { 1, 2, 3 })
             {
-                var path = Puttr.PuttrSamples.Synthesize(0f, 40f, heading, Puttr.PuttrSamples.SampleHole);
-                var putt = Puttr.PuttrAnalysis.Analyze(path, Puttr.PuttrSamples.SampleHole, 6, 1, 30f);
-                Assert.IsTrue(Verdicts.Judge(putt, 6, 1));
-                Assert.AreEqual(0f, putt.OffCenter, 1.5f, "heading " + heading);
+                var path = Puttr.PuttrSamples.Synthesize(0f, 40f, 0f, Puttr.PuttrSamples.SampleHole);
+                var putt = Puttr.PuttrAnalysis.Analyze(path, Puttr.PuttrSamples.SampleHole, 6, tee, 30f);
+                Assert.IsTrue(Verdicts.Judge(putt, 6, tee));
+                Assert.AreEqual((float)AppPutt.TeeEntry(6, tee), putt.ExpectedEntryAngle, 0.01f, "tee " + tee);
+                Assert.AreEqual(putt.EntryAngle - (float)AppPutt.TeeEntry(6, tee), putt.OffCenter, 0.01f, "tee " + tee);
             }
         }
     

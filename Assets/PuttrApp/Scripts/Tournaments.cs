@@ -94,6 +94,24 @@ namespace PuttrApp
             return path.Substring(0, path.LastIndexOf('/') + 1) + "480w_s.jpg";
         }
 
+        /// <summary>Giphy's MP4 of a GIF (giphy.mp4 beside it), which Unity's video player can play; "" for anything else.</summary>
+        public static string GiphyMp4(string url)
+        {
+            if (string.IsNullOrEmpty(url) || !url.Contains("giphy.com/")) return "";
+            int query = url.IndexOf('?');
+            string path = query >= 0 ? url.Substring(0, query) : url;
+            if (!path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase)) return "";
+            return path.Substring(0, path.LastIndexOf('/') + 1) + "giphy.mp4";
+        }
+
+        /// <summary>The MP4 of a tournament's GIF cover, or "" when its picture is not a Giphy GIF.</summary>
+        public static string Motion(object tournament)
+        {
+            string url = J.Str(tournament, "prizeImage");
+            if (url.Length == 0 || url == "null") url = J.Str(tournament, "heroImage");
+            return GiphyMp4(url);
+        }
+
         public static string Sized(string url, int size)
         {
             const string bucket = "images.puttr.co";
@@ -434,9 +452,7 @@ namespace PuttrApp
             foot.style.height = 28;
             scroll.Add(foot);
             Root = scroll;
-            // The rounds and the leaderboard come from their own calls: their shapes hold the page until they do.
-            Skeleton.Hold(_rounds, Skeleton.Strip(92, 4));
-            Skeleton.Hold(_board, Skeleton.Section(260));
+            // The rounds and the leaderboard come from their own calls: their shapes hold the page until they do (Shown).
         }
 
         // TournamentView's hero card. Phone: the square art in a window across the card, and under it, on the
@@ -463,6 +479,7 @@ namespace PuttrApp
             art.style.minWidth = art.style.maxWidth = side;
             art.style.minHeight = art.style.maxHeight = side;
             Images.Into(art, TournamentMath.Art(t, 800));
+            MovingCover(art, TournamentMath.Motion(t), TournamentMath.Art(t, 800));
             if (!TournamentMath.Art(t, 800).StartsWith("http")) art.Add(Ui.Box("tourn-art-icon", Ui.Icon("Trophy", wide ? 56 : 80, Ui.Faint)));
 
             Label status = Ui.Text(state == TournamentMath.State.Active ? "ACTIVE" : state == TournamentMath.State.Upcoming ? "UPCOMING" : "ENDED",
@@ -504,13 +521,114 @@ namespace PuttrApp
             Perf.Wake(0.3f);
         }
 
+        /// <summary>
+        /// A GIF cover moves on the tournament's own page (Matt, 2026-11-26). Unity cannot decode a GIF, so the window
+        /// shows Giphy's JPG still at once and then the same GIF's MP4 over it, silent and looping, from its first
+        /// frame. It plays only while the window is on screen, and if the video cannot be had the still simply stays.
+        /// Posters in the lists keep the still: one moving picture a page, in a window, nothing written over it.
+        /// </summary>
+        static void MovingCover(VisualElement art, string mp4, string still)
+        {
+            if (string.IsNullOrEmpty(mp4) || Tv.On) return;
+            GameObject go = null;
+            RenderTexture rt = null;
+            void Stop()
+            {
+                if (go != null) UnityEngine.Object.Destroy(go);
+                go = null;
+                if (rt != null) { Images.Into(art, still); rt.Release(); UnityEngine.Object.Destroy(rt); rt = null; }
+            }
+            void Start()
+            {
+                if (go != null) return;
+                go = new GameObject("Tournament cover");
+                var player = go.AddComponent<UnityEngine.Video.VideoPlayer>();
+                player.playOnAwake = false;
+                player.source = UnityEngine.Video.VideoSource.Url;
+                player.url = mp4;
+                player.isLooping = true;
+                player.audioOutputMode = UnityEngine.Video.VideoAudioOutputMode.None;
+                player.renderMode = UnityEngine.Video.VideoRenderMode.RenderTexture;
+                player.errorReceived += (_, why) => { Perf.Note("tournament: cover video not played (" + why + ")"); Stop(); };
+                player.prepareCompleted += v =>
+                {
+                    if (go == null || art.panel == null) return;
+                    rt = new RenderTexture(Mathf.Max(16, (int)v.width), Mathf.Max(16, (int)v.height), 0);
+                    v.targetTexture = rt;
+                    v.Play();
+                };
+                player.Prepare();
+                bool shown = false;
+                GameObject mine = go;
+                art.schedule.Execute(() =>
+                {
+                    if (go != mine || player == null || rt == null || !player.isPlaying) return;
+                    // The still gives way once there is a frame to show, so the window is never black.
+                    // (Again if the still, which loads on its own, landed after the video had taken the window.)
+                    if (player.frame > 0 && (!shown || art.style.backgroundImage.value.renderTexture != rt))
+                    {
+                        shown = true;
+                        art.style.backgroundImage = new StyleBackground(Background.FromRenderTexture(rt));
+                        art.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
+                        art.style.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Center);
+                        art.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Center);
+                    }
+                    Perf.Wake(0.2f);   // full frame rate while it plays
+                }).Every(100).Until(() => go != mine);
+            }
+            art.RegisterCallback<AttachToPanelEvent>(_ => Start());
+            art.RegisterCallback<DetachFromPanelEvent>(_ => Stop());
+            if (art.panel != null) Start();
+        }
+
         // Read again every time the page comes to the front: a round just played changes all of it.
         public override void Shown()
         {
             _userGames.Clear(); // a round just played adds a game
-            App.Run(Api.Get("/tournaments/details/" + _id, data => { _roundRows = J.List(J.Get(J.First(data), "rounds")); _haveRounds = true; Show(); }));
-            App.Run(Api.Get("/tournaments/userResults/" + _id, data => { _results = J.First(data); if (_results != null) _joined = true; Show(); }));
-            App.Run(Api.Get("/tournaments/leaderboard/" + _id, data => { _leaders = J.List(data); Show(); }));
+            int me = ++_asked;
+            _problem = null;
+            if (_rounds.childCount == 1 && _rounds[0].ClassListContains("tourn-problem")) _rounds.Clear();
+            if (_board.childCount == 1 && _board[0].ClassListContains("tourn-problem")) _board.Clear();
+            // The placeholders again when a part is still to come (they take themselves away after a while).
+            if (!_haveRounds) Skeleton.Hold(_rounds, Skeleton.Strip(92, 4));
+            if (_leaders == null) Skeleton.Hold(_board, Skeleton.Section(260));
+            Read("/tournaments/details/" + _id, me, data => { _roundRows = J.List(J.Get(J.First(data), "rounds")); _haveRounds = true; });
+            Read("/tournaments/userResults/" + _id, me, data => { _results = J.First(data); if (_results != null) _joined = true; });
+            Read("/tournaments/leaderboard/" + _id, me, data => { _leaders = J.List(data); });
+        }
+
+        int _asked;
+        string _problem; // why a part of the page could not be read ("offline", "http_500"), until it is
+
+        /// <summary>
+        /// One part of the page. A call that fails is said on the page at once, with Try again, and asked twice more
+        /// behind it: these calls used to have no answer for a failure at all, so a request that never came back left
+        /// the header card and nothing under it once the placeholders had gone (2026-11-26).
+        /// </summary>
+        void Read(string path, int me, Action<object> got, int tries = 0)
+        {
+            App.Run(Api.Get(path, data =>
+            {
+                if (me != _asked) return;
+                got(data);
+                Show();
+            }, why =>
+            {
+                if (me != _asked) return;
+                Perf.Note("tournament: " + path + " not read (" + why + "), try " + (tries + 1));
+                _problem = why;
+                Show();
+                if (tries < 2 && why != "signed_out")
+                    _hero.schedule.Execute(() => { if (me == _asked) Read(path, me, got, tries + 1); }).ExecuteLater(1500 * (tries + 1));
+            }));
+        }
+
+        VisualElement Problem()
+        {
+            VisualElement note = Ui.Box("pad tourn-problem", Ui.Box("card",
+                Ui.Text(_problem == "offline" ? "No connection. The rest of this tournament will load when you are back online." : "The rest of this tournament did not load.", "body-2", Ui.Medium),
+                Ui.Secondary("Try again", Shown).Margin(12)));
+            return note;
         }
 
         void Show()
@@ -579,8 +697,12 @@ namespace PuttrApp
                 _rounds.Add(Ui.Box("pad", tiles));
             }
 
+            // A part that could not be read: said once, where the first missing part would be.
+            if (!_haveRounds && _problem != null) { _rounds.Clear(); _rounds.Add(Problem()); }
+
             // The leaderboard.
-            _board.Clear();
+            if (_leaders != null || _problem != null) _board.Clear();
+            if (_leaders == null && _haveRounds && _problem != null) _board.Add(Problem());
             if (_leaders != null)
             {
                 _board.Add(Ui.Section("Leaderboard", possible > 0 ? possible + " feet possible" : null));

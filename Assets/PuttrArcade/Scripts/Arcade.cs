@@ -43,6 +43,14 @@ namespace PuttrArcade
         public static System.Action<GameMode, PuttResult> AppPutt;
         public static System.Action<GameMode, int[]> AppGameEnded;
         public static System.Action AppExit;
+        /// <summary>puttr-app-2: asked when a game in play is about to be left. Null (or a null answer): leave as ever.
+        /// Otherwise the card to show first: its headline, then its notes; "Keep playing" goes back to the game and
+        /// "Post and leave" calls AppExitConfirmed and then leaves (a tournament round part played is posted as it stands).</summary>
+        public static System.Func<string[]> AppExitWarning;
+        /// <summary>puttr-app-2: the app's own game over page follows this game at once, so the arcade's end card is not
+        /// drawn (Matt, 2026-11-30: every game ends on the one page; the card before it was a second ending).</summary>
+        public static System.Func<bool> AppOwnsGameOver;
+        public static System.Action AppExitConfirmed;
         /// <summary>The app may hold putts back (a round that must be on camera before a putt counts). Null: every putt is played.</summary>
         public static System.Func<bool> AppAcceptsPutts;
         /// <summary>The app's own verdict on a putt (puttr-app's maths), given the distance and tee it was putted from:
@@ -94,6 +102,11 @@ namespace PuttrArcade
             for (int k = 0; k < _games.Length; k++) _games[k].Root.gameObject.SetActive(k == index);
         }
 
+        /// <summary>puttr-app-2: the game's set is built (a game started now starts without a wait).</summary>
+        public bool IsBuilt(int index) => _built != null && index >= 0 && index < _built.Length && _built[index] && !(_games[index].Branded && _brandAt != null && _brandAt[index] != Brand.Version);
+        /// <summary>puttr-app-2: builds the game's set now, while the app's page is still up, so starting it does not freeze the hand-over.</summary>
+        public void Prepare(int index) => Ensure(index);
+
         public int IndexOf(string gameName) { for (int i = 0; _games != null && i < _games.Length; i++) if (_games[i].Name == gameName) return i; return -1; }
         public void Launch(int index) { players = Mathf.Clamp(EmbeddedPlayers, 1, 4); ApplyEmbeddedNames(); ApplyEmbeddedLevels(); StartGame(Mathf.Clamp(index, 0, _games.Length - 1)); }
         /// <summary>puttr-app-2: how many play the embedded game, and their names (the app's player picker).</summary>
@@ -101,6 +114,9 @@ namespace PuttrArcade
         /// <summary>puttr-app-2: Puttr was added as the other Player on the game page, for a game that is also played alone
         /// (Dead Weight): the one Player passed plays Puttr, not a round of their own.</summary>
         public static bool EmbeddedPuttr;
+        /// <summary>puttr-app-2: how good an opponent Puttr is (Easy, Medium, Hard), set on Puttr's row of the game page.
+        /// It is Puttr's own: the Player's level is their handicap and changes nothing about Puttr.</summary>
+        public static int PuttrSkill = 1;
         /// <summary>Set by the app for store captures (-app2Connected): the made-up Puttr counts as connected, so no "Looking for your Puttr" chip.</summary>
         public static bool EmbeddedConnected;
         /// <summary>puttr-app-2: which Player putts first (the game page's choice). Games that take turns read it.</summary>
@@ -118,12 +134,26 @@ namespace PuttrArcade
         /// <summary>puttr-app-2: the distances a game that deals its own putts and has no levels (Balloon Pop, Beer Pong)
         /// deals from, { from, to } in feet. Null: 3 to 11, as the game was written.</summary>
         public static int[] EmbeddedFeet;
+        /// <summary>puttr-app-2: a Versus match's shared deal. While set, every distance and tee a game deals at random
+        /// is drawn from it, and from nothing else, so two Players who start from the same seed are dealt the same
+        /// putts in the same order whatever each of them holes. Null: each game's own dice.</summary>
+        public static System.Random DealDice;
+        /// <summary>The dice a deal is drawn from: the shared deal when there is one, else the game's own.</summary>
+        public static System.Random Deal(System.Random own) => DealDice ?? own;
         /// <summary>puttr-app-2: a distance for such a game, from the app's range or 3 to 11 ft.</summary>
         public static int DealFeet(System.Random dice)
         {
             int from = 3, to = 11;
             if (EmbeddedFeet != null && EmbeddedFeet.Length == 2) { from = Mathf.Clamp(EmbeddedFeet[0], 3, 11); to = Mathf.Clamp(EmbeddedFeet[1], from, 11); }
             return dice.Next(from, to + 1);
+        }
+        /// <summary>puttr-app-2: a distance for such a game at one seat's level, so each Player is dealt from their own
+        /// range (Balloon Pop): 3 to 6 ft on Easy, 8 to 11 on Hard, 3 to 11 on Medium. Outside the app, 3 to 11.</summary>
+        public static int DealFeet(System.Random dice, int seat)
+        {
+            if (EmbeddedLevels == null || EmbeddedLevels.Length == 0) return DealFeet(dice);
+            int level = Mathf.Clamp(EmbeddedLevels[Mathf.Clamp(seat, 0, EmbeddedLevels.Length - 1)], Easy, Hard);
+            return level == Easy ? dice.Next(3, 7) : level == Hard ? dice.Next(8, 12) : dice.Next(3, 12);
         }
         bool _levelFlag;
         void ApplyEmbeddedLevels() { if (_levelFlag) return; for (int i = 0; i < _levels.Length; i++) _levels[i] = EmbeddedLevels != null && EmbeddedLevels.Length > 0 ? Mathf.Clamp(EmbeddedLevels[Mathf.Min(i, EmbeddedLevels.Length - 1)], Easy, Hard) : Medium; }
@@ -160,6 +190,8 @@ namespace PuttrArcade
         LineRenderer _trackLine;
         Material _trackMaterial;
         float _trackFade;
+        bool _trackHeld;
+        Color _trackColor = Make.Bright;
 
         GameMode[] _games;
         GameMode _game;
@@ -291,6 +323,7 @@ namespace PuttrArcade
                 new LanesMode(), new DeadWeightMode(), new UnderTheCupMode(),
                 new SpotKickMode(), new SlingshotMode(), new SendItMode(), new PuttBallMode(),
                 new BalloonPopMode(), new PuttStarMode(), new BeerPongMode(), new RuleStageMode(), // puttr-app-2: rebuilt for the app
+                new MiniGolfMode(), // puttr-app-2: The Boardwalk, testers only in the app (MiniGolf.cs)
                 new FreePuttMode(), // puttr-app-2: last, so the arcade's own order is as it was
             };
             int stages = 0, built = 0;
@@ -363,7 +396,9 @@ namespace PuttrArcade
             if (_startGame >= 0) StartGame(_startGame); else ShowHome();
             // -puttrSettings opens the console list straight away (and screenshots it, with -puttrShots).
             if (System.Array.IndexOf(args, "-puttrSettings") >= 0) { OpenSettings(); _settingsShotAt = Time.unscaledTime + 9f; }
-            if (hud != null) hud.enabled = true;
+            // puttr-app-2: built inside the app with no game to start (behind a page): the arcade's own home is never
+            // seen there, so its HUD stays off until a backdrop or a game switches it on.
+            if (hud != null) hud.enabled = !(Embedded && _startGame < 0 && _shotDir == null);
             _ready = true;
             _idleSince = Time.unscaledTime;
             Debug.Log("Puttr Arcade: built in " + clock.ElapsedMilliseconds + " ms");
@@ -782,6 +817,7 @@ namespace PuttrArcade
             _phase = Phase.Home;
             _idleSince = Time.unscaledTime;
             _menu = false;
+            _leaveAsk = false;
             Hud.SetMenuButton(false);
             Hud.HideOverlay();
             Hud.HideSetup();
@@ -1206,6 +1242,10 @@ namespace PuttrArcade
 
         void StartGame(int index)
         {
+            // puttr-app-2: started from the game page with this game's set behind it: the camera glides from where the
+            // backdrop left it to where play starts (the camera's own easing), in place of a cut.
+            bool glide = _backdrop && index >= 0 && index < _games.Length && _backdropMode == _games[index];
+            HideGhost();
             EndBackdrop();
             LogLeave();
             StopAllCoroutines();
@@ -1232,6 +1272,7 @@ namespace PuttrArcade
             Audio.UiStart();
             Hud.SmallBanner = _game.SmallBanner;
             _game.Begin(players);
+            Hud.SetView(_game.ViewName);   // puttr-app-2: the camera pill, for a game with more than one camera
             AppGameStarted?.Invoke(_game, Mathf.Min(players, _game.MaxPlayers)); // puttr-app-2
             _logGame = Shown(_game);   // puttr-app-2: the game played, not the mode that carried it
             _logPlayers = Mathf.Min(players, _game.MaxPlayers);
@@ -1240,7 +1281,7 @@ namespace PuttrArcade
             for (int i = 0; i < _logPlayers; i++) levels.Add(LevelNames[LevelOf(i)]);
             ArcadeLog.Event("game_start", "game", _logGame, "players", _logPlayers, "level", LevelNames[LevelOf(0)], "levels", string.Join(",", levels), "console", LogConsole());
             // From the home screen's view of the game, cut to where play starts.
-            if (_game.OwnStage || _game.OnMat) { _camPos = _game.CameraPosition; _camLook = _game.CameraLook; }
+            if (_game.OwnStage || _game.OnMat) { if (!glide) { _camPos = _game.CameraPosition; _camLook = _game.CameraLook; } }
             else { _camPos = IdleCameraPosition; _camLook = IdleCameraLook; }
             Hud.SetScoreVisible(true);
             if (!_game.OwnReadout) Hud.Banner(Shown(_game).ToUpperInvariant(), _game.Rule, Color.white, 3f);   // puttr-app-2
@@ -1350,7 +1391,7 @@ namespace PuttrArcade
             card.Board = new Hud.Line[top.Count];
             for (int i = 0; i < top.Count; i++) card.Board[i] = new Hud.Line { Name = top[i].Name, Value = top[i].Score + " " + _game.ScoreWord(top[i].Score), Lit = top[i].Fresh };
             Hud.SetTeeSign(0, 0);
-            Hud.ShowSummary(card);
+            if (!(Embedded && AppOwnsGameOver != null && AppOwnsGameOver())) Hud.ShowSummary(card);
             Shot("gameover");
         }
 
@@ -1361,6 +1402,7 @@ namespace PuttrArcade
         {
             if (_game == null || _phase == Phase.GameOver) return;
             _menu = true;
+            _leaveAsk = false;
             // puttr-app-2: the game's own name (a rule game on Rule Stage said "Rule Stage" here, a round "Free Putt"),
             // and the difficulty being played, which inside the app is chosen on the game page and shown nowhere else.
             var notes = new List<string> { "The game is waiting for you.", "Putts are not counted while this is open." };
@@ -1373,9 +1415,30 @@ namespace PuttrArcade
             });
         }
 
+        // puttr-app-2: leaving a game in play, from the pause card, Escape or a controller's Back. The app may want a
+        // word first (AppExitWarning): the card says what leaving does, and only "Post and leave" leaves.
+        bool _leaveAsk;
+
+        void LeavePlay()
+        {
+            string[] warning = Embedded && _game != null && _phase != Phase.GameOver && _phase != Phase.Home ? AppExitWarning?.Invoke() : null;
+            if (warning == null || warning.Length == 0) { ShowHome(); return; }
+            _menu = true;
+            _leaveAsk = true;
+            var notes = new List<string>();
+            for (int i = 1; i < warning.Length; i++) notes.Add(warning[i]);
+            Hud.ShowSummary(new Hud.Summary
+            {
+                Icon = _game.Icon, Accent = _game.Accent, Eyebrow = "LEAVE THIS ROUND?", Headline = warning[0],
+                Notes = notes.ToArray(),
+                Buttons = new[] { "Keep playing", "Post and leave" },
+            });
+        }
+
         void CloseMenu()
         {
             _menu = false;
+            _leaveAsk = false;
             Hud.HideOverlay();
         }
 
@@ -1525,6 +1588,10 @@ namespace PuttrArcade
             _offEnd = false;
             _trackLine.positionCount = 0;
             _trackFade = 1f;
+            // puttr-app-2: practice holds the path on the mat, bold, in the putt's colour (FreePuttMode.HoldPath).
+            _trackHeld = FreePuttMode.HoldPath && _game is FreePuttMode;
+            _trackColor = _trackHeld && !putt.Made ? Make.Red : Make.Bright;
+            _trackLine.widthMultiplier = _trackHeld ? 0.3f : 0.1f;
             if (!_game.OwnReadout) ShowPutt(putt);
             Ball ball = _ball = TakeBall();
 
@@ -1836,9 +1903,122 @@ namespace PuttrArcade
         // Just behind the console, under the level of its hood.
         static readonly Vector3 Doorway = new Vector3(0f, 9f, LaneSpec.RampEndZ + 2.6f);
 
+        // ── puttr-app-2: another Player's putt on this mat (a Versus match) ──
+        //
+        // The putt the other Player hit, rolled on this Player's own mat as the camera saw it on theirs: a second
+        // ball in its own colour, carried through the camera's frames exactly as the Player's own ball is (the same
+        // easing and curve), its path drawn on the carpet behind it. The frames are measured from the other Player's
+        // hole, so the ball arrives at this mat's hole where it arrived at theirs. It is a picture only: nothing is
+        // scored, no game sees it, and it goes the moment a real putt is hit.
+
+        GameObject _ghostBall;
+        LineRenderer _ghostLine;
+        Vector2[] _ghostPts;
+        float _ghostT, _ghostDt;
+        int _ghostDrawn;
+        bool _ghostMade;
+
+        /// <summary>The mat and the hole are in the picture and nothing is rolling: a putt can be shown on the mat now.
+        /// False for a game on a set of its own (On Fire) and one that never shows the mat (Ten Pin).</summary>
+        public bool CanGhost => _ready && !_backdrop && _game != null && !_game.OwnStage && !_game.SkipMat && (_phase == Phase.Ready || _phase == Phase.Between);
+
+        /// <summary>Rolls another Player's putt on the mat: the camera's frames of it and the hole they were measured
+        /// from (both in camera pixels, as saved), and whether it was holed. False when it cannot be shown.</summary>
+        public bool Ghost(IReadOnlyList<BallPoint> path, Hole hole, bool made, Color tint)
+        {
+            if (!CanGhost || path == null || path.Count < 2) return false;
+            float fps = Mathf.Max(20f, _console != null ? _console.framesPerSecond : PuttrAnalysis.DefaultFps);
+            Vector2[] pts = Eased(PuttrAnalysis.Launch(path, hole, fps).ApproachInches);
+            if (pts == null || pts.Length < 2) return false;
+            if (_ghostBall == null)
+            {
+                _ghostBall = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                _ghostBall.name = "Other Player's ball";
+                Destroy(_ghostBall.GetComponent<Collider>());
+                _ghostBall.transform.SetParent(World.Root, false);
+                _ghostBall.transform.localScale = Vector3.one * LaneSpec.BallRadius * 2f;
+                var renderer = _ghostBall.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial = Make.Lit(tint, 0.6f);
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                var lineGo = new GameObject("Other Player's path");
+                lineGo.transform.SetParent(World.Root, false);
+                _ghostLine = lineGo.AddComponent<LineRenderer>();
+                _ghostLine.sharedMaterial = Make.Glow(tint, true);
+                _ghostLine.widthMultiplier = 0.1f;
+                _ghostLine.useWorldSpace = true;
+                _ghostLine.alignment = LineAlignment.View;
+                _ghostLine.numCapVertices = 3;
+                _ghostLine.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            _ghostPts = pts;
+            _ghostMade = made;
+            _ghostDt = 1f / fps;
+            _ghostT = -4f * _ghostDt;   // the same run-in as a real putt's, before the camera's first sighting
+            _ghostDrawn = 0;
+            _ghostLine.positionCount = 0;
+            _ghostBall.transform.position = BallCenter(pts[0] + (pts[0] - pts[1]) * 4f);
+            _ghostBall.SetActive(true);
+            return true;
+        }
+
+        /// <summary>The other Player's ball and its path are taken off the mat.</summary>
+        public void HideGhost()
+        {
+            _ghostPts = null;
+            if (_ghostBall != null) _ghostBall.SetActive(false);
+            if (_ghostLine != null) _ghostLine.positionCount = 0;
+        }
+
+        void TickGhost()
+        {
+            if (_ghostPts == null) return;
+            // A real putt, or the game going: the picture goes at once.
+            if (_game == null || _game.OwnStage || _game.SkipMat || !(_phase == Phase.Ready || _phase == Phase.Between)) { HideGhost(); return; }
+            Vector2[] pts = _ghostPts;
+            int n = pts.Length;
+            float last = (n - 1) * _ghostDt;
+            _ghostT += Time.deltaTime;
+            float f = Mathf.Min(_ghostT, last) / _ghostDt;
+            while (_ghostDrawn < n && _ghostDrawn <= f)
+            {
+                _ghostLine.positionCount = _ghostDrawn + 1;
+                _ghostLine.SetPosition(_ghostDrawn, LaneSpec.OnSurface(pts[_ghostDrawn], 0.07f));
+                _ghostDrawn++;
+            }
+            if (_ghostT < last)
+            {
+                Vector2 p;
+                if (f < 0f) p = pts[0] + (pts[0] - pts[1]) * -f;
+                else { int i = Mathf.Min(n - 2, (int)f); p = Curve(pts, i, f - i); }
+                _ghostBall.transform.position = BallCenter(p);
+                return;
+            }
+            float after = _ghostT - last;
+            Vector2 end = pts[n - 1];
+            if (_ghostMade)
+            {
+                // Into the hole: across the lip to its middle, and down.
+                float k = Mathf.Clamp01(after / 0.3f);
+                _ghostBall.transform.position = Vector3.Lerp(BallCenter(end), LaneSpec.OnSurface(Vector2.zero, LaneSpec.BallRadius), k) + Vector3.down * (k * k * 3f);
+                if (after > 0.3f && _ghostBall.activeSelf) _ghostBall.SetActive(false);
+            }
+            else
+            {
+                // A miss: on a little the way it was going, slowing to a stop (six inches at most, never off the end).
+                Vector2 step = (end - pts[n - 2]) / _ghostDt * 0.25f;
+                if (step.magnitude > 6f) step = step.normalized * 6f;
+                float u = Mathf.Clamp01(after / 0.8f);
+                Vector2 p = end + step * (1f - (1f - u) * (1f - u));
+                p.y = Mathf.Max(p.y, -(LaneSpec.RampEndZ - 1f));
+                _ghostBall.transform.position = BallCenter(p);
+            }
+            if (after > 2.5f) HideGhost();
+        }
+
         void Update()
         {
             if (!_ready) return;
+            TickGhost();
             if (_backdrop) { Audio.Tick(Time.unscaledDeltaTime); _backdropMode?.Tick(); return; }   // puttr-app-2: no input under the app's page
             if (TraceNav && _traceEvents != _traceEventsSaid) { _traceEventsSaid = _traceEvents; Debug.Log("Puttr Arcade nav events so far: " + _traceEvents + "  keyboard " + (Keyboard.current != null ? Keyboard.current.displayName : "none") + "  gamepad " + (Gamepad.current != null ? Gamepad.current.displayName : "none")); }
             HandleTaps();
@@ -1870,8 +2050,8 @@ namespace PuttrArcade
             World.HoleRing.SetColor("_Color", ring);
 
             // The traced path fades once the putt is over.
-            if (_phase != Phase.Rolling) _trackFade = Mathf.MoveTowards(_trackFade, 0f, Time.unscaledDeltaTime * 0.6f);
-            Color trace = Make.Bright;
+            if (_phase != Phase.Rolling) _trackFade = Mathf.MoveTowards(_trackFade, _trackHeld && FreePuttMode.HoldPath ? 0.75f : 0f, Time.unscaledDeltaTime * 0.6f);
+            Color trace = _trackColor;
             trace.a = 0.85f * _trackFade;
             _trackMaterial.SetColor("_Color", trace);
 
@@ -1967,15 +2147,22 @@ namespace PuttrArcade
             _camera.transform.LookAt(look);
             // Behind the home screen the game sits to the right, clear of the words.
             if (_phase == Phase.Home) _camera.transform.Rotate(0f, -_camera.fieldOfView * 0.3f, 0f, Space.Self);
-            _camera.fieldOfView = Mathf.Lerp(_camera.fieldOfView, fixedMat ? MatFov(_camPos, _camLook) : Fitted(action ? view.CameraFov : 38f, action ? view : null), k);
+            float lensWant = fixedMat ? MatFov(_camPos, _camLook) : Fitted(action ? view.CameraFov : 38f, action ? view : null);
+            // puttr-app-2: a picture that is only part of the height drawn (an upright game whose world runs on under the
+            // app's cards): the game's lens is for its picture, so the camera's is opened to keep that framing there.
+            float tall = port.height > 0f ? Mathf.Clamp(picture.height / port.height, 0.2f, 1f) : 1f;
+            if (tall < 0.999f) lensWant = Mathf.Min(120f, 2f * Mathf.Atan(Mathf.Tan(lensWant * 0.5f * Mathf.Deg2Rad) / tall) * Mathf.Rad2Deg);
+            _camera.fieldOfView = Mathf.Lerp(_camera.fieldOfView, lensWant, k);
             // A picture that is not the middle of what is drawn: the lens is shifted, so what the camera looks at sits
             // in the middle of the picture and the world carries on to the far side of the screen behind the panel.
             float middle = port.width > 0f ? (picture.center.x - port.xMin) / port.width : 0.5f;
-            if (Mathf.Abs(middle - 0.5f) > 0.001f)
+            float middleUp = port.height > 0f ? (picture.center.y - port.yMin) / port.height : 0.5f;
+            if (Mathf.Abs(middle - 0.5f) > 0.001f || Mathf.Abs(middleUp - 0.5f) > 0.001f)
             {
                 _camera.ResetProjectionMatrix();
                 Matrix4x4 lens = _camera.projectionMatrix;
                 lens[0, 2] = 1f - 2f * middle;
+                lens[1, 2] = 1f - 2f * middleUp;
                 _camera.projectionMatrix = lens;
                 _lensShifted = true;
             }
@@ -2156,9 +2343,16 @@ namespace PuttrArcade
             if (_menu)
             {
                 if (part[0] != "button") return;
+                if (_leaveAsk)
+                {
+                    // puttr-app-2: the leave card (LeavePlay): Keep playing, or Post and leave.
+                    if (n == 0) CloseMenu();
+                    else if (n == 1) { _leaveAsk = false; AppExitConfirmed?.Invoke(); ShowHome(); }
+                    return;
+                }
                 if (n == 0) CloseMenu();
                 else if (n == 1) StartGame(_selected);
-                else ShowHome();
+                else LeavePlay();
                 return;
             }
 
@@ -2194,6 +2388,7 @@ namespace PuttrArcade
                     break;
                 default:
                     if (hit == "menu" || hit == "brand") OpenMenu();
+                    else if (hit == "cam" && _game != null) _game.Nudge(1);   // puttr-app-2: the camera pill (GameMode.ViewName)
                     break;
             }
 #endif
@@ -2343,7 +2538,7 @@ namespace PuttrArcade
                     else if (back) ShowHome();
                     break;
                 default:
-                    if (back) ShowHome();
+                    if (back) { if (_leaveAsk) CloseMenu(); else LeavePlay(); }
                     else if (_phase == Phase.Ready && _game != null && (left || right)) _game.Nudge(left ? -1 : 1);
                     break;
             }
@@ -2444,7 +2639,7 @@ namespace PuttrArcade
                 return;
             }
 
-            if (kb.escapeKey.wasPressedThisFrame || kb.mKey.wasPressedThisFrame) { ShowHome(); return; }
+            if (kb.escapeKey.wasPressedThisFrame || kb.mKey.wasPressedThisFrame) { if (_leaveAsk) CloseMenu(); else if (_phase == Phase.GameOver) ShowHome(); else LeavePlay(); return; }
             if (kb.rKey.wasPressedThisFrame) { StartGame(_selected); return; }
             if (_phase == Phase.GameOver && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)) { StartGame(_selected); return; }
             if (_phase == Phase.Ready && _game != null && !_menu)

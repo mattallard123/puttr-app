@@ -1,0 +1,549 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Mini Golf 3D</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,700;0,800;1,700;1,800&display=swap">
+<style>
+/* Layout: one dark column in the app's Broadcast system. One live 3D scene, shown wide and again in a phone. */
+:root{
+  color-scheme:dark;
+  --base:rgb(10,12,13); --surface:rgb(21,24,27); --surface2:rgb(34,38,42);
+  --line:rgb(38,42,46); --text:#fff; --soft:rgb(196,201,205); --text2:rgb(139,147,153);
+  --brand:rgb(45,140,60); --bright:rgb(122,212,70); --gold:rgb(255,210,74);
+  --font:"Montserrat","Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{background:var(--base);color:var(--text);font:500 15px/1.5 var(--font);margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 64px}
+.page{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+section{display:flex;flex-direction:column;gap:16px;min-width:0}
+h1{font:italic 800 44px/1 var(--font);text-transform:uppercase;margin:0;text-wrap:balance}
+h2{font:700 11px/1 var(--font);letter-spacing:.14em;text-transform:uppercase;margin:0}
+h2::before{content:"/ ";color:var(--bright)}
+h3{font:italic 700 20px/1.1 var(--font);text-transform:uppercase;margin:0}
+p{margin:0;color:var(--soft);max-width:68ch}
+a{color:var(--bright)}
+.caps{font:700 11px/1.2 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--text2)}
+.green{color:var(--bright)} .gold{color:var(--gold)}
+.num{font:italic 700 28px/1 var(--font);font-variant-numeric:tabular-nums}
+.b13{font-size:13px;color:var(--text2)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.card p{font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:700 11px/1 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--text2);background:none;
+  border:1px solid var(--line);border-radius:4px;padding:0 14px;min-height:44px;cursor:pointer}
+.chip[aria-pressed=true]{background:#fff;color:#000;border-color:#fff}
+.chip:focus-visible,.main:focus-visible{outline:2px solid var(--bright);outline-offset:2px}
+.main{font:italic 800 15px/1 var(--font);letter-spacing:.06em;text-transform:uppercase;color:#fff;background:var(--brand);border:0;
+  min-height:48px;padding:0 36px;cursor:pointer;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+/* the game, wide */
+.wide{position:relative;aspect-ratio:16/9;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:#000}
+.wide canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+.wide canvas:active{cursor:grabbing}
+.hud{position:absolute;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.hud.tl{top:16px;left:16px}
+.hud.tr{top:16px;right:16px;text-align:right;align-items:flex-end}
+.hud.br{right:16px;bottom:16px;min-width:190px;gap:8px}
+.hud.bl{left:16px;bottom:16px;max-width:46%}
+.prow{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;font-weight:700}
+.prow i{width:12px;height:12px;border-radius:50%}
+.prow .num{font-size:20px}
+.bar{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:flex-end}
+.grp{display:flex;flex-direction:column;gap:8px}
+.bar .main{margin-left:auto}
+.nogl{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--soft)}
+/* the phone */
+.two{display:grid;grid-template-columns:auto minmax(0,1fr);gap:32px;align-items:start}
+.phone{width:300px;max-width:100%;border:1px solid var(--surface2);border-radius:30px;background:var(--base);padding:18px 12px 22px;display:flex;flex-direction:column;gap:12px}
+.phone .window{border:1px solid var(--line);border-radius:4px 4px 0 0;overflow:hidden;background:#000}
+.phone canvas{display:block;width:100%;aspect-ratio:5/6}
+#pFt,.phone .under .caps{white-space:nowrap}
+.phone .under{background:var(--surface);border:1px solid var(--line);border-top:0;border-radius:0 0 4px 4px;padding:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.phone .prow{padding:10px 12px;border-top:1px solid var(--line)}
+.phone .prow:first-child{border-top:0}
+.plist{background:var(--surface);border:1px solid var(--line);border-radius:4px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+@media (max-width:760px){
+  h1{font-size:28px}
+  .two{grid-template-columns:1fr;justify-items:center}
+  .hud.tr,.hud.br{display:none}
+  .hud{padding:8px 10px}.hud.tl{top:8px;left:8px}.hud.bl{left:8px;bottom:8px;max-width:86%}
+  .hud .num{font-size:20px}
+  .bar .main{margin-left:0;width:100%}
+}
+</style>
+
+<div class="page">
+<section>
+  <span class="caps green">Puttr 2 · Mini Golf · concept</span>
+  <h1>Mini Golf in 3D</h1>
+  <p>Eighteen of the signature holes, three from each park, built as 3D you can turn. Pick a park and a hole, change the camera, then putt. The plan, the parks and the app screens are in <a href="https://claude.ai/artifact/FVgKwAcBeDy5PaZWZcXXqw">Puttr Mini Golf</a>.</p>
+</section>
+
+<section>
+  <h2>Park</h2>
+  <div class="chips" id="parks"></div>
+</section>
+
+<section>
+  <h2>On the TV and tablet</h2>
+  <div class="wide" id="wide">
+    <canvas id="gl" aria-label="3D view of the hole. Drag to turn it."></canvas>
+    <div class="nogl" id="nogl">This browser could not start 3D graphics, so the hole cannot be drawn here.</div>
+    <div class="hud tl"><span class="caps" id="hHole"></span><h3 id="hName"></h3><span class="b13" id="hDist"></span></div>
+    <div class="hud tr"><span class="caps">Ideal putt</span><span class="num" id="hPace"></span><span class="b13" id="hLine"></span></div>
+    <div class="hud bl"><span class="b13" id="hHook" style="color:var(--soft)"></span></div>
+    <div class="hud br">
+      <div class="prow"><i style="background:#fff"></i><span>You</span><span class="num green">−2</span></div>
+      <div class="prow"><i style="background:#ff5252"></i><span>Ava</span><span class="num">E</span></div>
+    </div>
+  </div>
+  <div class="bar">
+    <div class="grp"><span class="caps">Hole</span><div class="chips" id="holes"></div></div>
+    <div class="grp"><span class="caps">Camera</span><div class="chips" id="cams"></div></div>
+    <div class="grp" id="lineGrp"><span class="caps">Line</span><div class="chips" id="lines"></div></div>
+    <button class="main" id="putt">Putt</button>
+  </div>
+  <span class="b13">Drag the picture to turn the hole. In the app the putt on the green is the button; here the button stands in for it.</span>
+</section>
+
+<section>
+  <h2>On the phone</h2>
+  <div class="two">
+    <div class="phone">
+      <div><span class="caps" id="pHole"></span><h3 id="pName"></h3></div>
+      <div>
+        <div class="window"><canvas id="pc"></canvas></div>
+        <div class="under"><div><span class="caps">To the cup</span><div class="num" id="pFt"></div></div><span class="b13" id="pPlays" style="text-align:right"></span></div>
+      </div>
+      <div class="plist">
+        <div class="prow"><i style="background:#fff"></i><span>You</span><span class="num green">−2</span></div>
+        <div class="prow"><i style="background:#ff5252"></i><span>Ava</span><span class="num">E</span></div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="card"><h3>Three cameras</h3><p>Broadcast is the default while the ball rolls. Tee drops behind the ball to read the putt. Top is the plan from the first mockup, for a hole with a route to learn.</p></div>
+      <div class="card"><h3>A hole is data</h3><p>Every hole here is raised from the same outline and piece list as its flat plan. Nobody models a hole by hand, which is what makes 108 of them realistic.</p></div>
+      <div class="card"><h3>A park is dressing</h3><p>The pieces are shared. A park swaps the felt, the kerbs, the ground, the light and the props around the hole.</p></div>
+      <div class="card"><h3>What this is not</h3><p>A browser sketch made of simple shapes. It shows the camera, scale, colour and motion. The Unity build would use real models and lighting, the way Tracks got its realistic look.</p></div>
+    </div>
+  </div>
+</section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* A hole plan lives in a 200 x 110 box, the same data as the flat plans. o = outlines, f = pieces, ways = route, ace = ace line. */
+const PARKS = [
+{ id:'boardwalk', name:'The Boardwalk', felt:'#2f8f4e', kerb:'#efe7d2', water:'#2b86c4', accent:'#d9453a',
+  sky:['#27407a','#f6a66a'], hemi:['#bcd4ff','#7a5a3a',.8], sun:['#fff1dc',1.15,-8,14,9],
+  holes:[
+   {n:3,nm:'The Windmill',par:2,hook:'Through the door while no blade hangs in front of it.',ideal:['Firm','Through the door between blades'],
+    o:[[[10,25],[190,25],[190,85],[10,85]]],f:[['wall',100,25,100,49],['wall',100,61,100,72],['mill',100,55],['sand',100,80,10,4]],tee:[24,55],cup:[172,55],ways:[[[24,55],[84,79],[116,79],[172,55]]],ace:[[24,55],[172,55]]},
+   {n:6,nm:'The Long S',par:4,hook:'A double bend with sand at both elbows.',ideal:['1 ft past','Die it at each elbow'],
+    o:[[[10,10],[190,10],[190,66],[36,66],[36,78],[190,78],[190,100],[10,100],[10,44],[164,44],[164,32],[10,32]]],f:[['sand',183,60,6,5],['sand',17,94,6,5]],tee:[22,21],cup:[176,89],ways:[[[22,21],[177,21],[177,55],[23,55],[23,89],[176,89]]]},
+   {n:7,nm:'Loop the Loop',par:2,hook:'Enough pace gets round the loop; too little rolls back.',ideal:['Firm','Carry the loop'],
+    o:[[[10,38],[190,38],[190,72],[10,72]]],f:[['loop',100,55,15],['boost',40,48,22,14,0]],tee:[22,55],cup:[176,55],ways:[[[22,55],[176,55]]]}]},
+{ id:'tiki', name:'Tiki Falls', felt:'#2a7d5a', kerb:'#d2a850', water:'#1fa3b8', accent:'#ff6a2b',
+  sky:['#0f3a4a','#f2c078'], hemi:['#bfe6e0','#24452c',.75], sun:['#ffe2b8',1.1,-9,13,8],
+  holes:[
+   {n:4,nm:'Lazy River',par:3,hook:'The current carries the ball downstream. Aim above the cup.',ideal:['Aim high','The current takes it down'],
+    o:[[[10,20],[190,20],[190,90],[10,90]]],f:[['river',84,20,34,70,90],['bump',150,70,5]],tee:[24,48],cup:[174,62],ways:[[[24,48],[84,44],[118,60],[174,62]]]},
+   {n:9,nm:'The Falls',par:3,hook:'The cup is behind the waterfall. Go when the curtain parts.',ideal:['On the beat','Go when the curtain parts'],
+    o:[[[10,60],[120,60],[120,15],[190,15],[190,95],[10,95]]],f:[['fall',120,48,190,48],['bump',96,70,5],['prop',60,34,16],['prop',84,26,9]],tee:[24,78],cup:[155,28],ways:[[[24,78],[155,78],[155,28]]]},
+   {n:18,nm:'Eruption',par:4,hook:'Up the cone to a cup at the top. Short rolls all the way back.',ideal:['Firm','Reach the top or roll back'],
+    o:[[[10,40],[90,40],[110,12],[170,12],[192,55],[170,98],[110,98],[90,70],[10,70]]],f:[['mound',140,55,30,1.3],['lava',124,24,9,5],['lava',152,88,11,5]],tee:[22,55],cup:[140,55],ways:[[[22,55],[140,55]]]}]},
+{ id:'neon', name:'Neon Arcade', felt:'#2a1d6e', kerb:'#ff3ea5', water:'#25e6ff', accent:'#25e6ff',
+  sky:['#05030c','#1a0b3a'], hemi:['#8f78ff','#160a30',.7], sun:['#c8d4ff',.7,-8,14,9],
+  holes:[
+   {n:3,nm:'Warp Zone',par:2,hook:'Two greens, one portal. In here, out there.',ideal:['Any pace','Only the line matters'],
+    o:[[[10,60],[92,60],[92,98],[10,98]],[[108,12],[190,12],[190,50],[108,50]]],f:[['pipe',78,79,122,31]],tee:[22,79],cup:[176,31],ways:[[[22,79],[72,79]],[[128,31],[176,31]]]},
+   {n:2,nm:'Multiball',par:3,hook:'A triangle of bumpers in front of the cup.',ideal:['Soft','The bumpers kick hard'],
+    o:[[[10,35],[70,35],[95,12],[190,12],[190,98],[95,98],[70,75],[10,75]]],f:[['bump',122,34,6],['bump',122,76,6],['bump',152,55,7]],tee:[22,55],cup:[178,55],ways:[[[22,55],[130,55],[152,32],[178,55]]]},
+   {n:8,nm:'Spinner',par:3,hook:'A turning cross in the middle of the lane.',ideal:['On the beat','Between the arms'],
+    o:[[[10,28],[190,28],[190,82],[10,82]]],f:[['spin',104,55,22],['boost',36,48,22,14,0]],tee:[20,55],cup:[176,55],ways:[[[20,55],[176,55]]]}]},
+{ id:'diamond', name:'Black Diamond', felt:'#6fb0d8', kerb:'#7a4a2a', water:'#5fb4dc', accent:'#e0443a', cap:true,
+  sky:['#5c97c8','#cfe0ec'], hemi:['#cfe0f5','#8fa3b3',.6], sun:['#fff6e8',.85,-8,14,9],
+  holes:[
+   {n:10,nm:'Ski Jump',par:3,hook:'Down the ramp and over the gap. Pace sets the landing.',ideal:['Firm','Clear the gap'],
+    o:[[[10,38],[190,38],[190,72],[10,72]]],f:[['slope',26,38,54,34,0],['gap',90,38,24,34],['mound',154,55,15]],tee:[18,55],cup:[154,55],ways:[[[18,55],[154,55]]]},
+   {n:2,nm:'Ice Rink',par:3,hook:'Sheet ice from boards to boards. Half pace.',ideal:['Half pace','Ice runs on'],
+    o:[[[30,15],[170,15],[190,35],[190,75],[170,95],[30,95],[10,75],[10,35]]],f:[['ice',100,55,72,34],['bump',100,55,4]],tee:[24,55],cup:[176,55],ways:[[[24,55],[100,40],[176,55]]]},
+   {n:12,nm:'Avalanche',par:4,hook:'Snowballs roll across the lane on the beat.',ideal:['On the beat','Between the snowballs'],
+    o:[[[10,20],[190,20],[190,90],[10,90]]],f:[['roller',64,28,82,6,3.2],['roller',104,82,28,6,2.6],['roller',144,28,82,6,3.8]],tee:[22,55],cup:[178,55],ways:[[[22,55],[178,55]]]}]},
+{ id:'cove', name:'Dead Man’s Cove', felt:'#3b7a57', kerb:'#6b4526', water:'#14506e', accent:'#d8b25a',
+  sky:['#050b16','#12304a'], hemi:['#8fb0d6','#12303f',.8], sun:['#bcd4ff',1.0,-9,13,7],
+  holes:[
+   {n:3,nm:'Cannon',par:3,hook:'Roll into the breech. Pace sets how far it fires.',ideal:['Soft','Pace sets the range'],
+    o:[[[10,60],[84,60],[84,98],[10,98]],[[116,12],[190,12],[190,58],[116,58]]],f:[['cannon',66,79,146,36]],tee:[22,79],cup:[172,36],ways:[[[22,79],[58,79]],[[146,36],[172,36]]]},
+   {n:13,nm:'Davy Jones',par:3,hook:'Let the whirlpool bend the ball round the wall.',ideal:['Dying','Let the pool bend it'],
+    o:[[[10,15],[190,15],[190,95],[10,95]]],f:[['wall',100,15,100,58],['well',100,76,17]],tee:[24,35],cup:[176,35],ways:[[[24,35],[68,62],[100,78],[132,62],[176,35]]]},
+   {n:18,nm:'Treasure',par:3,hook:'Into the chest while the lid is up.',ideal:['On the beat','In while the lid is up'],
+    o:[[[10,40],[120,40],[140,20],[190,20],[190,90],[140,90],[120,70],[10,70]]],f:[['sand',162,55,22,26],['gate',138,42,138,68],['bump',70,48,4],['bump',92,62,4],['chest',178,55]],tee:[22,55],cup:[164,55],ways:[[[22,55],[164,55]]]}]},
+{ id:'lunar', name:'Lunar Links', felt:'#aab3bf', kerb:'#f2f4f6', water:'#2c3a55', accent:'#ff8a3c',
+  sky:['#000000','#05070d'], hemi:['#8fa0c8','#14171c',.28], sun:['#ffffff',1.35,-12,9,7],
+  holes:[
+   {n:17,nm:'Black Hole',par:3,hook:'Too slow spirals in. Too fast slings out.',ideal:['Dying','Too fast slings out'],
+    o:[[[60,8],[140,8],[190,40],[190,70],[140,102],[60,102],[10,70],[10,40]]],f:[['well',100,55,40]],tee:[24,55],cup:[100,55],ways:[[[24,55],[58,30],[108,24],[138,50],[120,74],[96,68],[100,55]]]},
+   {n:8,nm:'Docking',par:4,hook:'A turning ring with one gap. The cup is inside.',ideal:['On the beat','Through the gap in the ring'],
+    o:[[[10,40],[70,40],[85,10],[155,10],[190,55],[155,100],[85,100],[70,70],[10,70]]],f:[['ring',120,55,30]],tee:[22,55],cup:[120,55],ways:[[[22,55],[120,55]]]},
+   {n:5,nm:'Slingshot',par:3,hook:'Swing round a moon’s pull to clear the wall.',ideal:['Firm','Swing round the well'],
+    o:[[[10,15],[190,15],[190,95],[10,95]]],f:[['wall',60,55,150,55],['well',166,68,14]],tee:[24,76],cup:[150,34],ways:[[[24,76],[140,80],[172,60],[150,34]]]}]}
+];
+
+/* ---------- three.js setup ---------- */
+const S = .1, T = .5, KH = .3, KT = .24;
+const X = x => (x-100)*S, Z = y => (y-55)*S;
+const C = c => new THREE.Color(c).convertSRGBToLinear();
+function M(col,o){ const q = Object.assign({roughness:.85,metalness:0}, o||{}); q.color = C(col); if (q.emissive) q.emissive = C(q.emissive); return new THREE.MeshStandardMaterial(q); }
+const B = col => new THREE.MeshBasicMaterial({color:C(col)});
+let seed = 7; const rnd = () => (seed = (seed*16807) % 2147483647) / 2147483647;
+
+const canvas = $('#gl'), pc = $('#pc'), pctx = pc.getContext('2d');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({canvas, antialias:true}); } catch(e) { $('#nogl').style.display = 'flex'; }
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(40, 16/9, .1, 400), camP = new THREE.PerspectiveCamera(55, 5/6, .1, 400);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1), sun = new THREE.DirectionalLight(0xffffff, 1);
+scene.add(hemi, sun, sun.target);
+let controls, holeG, parkG, anim = [], ball, path = null, W = 1, H = 1;
+const state = {p:0, h:0, cam:'broadcast', line:'safe'};
+let tween = null, putt = null, last = 0;
+
+if (renderer) {
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  sun.castShadow = true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
+  Object.assign(sun.shadow.camera, {left:-22, right:22, top:16, bottom:-16, near:1, far:60});
+  controls = new THREE.OrbitControls(cam, canvas);
+  Object.assign(controls, {enableDamping:true, enablePan:false, enableZoom:false, maxPolarAngle:1.5, minPolarAngle:.02});
+  controls.addEventListener('start', () => { tween = null; });
+}
+
+/* ---------- small builders ---------- */
+function add(g,geo,mat,x=0,y=0,z=0,cast=true){ const m = new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.castShadow = cast; m.receiveShadow = true; g.add(m); return m; }
+const box = (g,w,h,d,mat,x,y,z) => add(g,new THREE.BoxGeometry(w,h,d),mat,x,y,z);
+const cyl = (g,rt,rb,h,mat,x,y,z,seg=20) => add(g,new THREE.CylinderGeometry(rt,rb,h,seg),mat,x,y,z);
+const sph = (g,r,mat,x,y,z) => add(g,new THREE.SphereGeometry(r,24,16),mat,x,y,z);
+function bar(g,x1,z1,x2,z2,h,th,mat,y0=0){ const dx=x2-x1, dz=z2-z1; const m = box(g,Math.hypot(dx,dz),h,th,mat,(x1+x2)/2,y0+h/2,(z1+z2)/2); m.rotation.y = -Math.atan2(dz,dx); return m; }
+function beam(g,a,b,r,mat){ const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), L = D.length();
+  const m = add(g,new THREE.CylinderGeometry(r,r,L,8),mat,A.x+D.x/2,A.y+D.y/2,A.z+D.z/2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),D.normalize()); return m; }
+function flat(mat){ mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -2; return mat; }
+function disc(g,x,z,rx,rz,mat,y=.012){ const m = add(g,new THREE.CircleGeometry(1,40),flat(mat),x,y,z,false); m.rotation.x = -Math.PI/2; m.scale.set(rx,rz,1); return m; }
+function tex(w,h,draw){ const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'),w,h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t; }
+function chevTex(bg,fg,n){ return tex(256,128,(x)=>{ x.fillStyle = bg; x.fillRect(0,0,256,128); x.strokeStyle = fg; x.lineWidth = 14; x.lineCap = x.lineJoin = 'round';
+  for (let i=0;i<n;i++){ const cx = 256*(i+.5)/n; x.beginPath(); x.moveTo(cx-18,30); x.lineTo(cx+18,64); x.lineTo(cx-18,98); x.stroke(); } }); }
+function strip(g,f,t,o){ /* flat rectangle [a,b,c,d,deg] with an arrow texture pointing along deg */
+  const [,a,b,c,d,deg] = f, turn = deg === 90, m = add(g,new THREE.PlaneGeometry((turn?d:c)*S,(turn?c:d)*S),flat(new THREE.MeshStandardMaterial(Object.assign({map:t,roughness:.6},o||{}))),X(a+c/2),.012,Z(b+d/2),false);
+  m.rotation.set(-Math.PI/2,0,turn?-Math.PI/2:0); return m; }
+function feltTex(){ const t = tex(64,64,(x)=>{ x.fillStyle = '#fff'; x.fillRect(0,0,64,64); x.fillStyle = '#e4e4e4'; x.fillRect(0,0,32,64); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(.5,.5); return t; }
+function gridTex(){ const t = tex(64,64,(x)=>{ x.fillStyle = '#000'; x.fillRect(0,0,64,64); x.strokeStyle = '#fff'; x.lineWidth = 2; x.strokeRect(0,0,64,64); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1,1); return t; }
+function clear(g){ if (!g) return; g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material)?o.material:[o.material]).forEach(m => { ['map','emissiveMap'].forEach(k => m[k] && m[k].dispose()); m.dispose(); }); }); scene.remove(g); }
+function inside(x,y,poly){ let c = false; for (let i=0,j=poly.length-1;i<poly.length;j=i++){ const [xi,yi] = poly[i], [xj,yj] = poly[j]; if ((yi>y) !== (yj>y) && x < (xj-xi)*(y-yi)/(yj-yi)+xi) c = !c; } return c; }
+
+/* height of the felt at a plan point: mounds rise, wells sink */
+const moundH = f => f[4] || Math.min(.8, f[3]*S*.3), wellD = f => Math.min(.42, f[3]*S*.5);
+function hAt(h,px,py){ let y = 0; for (const f of h.f){ const d = Math.hypot(px-f[1],py-f[2]), R = f[3];
+  if (f[0]==='mound' && d<R) y = Math.max(y, moundH(f)*Math.sqrt(1-d*d/(R*R)));
+  if (f[0]==='well' && d<R) y = -wellD(f)*Math.pow(1-d/R,2); } return y; }
+
+/* ---------- the hole ---------- */
+function buildHole(){
+  clear(holeG); holeG = new THREE.Group(); scene.add(holeG);
+  const g = holeG, p = PARKS[state.p], h = p.holes[state.h], neon = p.id === 'neon';
+  const feltM = M(p.felt,{roughness:.95, map:neon?null:feltTex()});
+  if (neon){ feltM.emissive = C(p.accent); feltM.emissiveMap = gridTex(); feltM.emissiveIntensity = .3; }
+  const sideM = M(p.kerb,{roughness:.9, side:THREE.DoubleSide}); sideM.color.multiplyScalar(.5);
+  const kerbM = M(p.kerb, neon ? {emissive:p.kerb, emissiveIntensity:.9, roughness:.4} : {roughness:.6});
+  const accM = M(p.accent, neon ? {emissive:p.accent, emissiveIntensity:.9} : {roughness:.5});
+  const white = M('#ffffff',{roughness:.5});
+
+  /* cut the felt where water, a gap or a well goes */
+  const cuts = h.o.map(() => []), which = (x,y) => Math.max(0, h.o.findIndex(o => inside(x,y,o)));
+  h.f.forEach(f => { const [t,a,b,c,d] = f;
+    if (t==='well'){ const q = new THREE.Path(); q.absarc(X(a),-Z(b),c*S,0,Math.PI*2,true); cuts[which(a,b)].push(q); }
+    if (t==='gap' || t==='river'){ const q = new THREE.Path(), x1 = X(a), x2 = X(a+c), y1 = -Z(b+.4), y2 = -Z(b+d-.4);
+      q.moveTo(x1,y1); q.lineTo(x2,y1); q.lineTo(x2,y2); q.lineTo(x1,y2); q.closePath(); cuts[which(a+c/2,b+d/2)].push(q); } });
+  h.o.forEach((o,i) => {
+    const sh = new THREE.Shape(o.map(([x,y]) => new THREE.Vector2(X(x),-Z(y)))); sh.holes = cuts[i];
+    const geo = new THREE.ExtrudeGeometry(sh,{depth:T, bevelEnabled:false, curveSegments:48}); geo.rotateX(-Math.PI/2); geo.translate(0,-T,0);
+    add(g,geo,[feltM,sideM]);
+    o.forEach((q,k) => { const r = o[(k+1)%o.length];
+      bar(g,X(q[0]),Z(q[1]),X(r[0]),Z(r[1]),KH,KT,kerbM); cyl(g,KT/2,KT/2,KH,kerbM,X(q[0]),KH/2,Z(q[1]),12);
+      if (p.cap) bar(g,X(q[0]),Z(q[1]),X(r[0]),Z(r[1]),.06,KT+.06,white,KH); });
+  });
+
+  h.f.forEach(f => { const [t,a,b,c,d,e] = f;
+    switch(t){
+    case 'wall': bar(g,X(a),Z(b),X(c),Z(d),KH,KT,kerbM); if (p.cap) bar(g,X(a),Z(b),X(c),Z(d),.06,KT+.06,white,KH); break;
+    case 'bump': { cyl(g,c*S,c*S,.5,accM,X(a),.25,Z(b),28); cyl(g,c*S*.72,c*S*.72,.06,white,X(a),.53,Z(b),28); break; }
+    case 'sand': disc(g,X(a),Z(b),c*S,d*S,M('#d9c08a',{roughness:1})); break;
+    case 'ice': disc(g,X(a),Z(b),c*S,d*S,M('#eaf6fc',{roughness:.06, metalness:.15})); break;
+    case 'lava': disc(g,X(a),Z(b),c*S,d*S,M('#ff6a2b',{emissive:'#ff5a1a', emissiveIntensity:1.2})); break;
+    case 'prop': disc(g,X(a),Z(b),c*S,c*S,M(p.water,{roughness:.15, metalness:.2}),-T+.02); break;
+    case 'boost': { const tx = chevTex('#15181b','#ffd24a',3); strip(g,f,tx,{emissive:C('#ffffff'), emissiveMap:tx, emissiveIntensity:.6}); break; }
+    case 'slope': strip(g,f,chevTex('#e8f2f8','#1c2f3d',4)); break;
+    case 'river': { const tx = chevTex(p.water,'#ffffff',3); tx.wrapS = THREE.RepeatWrapping; const m = strip(g,f,tx,{roughness:.2}); m.position.y = -.14; anim.push(t2 => { tx.offset.x = -t2*.35; }); break; }
+    case 'gap': { const m = add(g,new THREE.PlaneGeometry(c*S,d*S),B('#0d1820'),X(a+c/2),-T+.03,Z(b+d/2),false); m.rotation.x = -Math.PI/2;
+      const k = box(g,.46,.06,d*S-.3,accM,X(a)-.21,.11,Z(b+d/2)); k.rotation.z = .5; break; }
+    case 'mill': mill(g,X(a),Z(b),p,accM,white); break;
+    case 'loop': { const R = c*S, G = new THREE.Group(); G.position.set(X(a),R,Z(b)); g.add(G);
+      const band = new THREE.CylinderGeometry(R,R,.7,64,1,true); band.rotateX(Math.PI/2); add(G,band,M(p.felt,{roughness:.9, side:THREE.DoubleSide}));
+      [-.37,.37].forEach(z => add(G,new THREE.TorusGeometry(R,.07,8,64),kerbM,0,0,z));
+      [-.5,.5].forEach(z => { beam(g,[X(a)-R*.9,0,Z(b)+z],[X(a),R,Z(b)+z],.05,white); beam(g,[X(a)+R*.9,0,Z(b)+z],[X(a),R,Z(b)+z],.05,white); }); break; }
+    case 'pipe': [[a,b],[c,d]].forEach(([x,y],i) => { const G = new THREE.Group(); G.position.set(X(x),.55,Z(y)); G.rotation.y = Math.PI/2; g.add(G);
+      add(G,new THREE.TorusGeometry(.5,.08,10,36),accM); const m = add(G,new THREE.CircleGeometry(.45,32),new THREE.MeshBasicMaterial({color:C(i?'#ff3ea5':'#3a1d8a'), side:THREE.DoubleSide, transparent:true, opacity:.85}),0,0,0,false);
+      anim.push(t2 => { m.scale.setScalar(.82+.16*Math.sin(t2*4+i)); }); }); break;
+    case 'cannon': { const G = new THREE.Group(); G.position.set(X(a),0,Z(b)); G.rotation.y = -Math.atan2(Z(d)-Z(b),X(c)-X(a)); g.add(G);
+      const iron = M('#1b1d20',{roughness:.4, metalness:.6}), br = new THREE.CylinderGeometry(.2,.3,1.5,20); br.rotateZ(-Math.PI/2);
+      const m = add(G,br,iron,.25,.55,0); m.rotation.z = .6; add(G,new THREE.TorusGeometry(.21,.05,8,20),accM,.86,.97,0).rotation.set(0,Math.PI/2,0);
+      [-.36,.36].forEach(z => { const w = cyl(G,.34,.34,.1,M(p.kerb),0,.34,z,18); w.rotation.x = Math.PI/2; });
+      for (let i=1;i<16;i++){ const u = i/16; sph(g,.05,B(p.accent),X(a)+(X(c)-X(a))*u,.5+3.2*4*u*(1-u),Z(b)+(Z(d)-Z(b))*u).castShadow = false; }
+      add(g,new THREE.TorusGeometry(.5,.03,6,36),accM,X(c),.03,Z(d),false).rotation.x = Math.PI/2; break; }
+    case 'well': { const R = c*S, D = wellD(f), pts = []; for (let i=0;i<=20;i++){ const r = R*(1-i/20*.97); pts.push(new THREE.Vector2(r,-D*Math.pow(1-r/R,2))); }
+      add(g,new THREE.LatheGeometry(pts,48),M(p.water,{roughness:.3, metalness:.2, side:THREE.DoubleSide}),X(a),0,Z(b),false);
+      const G = new THREE.Group(); G.position.set(X(a),0,Z(b)); g.add(G);
+      [1,.66,.33].forEach(k => add(G,new THREE.TorusGeometry(R*k,k===1?.035:.02,6,64),B(p.accent),0,-D*Math.pow(1-k,2)+.012,0,false).rotation.x = Math.PI/2);
+      for (let i=0;i<3;i++){ const arm = add(G,new THREE.TorusGeometry(R*.5,.016,6,24,2.2),B('#ffffff'),0,-D*.2,0,false); arm.rotation.set(Math.PI/2,0,i*2.09); arm.material.transparent = true; arm.material.opacity = .45; }
+      anim.push(t2 => { G.rotation.y = -t2*.6; }); break; }
+    case 'mound': { const R = c*S, mh = moundH(f), volcano = p.id === 'tiki';
+      const m = add(g,new THREE.SphereGeometry(1,40,14,0,Math.PI*2,0,Math.PI/2),M(volcano?'#4a352c':p.felt,{roughness:.95}),X(a),0,Z(b)); m.scale.set(R,mh,R);
+      if (volcano) [.92,.6].forEach(k => add(g,new THREE.TorusGeometry(R*k,.03,6,48),M('#ff6a2b',{emissive:'#ff5a1a', emissiveIntensity:1.3}),X(a),mh*Math.sqrt(1-k*k)+.02,Z(b),false).rotation.x = Math.PI/2); break; }
+    case 'gate': { const G = new THREE.Group(); g.add(G); const m = bar(G,X(a),Z(b),X(c),Z(d),.6,.14,accM);
+      [[a,b],[c,d]].forEach(([x,y]) => cyl(g,.1,.1,1.5,kerbM,X(x),.75,Z(y),10)); bar(g,X(a),Z(b),X(c),Z(d),.14,.2,kerbM,1.5);
+      anim.push(t2 => { m.position.y = .3 + .85*Math.max(0,Math.min(1,.5+Math.sin(t2*2.1))); }); break; }
+    case 'fall': { const L = Math.hypot(X(c)-X(a),Z(d)-Z(b)), G = new THREE.Group(); G.position.set((X(a)+X(c))/2,0,(Z(b)+Z(d))/2); G.rotation.y = -Math.atan2(Z(d)-Z(b),X(c)-X(a)); g.add(G);
+      const rock = M('#5a5148',{roughness:1, flatShading:true}); box(G,L+.6,.6,.7,rock,0,2.5,0); [-1,1].forEach(s => box(G,.6,2.3,.7,rock,s*L/2,1.1,0));
+      const wm = new THREE.MeshStandardMaterial({color:C(p.water), emissive:C(p.water), emissiveIntensity:.35, transparent:true, opacity:.72, side:THREE.DoubleSide, roughness:.2});
+      const halves = [-1,1].map(s => { const ge = new THREE.PlaneGeometry(L/2,2.3); ge.translate(-s*L/4,0,0); return add(G,ge,wm,s*L/2,1.1,0,false); });
+      anim.push(t2 => { const k = .55 + .45*Math.max(-1,Math.min(1,Math.sin(t2*1.6)*2)); halves.forEach(m => m.scale.x = k); }); break; }
+    case 'spin': { const G = new THREE.Group(); G.position.set(X(a),0,Z(b)); g.add(G); box(G,2*c*S,.24,.14,kerbM,0,.14,0); box(G,.14,.24,2*c*S,kerbM,0,.14,0); cyl(G,.2,.2,.34,accM,0,.17,0);
+      anim.push(t2 => { G.rotation.y = t2*.9; }); break; }
+    case 'ring': { const G = new THREE.Group(); G.position.set(X(a),.12,Z(b)); g.add(G); const ge = new THREE.TorusGeometry(c*S,.12,10,72,Math.PI*2*.86); ge.rotateX(Math.PI/2); add(G,ge,kerbM);
+      anim.push(t2 => { G.rotation.y = 1.9 + t2*.35; }); break; }
+    case 'roller': { const m = sph(g,d*S,M('#ffffff',{roughness:.9}),X(a),d*S,Z(b)); anim.push(t2 => { m.position.z = Z((b+c)/2) + (Z(b)-Z(c))/2*Math.cos(t2*Math.PI*2/e); m.rotation.x = m.position.z/(d*S); }); break; }
+    case 'chest': { const G = new THREE.Group(); G.position.set(X(a),0,Z(b)); g.add(G); const wood = M('#5b3a1e'), gold = M(p.accent,{metalness:.7, roughness:.3});
+      box(G,.8,.5,1.3,wood,0,.25,0); [-.45,.45].forEach(z => box(G,.84,.54,.1,gold,0,.25,z)); box(G,.7,.08,1.2,M('#ffd24a',{emissive:'#ffb000', emissiveIntensity:.6}),0,.5,0);
+      const lid = new THREE.Group(); lid.position.set(.4,.5,0); G.add(lid); const lg = new THREE.CylinderGeometry(.4,.4,1.3,16,1,false,0,Math.PI); lg.rotateX(Math.PI/2); lg.rotateZ(Math.PI/2); add(lid,lg,wood,-.4,0,0);
+      anim.push(t2 => { lid.rotation.z = -1.1*Math.max(0,Math.min(1,.5+Math.sin(t2*2.1))); }); break; }
+    }
+  });
+
+  /* cup, flag, tee, ball */
+  const cx = X(h.cup[0]), cz = Z(h.cup[1]), cy = hAt(h,h.cup[0],h.cup[1]);
+  disc(g,cx,cz,.33,.33,new THREE.MeshBasicMaterial({color:0x020303}),cy+.022);
+  add(g,new THREE.TorusGeometry(.33,.025,6,32),white,cx,cy+.022,cz,false).rotation.x = Math.PI/2;
+  cyl(g,.025,.025,1.7,white,cx,cy+.85,cz,8);
+  const fl = add(g,new THREE.PlaneGeometry(.62,.38),M(p.accent,{side:THREE.DoubleSide, emissive:neon?p.accent:'#000000', emissiveIntensity:neon?.8:0}),cx+.31,cy+1.5,cz);
+  disc(g,X(h.tee[0]),Z(h.tee[1]),.42,.42,M('#0a0c0d',{roughness:1}));
+  ball = sph(g,.2,M('#ffffff',{roughness:.35}),0,0,0);
+
+  /* the lines, as dots on the felt */
+  const wet = (x,y) => h.f.some(f => (f[0]==='river'||f[0]==='gap') && x>f[1] && x<f[1]+f[3]);
+  const dots = (w,col) => { for (let s=0;s<w.length-1;s++){ const [x1,y1] = w[s], [x2,y2] = w[s+1], n = Math.floor(Math.hypot(x2-x1,y2-y1)/3.4);
+    for (let i=1;i<n;i++){ const px = x1+(x2-x1)*i/n, py = y1+(y2-y1)*i/n; if (!wet(px,py)) disc(g,X(px),Z(py),.055,.055,new THREE.MeshBasicMaterial({color:C(col)}),hAt(h,px,py)+.017); } } };
+  h.ways.forEach(w => dots(w,'#ffffff')); if (h.ace) dots(h.ace,'#ffd24a');
+
+  path = buildPath(h, state.line === 'ace'); putt = null; placeBall(0);
+}
+
+function mill(g,x,z,p,accM,white){
+  const G = new THREE.Group(); G.position.set(x,0,z); g.add(G);
+  box(G,1.5,.8,1.5,accM,0,.4,0); const body = cyl(G,.7,1.06,1.8,accM,0,1.7,0,4); body.rotation.y = Math.PI/4;
+  box(G,1.53,.66,.66,white,0,.33,0); box(G,1.56,.56,.5,B('#060708'),0,.28,0);
+  const roof = cyl(G,0,.86,.8,white,0,3,0,4); roof.rotation.y = Math.PI/4;
+  const bl = new THREE.Group(); bl.position.set(-.74,1.95,0); G.add(bl); cyl(bl,.12,.12,.2,white,0,0,0,12).rotation.z = Math.PI/2;
+  for (let i=0;i<4;i++){ const a = new THREE.Group(); a.rotation.x = i*Math.PI/2; bl.add(a); box(a,.08,1.75,.1,white,0,.875,0); box(a,.06,1.2,.46,white,0,1.12,.26); }
+  anim.push(t => { bl.rotation.x = t*1.1; });
+}
+
+/* ---------- the putt ---------- */
+function buildPath(h,ace){
+  const lines = (ace && h.ace) ? [h.ace] : h.ways, P = [], loopF = h.f.find(f => f[0]==='loop'), gapF = h.f.find(f => f[0]==='gap'), cannon = h.f.some(f => f[0]==='cannon');
+  let lastPx = null;
+  lines.forEach((w,li) => {
+    if (li && P.length){ const a = P[P.length-1], bx = X(w[0][0]), bz = Z(w[0][1]);
+      for (let i=1;i<=24;i++){ const u = i/24; P.push({x:a.x+(bx-a.x)*u, z:a.z+(bz-a.z)*u, y:cannon ? .2+3.2*4*u*(1-u) : .2, hide:!cannon && i<24}); } }
+    for (let s=0;s<w.length-1;s++){ const [x1,y1] = w[s], [x2,y2] = w[s+1], n = Math.max(2,Math.ceil(Math.hypot(x2-x1,y2-y1)/1.5));
+      for (let i=(s?1:0);i<=n;i++){ const px = x1+(x2-x1)*i/n, py = y1+(y2-y1)*i/n;
+        if (loopF && lastPx!==null && lastPx<loopF[1] && px>=loopF[1] && Math.abs(py-loopF[2])<4){ const R = loopF[3]*S;
+          for (let k=1;k<40;k++){ const th = k/40*Math.PI*2; P.push({x:X(loopF[1])+(R-.2)*Math.sin(th), z:Z(py), y:R-(R-.2)*Math.cos(th)}); } }
+        let y = hAt(h,px,py)+.2;
+        if (gapF && px>gapF[1]-4 && px<gapF[1]+gapF[3]+6){ const u = (px-(gapF[1]-4))/(gapF[3]+10); y += 1.1*4*u*(1-u); }
+        P.push({x:X(px), z:Z(py), y}); lastPx = px; } }
+  });
+  let d = 0; P[0].d = 0; for (let i=1;i<P.length;i++){ d += Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y,P[i].z-P[i-1].z); P[i].d = d; }
+  P.total = d; return P;
+}
+function placeBall(dist){ const P = path; let i = 1; while (i<P.length-1 && P[i].d<dist) i++; const a = P[i-1], b = P[i], u = Math.max(0,Math.min(1,(dist-a.d)/((b.d-a.d)||1)));
+  ball.position.set(a.x+(b.x-a.x)*u, a.y+(b.y-a.y)*u, a.z+(b.z-a.z)*u); ball.visible = !a.hide; ball.scale.setScalar(1); }
+function stepPutt(t){ if (!putt) return; const D = 1.7 + path.total*.11, u = (t-putt.t0)/D;
+  if (u < 1){ placeBall(path.total*(1-Math.pow(1-u,2))); return; }
+  const s = (t-putt.t0-D); ball.scale.setScalar(Math.max(.001,1-s/.25)); ball.position.y -= .01;
+  if (s > .25 && !putt.done){ putt.done = true; const h = hole(), ace = state.line==='ace';
+    $('#hHook').innerHTML = ace ? '<b class="gold">Hole in one.</b> The ace line took it straight in.' : '<b>Holed.</b> The safe line plays to par ' + h.par + '.'; }
+  if (s > 2.4){ putt = null; ball.visible = true; placeBall(0); $('#hHook').textContent = hole().hook; }
+}
+
+/* ---------- cameras ---------- */
+function bounds(h){ let x1=1e9,x2=-1e9,z1=1e9,z2=-1e9; h.o.forEach(o => o.forEach(([x,y]) => { x1=Math.min(x1,X(x)); x2=Math.max(x2,X(x)); z1=Math.min(z1,Z(y)); z2=Math.max(z2,Z(y)); })); return {cx:(x1+x2)/2, cz:(z1+z2)/2, dz:z2-z1, dx:x2-x1}; }
+function view(name){ const h = hole(), b = bounds(h), k = Math.max(1, 1.72/cam.aspect);
+  if (name === 'tee'){ const w = h.ways[0], dx = w[1][0]-w[0][0], dz = w[1][1]-w[0][1], L = Math.hypot(dx,dz), ux = dx/L, uz = dz/L, tx = X(h.tee[0]), tz = Z(h.tee[1]);
+    return {pos:new THREE.Vector3(tx-ux*3.6,1.9,tz-uz*3.6), tgt:new THREE.Vector3(tx+ux*6,.3,tz+uz*6)}; }
+  if (name === 'top') return {pos:new THREE.Vector3(b.cx,21*k,b.cz+.02), tgt:new THREE.Vector3(b.cx,0,b.cz)};
+  return {pos:new THREE.Vector3(b.cx-5*k,8.6*k,b.cz+14.8*k), tgt:new THREE.Vector3(b.cx,0,b.cz+.4)};
+}
+function setCam(name,snap){ state.cam = name; const v = view(name); if (snap){ cam.position.copy(v.pos); controls.target.copy(v.tgt); tween = null; } else tween = v;
+  const b = bounds(hole()); const back = Math.max(9.5+b.dz*.62, b.dx*.8); camP.position.set(b.cx-back,back*.72,b.cz); camP.lookAt(b.cx-1.5,0,b.cz); chips(); }
+
+/* ---------- park dressing ---------- */
+function ground(g,col,o,y=-T){ const m = add(g,new THREE.PlaneGeometry(260,260),M(col,o||{roughness:.95}),0,y,0,false); m.rotation.x = -Math.PI/2; return m; }
+function rocks(g,n,col,r){ const m = M(col,{roughness:1, flatShading:true}); for (let i=0;i<n;i++){ const a = rnd()*6.28, d = 13+rnd()*9, s = r*(.5+rnd()); const k = add(g,new THREE.DodecahedronGeometry(s,0),m,Math.cos(a)*d*1.2,-T+s*.4,Math.sin(a)*d*.7-1); k.rotation.set(rnd()*3,rnd()*3,rnd()*3); } }
+function palm(g,x,z,h,i){ const tr = M('#7a5a3a'), lf = M('#2f8a3e',{roughness:.8, side:THREE.DoubleSide}), a = i*1.7, lx = Math.cos(a)*.9, lz = Math.sin(a)*.9; let prev = [x,-T,z];
+  for (let k=1;k<=4;k++){ const u = k/4, q = [x+lx*u*u,-T+h*u,z+lz*u*u]; beam(g,prev,q,.17-.02*k,tr); prev = q; }
+  for (let k=0;k<7;k++){ const hd = new THREE.Group(); hd.position.set(...prev); hd.rotation.y = k*.9+a; g.add(hd); const ge = new THREE.ConeGeometry(.42,2.4,4); ge.rotateX(Math.PI); ge.translate(0,-1.2,0); const m = add(hd,ge,lf); m.scale.z = .22; m.rotation.z = 1.0+.2*(k%2); } }
+function pine(g,x,z,s){ cyl(g,.12*s,.16*s,.6*s,M('#5a3d26'),x,-T+.3*s,z,8); const gr = M('#2c5a47',{roughness:.9}), wh = M('#f4f8fb',{roughness:.9});
+  [[1,1.3,.9],[.78,1.2,1.7],[.52,1.1,2.5]].forEach(([r,hh,y],k) => add(g,new THREE.ConeGeometry(r*s,hh*s,9),k===2?wh:gr,x,-T+y*s,z)); }
+const DRESS = {
+  boardwalk(g,p){
+    ground(g,p.water,{roughness:.22, metalness:.1},-1.5);
+    const pt = tex(128,64,x => { x.fillStyle = '#8f6f49'; x.fillRect(0,0,128,64); x.fillStyle = '#7f6140'; x.fillRect(64,0,64,64); x.fillStyle = '#4b3722'; x.fillRect(0,0,3,64); x.fillRect(64,0,3,64); });
+    pt.wrapS = pt.wrapT = THREE.RepeatWrapping; pt.repeat.set(20,1);
+    box(g,40,1,22,new THREE.MeshStandardMaterial({map:pt, roughness:.9}),0,-T-.5,-1);
+    const wh = M('#f4efe2'), red = M(p.accent);
+    for (let x=-20;x<=20;x+=4){ cyl(g,.1,.1,1,wh,x,-T+.5,-11.6,8); sph(g,.14,red,x,-T+1.05,-11.6); cyl(g,.1,.1,1,wh,x,-T+.5,9.6,8); sph(g,.14,red,x,-T+1.05,9.6); }
+    box(g,40,.04,.04,M('#c9b48a'),0,-T+.8,-11.6); box(g,40,.04,.04,M('#c9b48a'),0,-T+.8,9.6);
+    const lx = 14.5, lz = -8.5; for (let i=0;i<5;i++) cyl(g,.9-.09*(i+1),.9-.09*i,.9,i%2?wh:red,lx,-T+.45+.9*i,lz,20);
+    cyl(g,.8,.8,.1,M('#22262a'),lx,-T+4.55,lz); cyl(g,.36,.36,.5,B('#ffe9a0'),lx,-T+4.85,lz); add(g,new THREE.ConeGeometry(.6,.6,16),red,lx,-T+5.4,lz);
+    const pl = new THREE.PointLight(0xffe0a0,.7,16); pl.position.set(lx,-T+4.9,lz); g.add(pl);
+    ['#e8c33c','#4aa3d8','#e86a5c','#6cc58a'].forEach((c,i) => { const x = -15.5+2.5*i; box(g,2,1.8,1.8,M(c),x,-T+.9,-9.6); const r = cyl(g,0,1.55,.8,wh,x,-T+2.2,-9.6,4); r.rotation.y = Math.PI/4; box(g,.6,1.1,.05,wh,x,-T+.55,-8.68); });
+    box(g,9,.8,6,M('#7f6140'),19,-T-.4,-16);
+    const Wg = new THREE.Group(); Wg.position.set(19,5.4,-16); g.add(Wg); const st = M('#e9edf1',{metalness:.3, roughness:.5});
+    add(Wg,new THREE.TorusGeometry(4.6,.08,8,64),st); add(Wg,new THREE.TorusGeometry(3.6,.05,8,64),st);
+    const cabs = []; for (let i=0;i<8;i++){ const a = i*Math.PI/4; beam(Wg,[0,0,0],[Math.cos(a)*4.6,Math.sin(a)*4.6,0],.04,st); cabs.push(box(Wg,.8,.7,.7,M(['#e86a5c','#e8c33c','#4aa3d8','#6cc58a'][i%4]),Math.cos(a)*4.6,Math.sin(a)*4.6,0)); }
+    [-.6,.6].forEach(z => { beam(g,[19,5.4,-16+z],[16.4,-T,-16+z],.1,st); beam(g,[19,5.4,-16+z],[21.6,-T,-16+z],.1,st); });
+    anim.push(t => { Wg.rotation.z = t*.12; cabs.forEach(c => c.rotation.z = -Wg.rotation.z); });
+  },
+  tiki(g,p){
+    ground(g,'#1f4a2c');
+    [[-13,-7.5,4.4],[-8.5,-9,5.2],[12.5,-8,4.8],[15,-3.5,4],[-14.5,3.5,4.2],[14.5,6,3.8],[2,-9.5,5.4],[-3,-10.5,4.4]].forEach(([x,z,hh],i) => palm(g,x,z,hh,i));
+    const pole = M('#6b4a2a'); [[-11,7],[-4,7.6],[4,7.6],[11,7],[-11.5,-6.2],[11.5,-6.4]].forEach(([x,z],i) => { cyl(g,.05,.06,1.5,pole,x,-T+.75,z,8); cyl(g,.13,.07,.2,pole,x,-T+1.55,z,10);
+      const f = add(g,new THREE.ConeGeometry(.13,.42,10),B('#ffb23a'),x,-T+1.9,z,false); anim.push(t => { f.scale.y = 1+.25*Math.sin(t*9+i*2); });
+      if (i<2){ const pl = new THREE.PointLight(0xff9a3a,.6,9); pl.position.set(x,-T+2,z); g.add(pl); } });
+    const rock = M('#3a2c26',{roughness:1, flatShading:true}); add(g,new THREE.ConeGeometry(9,8,9),rock,19,-T+4,-19); cyl(g,1.5,1.5,.25,B('#ff7a2b'),19,-T+7.2,-19,9);
+    beam(g,[19.6,-T+7,-18],[21.5,-T+.3,-12.5],.22,B('#ff7a2b'));
+    disc(g,-16,-1.5,3.2,5.5,M(p.water,{roughness:.15, metalness:.2}),-T+.02); rocks(g,14,'#4a4a42',.6);
+  },
+  neon(g,p){
+    ground(g,'#07040f'); const grid = new THREE.GridHelper(160,80,0xff3ea5,0x4a2ab0); grid.position.y = -T+.02; g.add(grid);
+    [[-13,3,-9.5,3,'#25e6ff'],[0,3.6,-12,4,'#ff3ea5'],[13,3,-9.5,40,'#ffd24a'],[-17,2.4,3,4,'#ff3ea5'],[17,2.6,3.5,3,'#25e6ff']].forEach(([x,y,z,seg,c],i) => { const m = add(g,new THREE.TorusGeometry(1.3,.07,8,seg),B(c),x,y,z,false); anim.push(t => { m.rotation.set(t*.4+i,t*.6+i,0); }); });
+    [-7.5,-4.5,4.5,7.5].forEach((x,i) => { const c = ['#25e6ff','#ff3ea5','#ffd24a','#25e6ff'][i]; box(g,1.5,2.8,1.2,M('#17103a',{roughness:.5}),x,-T+1.4,-9.5); const s = add(g,new THREE.PlaneGeometry(1.15,.85),B(c),x,-T+1.75,-8.88,false); s.rotation.x = -.25; box(g,1.5,.36,.1,B('#ff3ea5'),x,-T+2.62,-8.86); box(g,1.3,.1,.5,B(c),x,-T+1.12,-8.7); });
+    [[-12,6.5,'#ff3ea5'],[12,6.5,'#25e6ff']].forEach(([x,z,c]) => { const pl = new THREE.PointLight(new THREE.Color(c),.9,14); pl.position.set(x,2.5,z); g.add(pl); });
+  },
+  diamond(g,p){
+    ground(g,'#c3d3df',{roughness:.8});
+    [[-14,-7,1.6],[-11,-9.5,2],[-7,-8.5,1.5],[-3,-10,1.9],[3,-9,1.6],[7,-10.5,2.1],[16,-3,1.5],[15,5.5,1.3],[-15.5,2,1.6],[-14,7,1.2],[18,-8,2.2],[-18,-4,2.2]].forEach(([x,z,s]) => pine(g,x,z,s));
+    const lx = 12.5, lz = -9, wood = M('#7a4a2a'); box(g,4.4,2.2,3,wood,lx,-T+1.1,lz); const r = cyl(g,0,3.3,1.4,M('#f4f8fb'),lx,-T+2.9,lz,4); r.rotation.y = Math.PI/4; r.scale.set(1,1,.78);
+    [-1.3,0,1.3].forEach(x => box(g,.6,.7,.05,B('#ffd27a'),lx+x,-T+1.2,lz+1.52)); box(g,.5,1.2,.5,M('#6a6a6a'),lx+1.4,-T+3.2,lz-.4);
+    const pl = new THREE.PointLight(0xffc878,.6,8); pl.position.set(lx,-T+1.2,lz+2.6); g.add(pl);
+    const mt = M('#cfdbe6',{roughness:1, flatShading:true}); [[-24,-40,13],[4,-48,16],[30,-38,12]].forEach(([x,z,hh]) => add(g,new THREE.ConeGeometry(hh*1.2,hh,6),mt,x,-T+hh/2,z,false));
+    const sn = M('#ffffff',{roughness:.9}); sph(g,.6,sn,-12.5,-T+.5,6); sph(g,.42,sn,-12.5,-T+1.3,6); sph(g,.3,sn,-12.5,-T+1.85,6); add(g,new THREE.ConeGeometry(.06,.3,8),M(p.accent),-12.5,-T+1.85,6.35).rotation.x = Math.PI/2;
+    const N = 320, pos = new Float32Array(N*3); for (let i=0;i<N;i++){ pos[i*3] = (rnd()-.5)*44; pos[i*3+1] = rnd()*12; pos[i*3+2] = (rnd()-.5)*30; }
+    const ge = new THREE.BufferGeometry(); ge.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.add(new THREE.Points(ge,new THREE.PointsMaterial({color:0xffffff, size:.09, transparent:true, opacity:.9})));
+    let lt = 0; anim.push(t => { const dt = Math.min(.05,t-lt); lt = t; for (let i=0;i<N;i++){ pos[i*3+1] -= dt*(.8+(i%5)*.15); if (pos[i*3+1]<-T) pos[i*3+1] = 12; } ge.attributes.position.needsUpdate = true; });
+  },
+  cove(g,p){
+    const wt = tex(256,256,x => { x.fillStyle = '#0c3348'; x.fillRect(0,0,256,256); x.strokeStyle = 'rgba(150,210,235,.22)'; x.lineWidth = 3; x.lineCap = 'round'; for (let i=0;i<26;i++){ const px = rnd()*230, py = rnd()*256, l = 10+rnd()*22; x.beginPath(); x.moveTo(px,py); x.quadraticCurveTo(px+l/2,py-3,px+l,py); x.stroke(); } });
+    wt.wrapS = wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(22,22); ground(g,'#ffffff',{roughness:.2, metalness:.3, map:wt}); anim.push(t => { wt.offset.x = t*.01; });
+    const moon = sph(g,4,new THREE.MeshBasicMaterial({color:0xf4f0d8, fog:false}),60,26,-40); moon.castShadow = false;
+    const wood = M('#6a4426'), dk = M('#3f2815'), gold = M(p.accent,{metalness:.6, roughness:.35}), sail = M('#e9dfc4',{side:THREE.DoubleSide, roughness:1});
+    const Sg = new THREE.Group(); Sg.position.set(9,-T,-11.5); Sg.rotation.y = -.75; g.add(Sg);
+    box(Sg,8,1.6,2.5,wood,0,.6,0); const bow = new THREE.ConeGeometry(1.25,2.4,4); bow.rotateZ(-Math.PI/2); add(Sg,bow,wood,5.2,.75,0).scale.set(1,.64,1);
+    box(Sg,2.2,1,2.5,dk,-2.9,1.9,0); box(Sg,8.05,.14,2.56,gold,0,1.35,0);
+    [[-1,6.4],[2.2,5.4]].forEach(([x,hh],i) => { cyl(Sg,.09,.11,hh,dk,x,1.4+hh/2,0,8);
+      const a = add(Sg,new THREE.PlaneGeometry(2,2.9-i*.4),sail,x+.25,3.6+(i?-.2:0),0); a.rotation.y = Math.PI/2-.25; const b = add(Sg,new THREE.PlaneGeometry(1.5,1.6),sail,x+.2,5.9-i*.9,0); b.rotation.y = Math.PI/2-.25; });
+    add(Sg,new THREE.PlaneGeometry(.9,.55),M('#08090a',{side:THREE.DoubleSide}),-1+.45,8,0); sph(Sg,.16,B('#ffc060'),-3.9,2.7,0);
+    const sl = new THREE.PointLight(0xffb050,.8,10); sl.position.set(-3.9,2.9,.3); Sg.add(sl);
+    const K = new THREE.Group(); K.position.set(-8.5,-T,-9.5); K.rotation.y = -1.0; g.add(K); const bone = M('#b9b7aa',{roughness:1, flatShading:true});
+    const cr = add(K,new THREE.IcosahedronGeometry(2.1,1),bone,0,2.3,0); cr.scale.set(1,1.02,1.08); box(K,2.1,1.1,1.9,bone,.25,.55,0);
+    [-.75,.75].forEach(z => { sph(K,.5,B('#050607'),1.55,2.45,z); sph(K,.13,B('#ff8a2b'),1.9,2.45,z); }); add(K,new THREE.ConeGeometry(.2,.4,4),B('#050607'),2,1.75,0);
+    for (let i=0;i<5;i++) box(K,.12,.34,.26,M('#e9e4d0'),1.32,.95,-.6+i*.3);
+    box(g,4.4,.5,3.2,wood,15,-T+.25,6.2); const brl = M('#6b4526'); [[14,5.6],[15.1,6.6],[16.2,5.5]].forEach(([x,z]) => { cyl(g,.36,.36,.9,brl,x,-T+.95,z,14); cyl(g,.38,.38,.06,dk,x,-T+1.15,z,14); cyl(g,.38,.38,.06,dk,x,-T+.75,z,14); });
+    [[-11.5,7],[11,-6.5]].forEach(([x,z]) => { cyl(g,.06,.07,1.8,dk,x,-T+.9,z,8); sph(g,.16,B('#ffc060'),x,-T+1.95,z); const pl = new THREE.PointLight(0xffb050,.7,9); pl.position.set(x,-T+2,z); g.add(pl); });
+    rocks(g,8,'#39424a',.8);
+  },
+  lunar(g,p){
+    ground(g,'#565c66',{roughness:1});
+    const rim = M('#6d737d',{roughness:1}), pit = M('#3f444c',{roughness:1});
+    [[-14,-7,2.3],[13,-9,3],[-6,8.6,1.4],[16,4.5,1.9],[2,-10.5,1.5],[-17,3,1.3],[8,9,1.1],[-20,-12,3.4],[24,-4,2.6]].forEach(([x,z,r]) => { const m = add(g,new THREE.TorusGeometry(r,.2,8,40),rim,x,-T+.02,z); m.rotation.x = Math.PI/2; m.scale.z = .5; disc(g,x,z,r,r,pit,-T+.01); });
+    rocks(g,16,'#4d535c',.45);
+    const N = 800, pos = new Float32Array(N*3); for (let i=0;i<N;i++){ const a = rnd()*6.28, e = rnd()*1.3+.03; pos[i*3] = Math.cos(a)*Math.cos(e)*150; pos[i*3+1] = Math.sin(e)*150; pos[i*3+2] = Math.sin(a)*Math.cos(e)*150; }
+    const ge = new THREE.BufferGeometry(); ge.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.add(new THREE.Points(ge,new THREE.PointsMaterial({color:0xffffff, size:1.6, sizeAttenuation:false, fog:false})));
+    const et = tex(256,128,x => { x.fillStyle = '#1d4f9c'; x.fillRect(0,0,256,128); x.fillStyle = '#3f8f4f'; for (let i=0;i<14;i++){ x.beginPath(); x.ellipse(rnd()*256,20+rnd()*90,8+rnd()*22,5+rnd()*12,rnd()*3,0,6.3); x.fill(); } x.fillStyle = 'rgba(255,255,255,.75)'; for (let i=0;i<18;i++){ x.beginPath(); x.ellipse(rnd()*256,rnd()*128,10+rnd()*26,2+rnd()*4,rnd()*.6,0,6.3); x.fill(); } });
+    const earth = add(g,new THREE.SphereGeometry(9,40,24),new THREE.MeshBasicMaterial({map:et, fog:false}),80,30,-45,false); anim.push(t => { earth.rotation.y = t*.03; });
+    const L = new THREE.Group(); L.position.set(13.5,-T,-7); g.add(L); const foil = M('#c9a23a',{metalness:.65, roughness:.35}), gry = M('#c9ced6',{metalness:.3, roughness:.5});
+    cyl(L,1.1,1.1,1,foil,0,1.5,0,8); box(L,1.2,.9,1.2,gry,0,2.45,0); add(L,new THREE.ConeGeometry(.45,.6,12),M('#3b3f45'),0,.8,0);
+    [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(([sx,sz]) => { beam(L,[sx*.8,1.2,sz*.8],[sx*1.8,.08,sz*1.8],.05,gry); cyl(L,.24,.24,.08,foil,sx*1.8,.04,sz*1.8,12); });
+    const dsh = add(L,new THREE.ConeGeometry(.4,.25,16,1,true),gry,.5,3.2,.3); dsh.material.side = THREE.DoubleSide; dsh.rotation.z = 2.4;
+    cyl(g,.03,.03,2,gry,9.8,-T+1,-6.2,6); add(g,new THREE.PlaneGeometry(.95,.58),M('#2d8c3c',{side:THREE.DoubleSide}),10.3,-T+1.7,-6.2);
+  }
+};
+function buildPark(){
+  clear(parkG); parkG = new THREE.Group(); scene.add(parkG); const p = PARKS[state.p]; seed = 7 + state.p*13;
+  scene.background = tex(4,256,(x,w,hh) => { const gr = x.createLinearGradient(0,0,0,hh); gr.addColorStop(0,p.sky[0]); gr.addColorStop(.7,p.sky[1]); x.fillStyle = gr; x.fillRect(0,0,w,hh); });
+  scene.fog = new THREE.Fog(C(p.sky[1]),45,150);
+  hemi.color.copy(C(p.hemi[0])); hemi.groundColor.copy(C(p.hemi[1])); hemi.intensity = p.hemi[2];
+  sun.color.copy(C(p.sun[0])); sun.intensity = p.sun[1]; sun.position.set(p.sun[2],p.sun[3],p.sun[4]);
+  DRESS[p.id](parkG,p);
+}
+
+/* ---------- interface ---------- */
+const hole = () => PARKS[state.p].holes[state.h];
+function chipRow(el,items,cur,pick){ el.innerHTML = ''; items.forEach(([id,label]) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = label; b.setAttribute('aria-pressed', String(id === cur)); b.onclick = () => pick(id); el.appendChild(b); }); }
+function chips(){
+  const p = PARKS[state.p], h = hole();
+  chipRow($('#parks'),PARKS.map((q,i) => [i,q.name]),state.p,i => { state.p = i; state.h = 0; state.line = 'safe'; rebuild(true); });
+  chipRow($('#holes'),p.holes.map((q,i) => [i,q.n+' · '+q.nm]),state.h,i => { state.h = i; state.line = 'safe'; rebuild(false); });
+  chipRow($('#cams'),[['broadcast','Broadcast'],['tee','Tee'],['top','Top']],state.cam,c => setCam(c));
+  $('#lineGrp').style.display = h.ace ? '' : 'none';
+  chipRow($('#lines'),[['safe','Safe'],['ace','Ace']],state.line,l => { state.line = l; path = buildPath(h,l==='ace'); putt = null; placeBall(0); chips(); });
+}
+function labels(){
+  const p = PARKS[state.p], h = hole(), ft = Math.round(buildPath(h,false).total*1.2), plays = ft > 11;
+  const head = 'Hole ' + h.n + ' · Par ' + h.par;
+  $('#hHole').textContent = head; $('#pHole').textContent = p.name + ' · ' + head; $('#hName').textContent = $('#pName').textContent = h.nm;
+  $('#hDist').textContent = ft + ' ft to the cup' + (plays ? ' · plays as ' + (ft/4).toFixed(1) + ' ft' : '');
+  $('#pFt').textContent = ft + ' ft'; $('#pPlays').textContent = plays ? 'Plays as ' + (ft/4).toFixed(1) + ' ft on your green' : 'A real putt on your green';
+  $('#hPace').textContent = h.ideal[0]; $('#hLine').textContent = h.ideal[1]; $('#hHook').textContent = h.hook;
+}
+function rebuild(park){ if (!renderer) return; if (park){ anim = parkAnim = []; buildPark(); } anim = holeAnim = []; buildHole(); labels(); setCam(state.cam,true); if (still) parkAnim.concat(holeAnim).forEach(f => f(0)); try { localStorage.setItem('minigolf3d', state.p+','+state.h); } catch(e){} }
+let parkAnim = [], holeAnim = [];
+function size(){ const r = $('#wide').getBoundingClientRect(); W = Math.max(1,Math.round(r.width)); H = Math.max(1,Math.round(r.height)); renderer.setSize(W,H,false); cam.aspect = W/H; cam.updateProjectionMatrix();
+  const q = pc.getBoundingClientRect(), pr = renderer.getPixelRatio(); pc.width = Math.round(q.width*pr); pc.height = Math.round(q.height*pr); camP.aspect = pc.width/Math.max(1,pc.height); camP.updateProjectionMatrix(); }
+function frame(now){
+  requestAnimationFrame(frame); const t = now/1000, dt = Math.min(.05,t-last); last = t;
+  if (!still){ parkAnim.forEach(f => f(t)); holeAnim.forEach(f => f(t)); } stepPutt(t);
+  if (tween){ const k = 1-Math.exp(-dt*5); cam.position.lerp(tween.pos,k); controls.target.lerp(tween.tgt,k); if (cam.position.distanceTo(tween.pos) < .02) tween = null; }
+  controls.update();
+  if (pc.width > 1){ const pr = renderer.getPixelRatio(), bw = canvas.width, bh = canvas.height, k = Math.min(1,bw/pc.width,bh/pc.height), vw = Math.floor(pc.width*k/pr), vh = Math.floor(pc.height*k/pr);
+    renderer.setViewport(0,0,vw,vh); renderer.setScissor(0,0,vw,vh); renderer.setScissorTest(true); renderer.render(scene,camP);
+    pctx.drawImage(canvas,0,bh-vh*pr,vw*pr,vh*pr,0,0,pc.width,pc.height);
+    renderer.setScissorTest(false); renderer.setViewport(0,0,W,H); }
+  renderer.render(scene,cam);
+}
+if (renderer){
+  try { const s = (localStorage.getItem('minigolf3d')||'').split(',').map(Number); if (PARKS[s[0]] && PARKS[s[0]].holes[s[1]]){ state.p = s[0]; state.h = s[1]; } } catch(e){}
+  const q = new URLSearchParams(location.hash.slice(1)); /* #p=2&h=1&cam=tee&line=ace&putt=1 opens a given view */
+  if (q.has('p')) state.p = +q.get('p') || 0; if (q.has('h')) state.h = +q.get('h') || 0; if (q.get('cam')) state.cam = q.get('cam'); if (q.get('line') === 'ace' && hole().ace) state.line = 'ace';
+  size(); rebuild(true); new ResizeObserver(size).observe($('#wide'));
+  $('#putt').onclick = () => { putt = {t0:last}; ball.visible = true; $('#hHook').textContent = hole().hook; };
+  if (q.has('putt')) putt = {t0:-(+q.get('putt') || 0)};
+  requestAnimationFrame(frame);
+}
+</script>

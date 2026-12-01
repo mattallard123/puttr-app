@@ -151,6 +151,8 @@ namespace PuttrApp
                 list.Add(Ui.Box("row", Form.Glyph(features[i, 0]), Ui.Box("grow set-words", Ui.Text(features[i, 1], "body", Ui.Bold), Ui.Text(features[i, 2], "body-2 wrap", Ui.Regular))).Margin(i == 0 ? 0 : 12));
             body.Add(Ui.Box("pad", list));
             body.Add(Ui.Box("pad", Ui.Button("Apply to coach online", () => CoachApplyScreen.Open(app))).Margin(4));
+            // A look at the Coach Academy before enrolling (Matt, 2026-11-30): every module's lessons, to read. No Pro needed.
+            body.Add(Ui.Box("pad", Ui.Secondary("Preview the Coach Academy", () => app.Push(new CoachAcademyScreen(app, true)))));
             body.Add(Ui.Section("Puttr Pro for Coaches"));
             body.Add(Ui.Box("pad", new ClubPlans(app, true).Root));
             body.Add(Ui.Box("pad", Ui.Text("$39.99/month after a free trial. Cancel any time in your App Store or Google Play account settings at least 24 hours before the trial ends.", "body-2 wrap", Ui.Regular)));
@@ -264,7 +266,7 @@ namespace PuttrApp
             bool last = _step == Total, ok = Valid() && !_saving;
             VisualElement go = Ui.Button(_saving ? "Saving..." : last ? "Submit application" : "Continue", () => { if (Valid() && !_saving) App.Run(last ? Submit() : Advance()); });
             if (!ok) go.AddToClassList("btn-off");
-            _foot.Add(Form.Bottom(go));
+            Page.Foot(_app, _body, go);   // fixed under the form
         }
 
         void Basics(VisualElement p)
@@ -541,7 +543,7 @@ namespace PuttrApp
                 : ("Open your lesson inbox", () => _app.Push(new LessonInboxScreen(_app)));
             VisualElement go = Ui.Button(cta.label, cta.tap);
             if (cta.tap == null) go.AddToClassList("btn-off");
-            _body.Add(Ui.Box("pad", go));
+            Page.Foot(_app, _body, go);   // the next step, fixed under the timeline
             if (academy) _body.Add(Ui.Text("Review the Academy", "sec-link center", Ui.Medium).Margin(12).OnTap(() => _app.Push(new CoachAcademyScreen(_app))));
         }
     }
@@ -553,15 +555,19 @@ namespace PuttrApp
         readonly App _app;
         readonly VisualElement _body;
         public static object Last;
+        // A preview, from "Become a Puttr Coach": every module's lessons to read, for anyone signed in (GET
+        // /coach/academy/preview). No quizzes, no progress, no practice space: those come with enrolling.
+        readonly bool _preview;
 
-        public CoachAcademyScreen(App app)
+        public CoachAcademyScreen(App app, bool preview = false)
         {
             _app = app;
+            _preview = preview;
             Root = Page.Make(app, "Coach Academy", out _body);
             _body.Add(Page.Loading());
         }
 
-        public override void Shown() => App.Run(Api.Get("/coach/academy", d => { Last = d; Draw(d); }, _ => { _body.Clear(); _body.Add(Page.Note("Couldn't load the Academy. Check your connection.")); }));
+        public override void Shown() => App.Run(Api.Get(_preview ? "/coach/academy/preview" : "/coach/academy", d => { if (!_preview) Last = d; Draw(d); }, _ => { _body.Clear(); _body.Add(Page.Note("Couldn't load the Academy. Check your connection.")); }));
 
         /// <summary>POST /coach/certification/start: a practice player session lands in the lesson inbox.</summary>
         public static void BeginCertification(App app, VisualElement over)
@@ -585,6 +591,7 @@ namespace PuttrApp
             _body.Clear();
             List<object> modules = J.List(J.Get(J.Get(d, "academy"), "modules"));
             List<object> online = modules.FindAll(m => J.Str(m, "track") == "online"), studio = modules.FindAll(m => J.Str(m, "track") != "online");
+            if (_preview) { DrawPreview(online, studio); return; }
             object gl = J.Get(d, "goLive");
             bool onlinePath = gl != null && online.Count > 0;
             List<object> counted = onlinePath ? online : modules;
@@ -605,6 +612,16 @@ namespace PuttrApp
             _body.Add(Ui.Box("pad", Ui.Box("card row", Ui.Icon("Play", 18, Ui.Bright), Ui.Box("grow set-words", Ui.Text("Practice space", "body", Ui.Bold), Ui.Text("A sandbox session to play with the review tools. Nothing you do here reaches a real player.", "body-2 wrap", Ui.Regular)), Ui.Icon("CaretRight", 16, Ui.Faint)).OnTap(() => OpenPractice(_app, Root))));
         }
 
+        // The preview: what the Academy teaches, track by track. Each module opens to its lessons; nothing is recorded.
+        void DrawPreview(List<object> online, List<object> studio)
+        {
+            _body.Add(Ui.Box("pad", Ui.Box("card row", Form.Glyph("GraduationCap"), Ui.Box("grow set-words",
+                Ui.Text("A preview of the Coach Academy", "body wrap", Ui.Bold),
+                Ui.Text("Read every lesson and see the tools coaches get. Quizzes, progress and the practice space open when you enroll.", "body-2 wrap", Ui.Regular)))));
+            Section("In-Studio Coaching", studio);
+            Section("Online Coaching", online);
+        }
+
         void Section(string title, List<object> modules)
         {
             if (modules.Count == 0) return;
@@ -614,11 +631,11 @@ namespace PuttrApp
             {
                 object module = m;
                 int status = J.Int(m, "status");
-                string chip = status == 2 ? "Passed" + (J.Get(m, "quizScore") != null ? " · " + J.Int(m, "quizScore") + "%" : "") : status == 1 ? "Take quiz" : "Start";
+                string chip = _preview ? "Preview" : status == 2 ? "Passed" + (J.Get(m, "quizScore") != null ? " · " + J.Int(m, "quizScore") + "%" : "") : status == 1 ? "Take quiz" : "Start";
                 Label right = Ui.Text(chip, "chip coach-chip", Ui.Bold);
-                right.style.color = status == 2 ? Ui.Bright : status == 1 ? Ui.Amber : Ui.Faint;
+                right.style.color = _preview ? Ui.Faint : status == 2 ? Ui.Bright : status == 1 ? Ui.Amber : Ui.Faint;
                 VisualElement row = Ui.Box("set-row", Ui.Num(J.Int(m, "num").ToString(), "num-20").Width(32), Ui.Box("grow set-words", Ui.Text(J.Str(m, "title"), "body", Ui.Bold), Ui.Text(J.Str(m, "summary"), "body-2 wrap", Ui.Regular)), right);
-                card.Add(row.OnTap(() => _app.Push(new AcademyModuleScreen(_app, module))));
+                card.Add(row.OnTap(() => _app.Push(new AcademyModuleScreen(_app, module, _preview))));
             }
             _body.Add(Ui.Box("pad", card));
         }
@@ -626,13 +643,13 @@ namespace PuttrApp
 
     public sealed class AcademyModuleScreen : AppScreen
     {
-        public AcademyModuleScreen(App app, object m)
+        public AcademyModuleScreen(App app, object m, bool preview = false)
         {
             Root = Page.Make(app, "Module " + J.Int(m, "num"), out VisualElement body);
             VisualElement p = Ui.Box("pad");
             body.Add(p);
             p.Add(Ui.Title(J.Str(m, "title"), "title-20"));
-            if (J.Int(m, "status") == 2) p.Add(Ui.Box("row", Ui.Icon("CheckCircle", 16, Ui.Bright), Ui.Text("Passed" + (J.Get(m, "quizScore") != null ? " · " + J.Int(m, "quizScore") + "%" : ""), "body-2", Ui.Bold).Margin(0)).Margin(8));
+            if (!preview && J.Int(m, "status") == 2) p.Add(Ui.Box("row", Ui.Icon("CheckCircle", 16, Ui.Bright), Ui.Text("Passed" + (J.Get(m, "quizScore") != null ? " · " + J.Int(m, "quizScore") + "%" : ""), "body-2", Ui.Bold).Margin(0)).Margin(8));
             if (J.Str(m, "videoUrl").Length > 0) p.Add(VideoBox.Make(J.Str(m, "videoUrl"), 210).Margin(12));
             foreach (object l in J.List(J.Get(m, "lessons")))
             {
@@ -649,13 +666,13 @@ namespace PuttrApp
                 if (yt.Length > 0) card.Add(Ui.Box("row", Ui.Icon("YoutubeLogo", 18, Ui.Red), Ui.Text("Watch on YouTube", "sec-link", Ui.Medium).Margin(0)).Margin(12).OnTap(() => Application.OpenURL(yt)));
                 p.Add(card.Margin(12));
             }
-            if (J.List(J.Get(m, "quiz")).Count > 0)
-                body.Add(Form.Bottom(Ui.Button(J.Int(m, "status") == 2 ? "Retake quiz" : "Take the quiz", () =>
+            if (!preview && J.List(J.Get(m, "quiz")).Count > 0)
+                Page.Foot(app, body, Ui.Button(J.Int(m, "status") == 2 ? "Retake quiz" : "Take the quiz", () =>
                 {
                     // Opening the quiz means the lessons were read.
                     App.Run(Api.Post("/coach/academy/" + J.Str(m, "key") + "/complete", new Dictionary<string, object>(), null, null));
                     app.Push(new AcademyQuizScreen(app, m));
-                })));
+                }));
         }
     }
 
@@ -706,7 +723,7 @@ namespace PuttrApp
                 App.Run(Send());
             });
             if (!chosen) go.AddToClassList("btn-off");
-            _body.Add(Form.Bottom(go));
+            Page.Foot(_app, _body, go);   // fixed under the question
         }
 
         IEnumerator Send()
@@ -717,7 +734,7 @@ namespace PuttrApp
             object result = null; string error = null;
             yield return Api.Post("/coach/academy/" + J.Str(_module, "key") + "/quiz", new Dictionary<string, object> { { "answers", answers } }, r => result = r, e => error = e ?? "failed");
             _sending = false;
-            if (result == null) { _body.Clear(); _body.Add(Page.Note("We could not save your quiz. Check your connection and try again.")); _body.Add(Form.Bottom(Ui.Button("Try again", () => App.Run(Send())))); yield break; }
+            if (result == null) { _body.Clear(); _body.Add(Page.Note("We could not save your quiz. Check your connection and try again.")); Page.Foot(_app, _body, Ui.Button("Try again", () => App.Run(Send()))); yield break; }
             bool passed = J.Flag(result, "passed");
             _body.Clear();
             _body.Add(FreePuttScreen.Space(32));
@@ -725,11 +742,11 @@ namespace PuttrApp
                 Ui.Title(passed ? "Module passed" : "Not quite", "title center").Margin(12),
                 Ui.Text(J.Int(result, "score") + "%   ·   " + J.Int(result, "correct") + " of " + J.Int(result, "total") + " correct", "body center", Ui.Bold).Margin(8),
                 Ui.Text(passed ? "Nice work. Your progress is saved." : "You need 80% to pass. Review the module and give it another go, retakes are free.", "sub center wrap", Ui.Regular).Margin(8)));
-            _body.Add(Form.Bottom(Ui.Button(passed ? "Back to Academy" : "Review the module", () =>
+            Page.Foot(_app, _body, Ui.Button(passed ? "Back to Academy" : "Review the module", () =>
             {
                 _app.Pop();
                 if (passed && _app.Top is AcademyModuleScreen) _app.Pop();
-            })));
+            }));
         }
     }
 }

@@ -1,0 +1,424 @@
+<title>Versus on Tape</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:ital,wght@0,500;0,700;1,800&display=swap">
+<style>
+/* Layout: one reading column for the review and the plan, full-width bands of phones for each act of a match.
+   Single dark look by choice: the app is dark only, and the phones use its real tokens (docs/design-guidelines.md). */
+:root{
+  color-scheme:dark;
+  --base:#0a0c0d; --surface:#15181b; --s2:#22262a; --s3:#30353a; --line:#262a2e;
+  --text:#fff; --soft:#c4c9cd; --t2:#8b9399;
+  --brand:#2d8c3c; --bright:#7ad446; --amber:#ffb300; --red:#ff5252; --gold:#ffd24a;
+  --cam:#262b2f; --cam2:#4b5359;
+  --display:"Montserrat","Avenir Next","Segoe UI",sans-serif;
+  --body:"Inter","Helvetica Neue",Arial,sans-serif;
+}
+body{background:var(--base);color:var(--soft);font:15px/1.6 var(--body)}
+.wrap{max-width:1280px;margin:0 auto;padding-block:44px 88px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.col{max-width:720px}
+h1,h2,h3{font-family:var(--display);color:var(--text);text-wrap:balance;margin:0}
+h1{font-weight:800;font-style:italic;text-transform:uppercase;font-size:clamp(36px,6.4vw,64px);line-height:.94}
+h2{font-weight:800;font-style:italic;text-transform:uppercase;font-size:clamp(23px,3.2vw,32px);line-height:1;margin-top:76px}
+h3{font-weight:700;font-size:16px;margin-top:26px}
+.kick{font:700 11px/1 var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--bright);margin-bottom:14px}
+.kick::before{content:"/ "}
+p{margin:12px 0 0}
+.lede{font-size:18px;line-height:1.5;color:var(--text);margin-top:20px}
+b,strong{color:var(--text);font-weight:600}
+ul,ol{margin:10px 0 0;padding-left:20px}
+li{margin:7px 0}
+code{font:12.5px ui-monospace,Menlo,monospace;color:var(--soft);background:var(--surface);padding:1px 5px;border-radius:4px}
+
+/* today: the steps as the code runs them */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:4px;overflow:hidden;margin-top:24px}
+.steps div{background:var(--surface);padding:16px;min-width:0}
+.steps i{display:block;font:italic 800 26px/1 var(--display);color:var(--t2);font-variant-numeric:tabular-nums}
+.steps b{display:block;margin-top:8px;font:700 14px/1.3 var(--display)}
+.steps span{display:block;margin-top:6px;font-size:13px;line-height:1.45;color:var(--t2)}
+.steps em{font-style:normal;color:var(--amber)}
+
+/* the three ideas */
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:24px}
+.three div{border:1px solid var(--line);border-radius:4px;padding:18px;background:var(--surface);min-width:0}
+.three h3{margin-top:0}
+.three p{font-size:14px;line-height:1.5}
+
+/* the match as two lanes */
+.lanes{margin-top:24px;border:1px solid var(--line);border-radius:4px;overflow-x:auto}
+.lanes table{border-collapse:collapse;width:100%;min-width:760px;font-size:13px;line-height:1.4}
+.lanes th,.lanes td{padding:12px 14px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);vertical-align:top;text-align:left}
+.lanes tr:last-child td,.lanes tr:last-child th{border-bottom:0}
+.lanes td:last-child,.lanes th:last-child{border-right:0}
+.lanes thead th{font:700 10.5px/1.2 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--t2);background:var(--surface)}
+.lanes tbody th{font:700 13px/1.3 var(--display);color:var(--text);white-space:nowrap;background:var(--surface)}
+.lanes td b{display:block;font-family:var(--display);font-weight:700}
+.lanes td.off{color:var(--t2)}
+.lanes .new{color:var(--bright);font:700 9.5px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;display:block;margin-bottom:6px}
+
+/* acts */
+.act{margin-top:76px;border-top:1px solid var(--line);padding-top:36px}
+.act h2{margin-top:0}
+.phones{display:flex;flex-wrap:wrap;gap:34px 22px;margin-top:30px}
+figure{margin:0;width:288px;max-width:100%}
+figcaption{margin-top:14px;font-size:13.5px;line-height:1.5}
+figcaption b{display:block;font:700 13px/1.3 var(--display);margin-bottom:4px}
+
+/* plan table */
+.tw{overflow-x:auto;margin-top:22px;border:1px solid var(--line);border-radius:4px}
+.tw table{border-collapse:collapse;width:100%;min-width:700px;font-size:13.5px}
+.tw th,.tw td{text-align:left;vertical-align:top;padding:12px 14px;border-bottom:1px solid var(--line)}
+.tw th{font:700 10.5px/1.2 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--t2);background:var(--surface)}
+.tw tr:last-child td{border-bottom:0}
+.tw td:first-child{color:var(--text);font-weight:600;white-space:nowrap}
+.ask{border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:4px;background:var(--surface);padding:6px 22px 20px;margin-top:24px}
+.ask ol{padding-left:20px}
+.ask li{margin:14px 0}
+
+/* ---------- phones (fixed look: the app's own tokens) ---------- */
+.ph{position:relative;box-sizing:content-box;width:276px;height:598px;border:6px solid #000;outline:1px solid var(--s3);border-radius:34px;overflow:hidden;background:var(--base);color:#fff;font:500 11px/1.3 var(--display)}
+.ph *{box-sizing:border-box}
+.ph svg.fill{position:absolute;inset:0;width:100%;height:100%;display:block}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column;padding:12px 12px 0}
+.g8{display:flex;flex-direction:column;gap:8px}
+.hd{display:flex;align-items:center;gap:8px;height:36px;flex:none}
+.hd .t{font:italic 800 17px/1 var(--display);text-transform:uppercase;margin-right:auto}
+.ico{width:32px;height:32px;display:grid;place-items:center;background:var(--surface);border-radius:4px;flex:none}
+.ico svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.caps{font-weight:700;font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:var(--t2)}
+.caps.g{color:var(--bright)} .caps.a{color:var(--amber)} .caps.r{color:var(--red)} .caps.w{color:#fff} .caps.au{color:var(--gold)}
+.ttl{font:italic 800 19px/1 var(--display);text-transform:uppercase}
+.num{font:italic 800 19px/1 var(--display);font-variant-numeric:tabular-nums}
+.num.xl{font-size:38px}
+.b2{font-size:10.5px;color:var(--t2);font-weight:500}
+.win{position:relative;border:1px solid var(--line);border-radius:4px 4px 0 0;overflow:hidden;flex:none;background:var(--cam)}
+.under{background:var(--surface);border:1px solid var(--line);border-top:0;border-radius:0 0 4px 4px;padding:10px 12px;flex:none}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:4px;flex:none}
+.row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .w{flex:1;min-width:0}
+.row .w b{display:block;font-weight:700;font-size:11.5px;color:#fff}
+.av{width:28px;height:28px;border-radius:4px;background:var(--brand);display:grid;place-items:center;font:700 12px/1 var(--display);flex:none}
+.av.b{box-shadow:0 0 0 2px var(--base),0 0 0 4px #5687ff}
+.av.t{box-shadow:0 0 0 2px var(--base),0 0 0 4px #00a896}
+.bdg{display:inline-block;font:italic 800 8.5px/1 var(--display);padding:2px 4px;border-radius:4px;vertical-align:1px}
+.bdg.b{background:#5687ff;color:#fff} .bdg.t{background:#00a896;color:#000}
+.foot{margin:auto -12px 0;padding:10px 12px 16px;border-top:1px solid var(--line);background:var(--base);display:flex;flex-direction:column;gap:8px;flex:none}
+.btn{height:44px;display:grid;place-items:center;background:var(--brand);font:italic 800 13px/1 var(--display);text-transform:uppercase;clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%)}
+.btn.s{background:var(--s2);height:38px;font-size:11.5px}
+.pill{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 7px;border-radius:4px;font-weight:700;font-size:8px;letter-spacing:.12em;text-transform:uppercase;background:var(--red);color:#fff}
+.pill i{width:6px;height:6px;border-radius:50%;background:#fff}
+.pill.am{background:var(--amber);color:#000}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:6px 8px;font-weight:700;font-size:8px;letter-spacing:.12em;text-transform:uppercase;color:#fff}
+.chip.on{background:#fff;color:#000;border-color:#fff}
+.bar4{height:4px;background:var(--s2);flex:none}
+.bar4 i{display:block;height:100%;background:var(--brand)}
+.play{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;background:var(--base);border-radius:4px;display:grid;place-items:center}
+.play svg{width:18px;height:18px;fill:#fff}
+.tag{position:absolute;left:6px;top:6px;background:var(--base);border-radius:4px;padding:4px 6px}
+.tag.br{left:auto;top:auto;right:6px;bottom:6px}
+/* the score bug: both Players and the putt, one solid strip */
+.bug{display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;background:var(--surface);border:1px solid var(--line);border-radius:4px;flex:none}
+.bug>div{padding:7px 9px;display:flex;align-items:center;gap:7px;min-width:0}
+.bug>div:last-child{flex-direction:row-reverse;text-align:right}
+.bug .mid{border-left:1px solid var(--line);border-right:1px solid var(--line);flex-direction:column;gap:2px;justify-content:center}
+.bug .av{width:22px;height:22px;font-size:10px}
+.bug .num{font-size:16px}
+.bug>div.mid{padding:7px 6px;text-align:center}
+.pill{white-space:nowrap}
+.bug .nm{font-weight:700;font-size:8px;letter-spacing:.12em;text-transform:uppercase;color:var(--t2)}
+.game{position:absolute;inset:0;background:#080b0a}
+.over{position:absolute;left:10px;right:10px}
+.tile{position:absolute;border:1px solid var(--s3);border-radius:4px;overflow:hidden;background:var(--cam)}
+.l3{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:8px 10px}
+.l3 .sl{color:var(--bright);font:italic 800 16px/1 var(--display)}
+.cells{display:grid;grid-template-columns:34px repeat(10,1fr);gap:3px;align-items:center}
+.cells span{height:16px;border-radius:2px;background:var(--s2)}
+.cells span.m{background:var(--brand)} .cells span.d{background:var(--gold)}
+.cells .caps{font-size:7.5px}
+.ticks{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}
+.ticks span{height:18px;border-radius:2px;background:var(--s2);display:grid;place-items:center;font:700 8px/1 var(--display);color:var(--t2)}
+.ticks span.on{background:#fff;color:#000} .ticks span.d{background:var(--gold);color:#000}
+.strip{display:grid;grid-template-columns:repeat(3,1fr);background:var(--surface);border:1px solid var(--line);border-radius:4px;flex:none}
+.strip div{padding:10px 6px;text-align:center;border-left:1px solid var(--line)}
+.strip div:first-child{border-left:0}
+</style>
+
+<!-- shared pictures: the camera (drawn flat, no photographs) and the game world -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="selfie" viewBox="0 0 200 300"><rect width="200" height="300" fill="#262b2f"/><circle cx="100" cy="118" r="44" fill="#4b5359"/><path d="M14 300c0-70 38-112 86-112s86 42 86 112z" fill="#4b5359"/></symbol>
+  <symbol id="putter" viewBox="0 0 200 300"><rect width="200" height="300" fill="#262b2f"/><rect y="236" width="200" height="64" fill="#1f2326"/><circle cx="96" cy="70" r="20" fill="#4b5359"/><path d="M74 98h44l10 82-12 4 4 76h-18l-6-62-6 62H72l4-76-12-4z" fill="#4b5359"/><path d="M92 150l34 96" stroke="#6a737a" stroke-width="5" stroke-linecap="round"/><path d="M122 246h18" stroke="#6a737a" stroke-width="6" stroke-linecap="round"/><circle cx="150" cy="252" r="5" fill="#fff"/></symbol>
+  <symbol id="react" viewBox="0 0 200 300"><rect width="200" height="300" fill="#262b2f"/><circle cx="100" cy="120" r="40" fill="#4b5359"/><path d="M22 300c0-66 34-104 78-104s78 38 78 104z" fill="#4b5359"/><path d="M40 210l-22-70M160 210l22-70" stroke="#4b5359" stroke-width="16" stroke-linecap="round"/></symbol>
+  <symbol id="world" viewBox="0 0 260 300"><rect width="260" height="300" fill="#080b0a"/><path d="M70 40h120l56 260H14z" fill="#1d5a2b"/><path d="M70 40h120" stroke="#3f9a52" stroke-width="2"/><ellipse cx="130" cy="84" rx="20" ry="9" fill="#000"/><path d="M130 280V96" stroke="#fff" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round" opacity=".5"/><circle cx="130" cy="272" r="8" fill="#fff"/></symbol>
+  <symbol id="ghost" viewBox="0 0 260 300"><rect width="260" height="300" fill="#080b0a"/><path d="M70 40h120l56 260H14z" fill="#1d5a2b"/><path d="M70 40h120" stroke="#3f9a52" stroke-width="2"/><ellipse cx="130" cy="84" rx="20" ry="9" fill="#000"/><path d="M150 280C150 200 122 150 129 88" stroke="#7ad446" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="129" cy="86" r="6" fill="#7ad446"/></symbol>
+</svg>
+
+<div class="wrap">
+
+<div class="col">
+  <div class="kick">Puttr 2 · Versus proposal · 27 Nov 2026</div>
+  <h1>Versus, on tape</h1>
+  <p class="lede">Today a Versus challenge is two solo games and a score comparison. This proposal turns it into a taped broadcast between two Players: a call-out, a round filmed with sound, a match you play against your rival's putts one at a time, and a cut of the whole thing that both of you can watch.</p>
+  <p>Nothing here is built. The first part is my review of the current flow in the code; the phones after it are mockups drawn to the Broadcast guidelines.</p>
+</div>
+
+<div class="col">
+  <h2>Where Versus stands today</h2>
+  <p>Read from <code>Versus.cs</code>, <code>GameBridge.cs</code> and <code>puttr-api/src/versus.js</code>. Amber marks what breaks the experience.</p>
+</div>
+<div class="steps">
+  <div><i>1</i><b>Pick a game, a Player, a deadline</b><span>Game grid, then who, 1 day / 3 days / 1 week and an optional 100-character message. Sending is Club only.</span></div>
+  <div><i>2</i><b>"Let's play" sends it</b><span><em>The challenge is created and the push goes out before the challenger has putted.</em> The friend opens it and lands on a results page that says "In progress".</span></div>
+  <div><i>3</i><b>The challenger plays</b><span>The ordinary solo game from the Play tab. <em>No camera, no sign of the opponent.</em> It ends on a toast: "Your Versus score is in."</span></div>
+  <div><i>4</i><b>The friend's turn</b><span><em>No push tells them it is now their turn.</em> Tapping the row drops straight into the game. The message is one muted line on the inbox row.</span></div>
+  <div><i>5</i><b>The friend plays</b><span>The same solo game. <em>Nothing in it shows the score to beat or the putts they are up against.</em></span></div>
+  <div><i>6</i><b>The result</b><span>A toast: "Open Versus to see who won." The page shows two scores and putt cards paired by distance. <em>No video, no reveal, nothing to say back.</em> Rematch sends with no message.</span></div>
+</div>
+<div class="col">
+  <p>The parts that work and stay: the inbox split into In play and Finished, the Rivals strip with a record against each Player, the game list (Play tab games that end in a score, higher wins), expiry with a warning push the day before, and one-tap Rematch.</p>
+  <p>One thing I could not confirm from the code: whether both Players are dealt the same putts in every game. The results page pairs putts by distance, which suggests they are not always. The proposal needs them to be.</p>
+</div>
+
+<div class="col">
+  <h2>The idea</h2>
+  <p class="lede">A Versus match is a taped show with two Players in it. Everything a Player does in a match is filmed, and everything filmed is played back to the other one at the moment it matters.</p>
+</div>
+<div class="three">
+  <div><h3>The call-out</h3><p>Up to 15 seconds to camera before you play. It is the first thing your rival sees, full screen, with your name and the series score under it. A written line still works for Players who would not film themselves.</p></div>
+  <div><h3>The tape</h3><p>Your round is filmed with sound, like a tournament round but with the microphone on. The app already knows when each putt happened, so the tape cuts itself into one clip a putt: the stroke, the ball, and the four seconds after. Those four seconds are the reaction.</p></div>
+  <div><h3>The match</h3><p>Your rival does not play a solo game. They watch your putt 1, then hit their putt 1, and the score moves after each. Their camera is running the whole time, so their face when your 8-footer drops is on tape too. That goes back to you.</p></div>
+</div>
+
+<div class="col">
+  <h2>One match, start to finish</h2>
+</div>
+<div class="lanes"><table>
+  <thead><tr><th></th><th>Call-out</th><th>First round</th><th>The match</th><th>Reply</th><th>The cut</th></tr></thead>
+  <tbody>
+  <tr><th>Ava, who challenges</th>
+    <td><span class="new">New</span><b>Films 15 seconds to Sam</b>Retake as often as she likes. Nothing is sent yet.</td>
+    <td><span class="new">New</span><b>Plays, on camera with sound</b>When her score is saved the challenge is sent, with the tape.</td>
+    <td class="off">Waiting. Her row says "Sam has 2 days".</td>
+    <td class="off">Push: "Sam answered. Watch the match."</td>
+    <td><span class="new">New</span><b>Watches the match</b>Both tapes cut together putt by putt, the result held to the end, then Sam's reply.</td></tr>
+  <tr><th>Sam, who answers</th>
+    <td class="off">Nothing yet. He hears about it only once there is something to play.</td>
+    <td class="off">Push: "Ava called you out on Balloon Pop."</td>
+    <td><span class="new">New</span><b>Watches the call-out, then plays along</b>Ava's putt, then his, ten times. His reactions are filmed.</td>
+    <td><span class="new">New</span><b>Sees the result first, films a reply</b>Ten seconds, win or lose. Rematch is one tap.</td>
+    <td>Can watch the same cut from the rivalry page.</td></tr>
+  </tbody>
+</table></div>
+
+<!-- ============ ACT 1 ============ -->
+<div class="act">
+  <div class="col">
+    <div class="kick">Act 1 · Ava sends the challenge</div>
+    <h2>Call-out, then the first round</h2>
+    <p>The game and Player picking pages stay as they are. What changes is what happens after "Let's play": a call-out, a filmed round, and the send moved to the end so Sam never opens an empty challenge.</p>
+  </div>
+  <div class="phones">
+
+    <figure><div class="ph"><div class="game"><svg class="fill" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#selfie"/></svg></div>
+      <div class="over" style="top:14px;display:flex;align-items:center;gap:8px"><div class="ico"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></div><span class="pill" style="margin-left:auto"><i></i>Rec 0:09</span></div>
+      <div class="over g8" style="bottom:16px">
+        <div class="l3"><span class="sl">/</span><div style="flex:1;min-width:0"><div class="caps w">Ava Chen <span class="bdg b">23</span></div><div class="caps" style="margin-top:3px">Calls out Sam Ortiz · Balloon Pop</div></div><div class="caps g">Leads 4–2</div></div>
+        <div class="card" style="padding:12px"><div class="caps">Say it to Sam · 15 seconds</div><div class="bar4" style="margin-top:8px"><i style="width:60%"></i></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px"><span class="b2">Flip camera</span><div style="width:52px;height:52px;border:2px solid #fff;border-radius:4px;display:grid;place-items:center"><div style="width:22px;height:22px;background:var(--red);border-radius:4px"></div></div><span class="b2">Write instead</span></div></div>
+      </div></div>
+      <figcaption><b>The call-out</b>Front camera, 15 seconds, stop when done. The name bar under the picture is what Sam will see. "Write instead" keeps today's text message for anyone who does not want to film.</figcaption></figure>
+
+    <figure><div class="ph"><div class="scr g8">
+      <div class="hd"><div class="ico"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div><div class="t">Your challenge</div></div>
+      <div><div class="win" style="height:226px"><svg class="fill" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#selfie"/></svg><div class="play"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></div></div>
+        <div class="under" style="display:flex;justify-content:space-between;align-items:center"><div><div class="caps g">Call-out · 0:12</div></div><div class="caps w">Retake</div></div></div>
+      <div class="card"><div class="row"><div class="w"><div class="caps">Game</div><b>Balloon Pop</b></div><div class="b2">10 putts</div></div>
+        <div class="row"><div class="av t">S</div><div class="w"><div class="caps">To</div><b>Sam Ortiz <span class="bdg t">17</span></b></div></div>
+        <div class="row"><div class="w"><div class="caps">Time to answer</div><b>3 days</b></div></div></div>
+      <div class="b2">Sam hears about it when your round is done. Your round is filmed with sound.</div>
+      <div class="foot"><div class="btn">Play your round</div></div></div></div>
+      <figcaption><b>Check it, then play</b>One page holds the whole challenge. The line above the button says the two things that are new: nothing is sent yet, and the microphone will be on.</figcaption></figure>
+
+    <figure><div class="ph"><div class="game"><svg class="fill" viewBox="0 0 260 300" preserveAspectRatio="xMidYMid slice"><use href="#world"/></svg></div>
+      <div class="over g8" style="top:14px">
+        <div class="bug"><div><div class="av">A</div><div><div class="nm">Ava</div><div class="num">375</div></div></div><div class="mid"><div class="caps w">Putt 3</div><div class="caps">of 10</div></div><div><div class="av" style="background:var(--s2)">S</div><div><div class="nm">Sam</div><div class="num" style="color:var(--t2)">–</div></div></div></div>
+      </div>
+      <div class="tile" style="right:10px;top:74px;width:70px;height:112px"><svg class="fill" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#putter"/></svg><div class="tag" style="left:4px;top:4px;padding:0"><span class="pill" style="height:16px;font-size:7px"><i></i>Rec</span></div></div>
+      <div class="over g8" style="bottom:16px">
+        <div style="text-align:center"><div class="num xl" style="color:var(--bright)">+150</div><div class="caps w" style="margin-top:4px">2 balloons</div></div>
+        <div class="card" style="padding:10px 12px;display:flex;justify-content:space-between"><div><div class="caps">Pace</div><div class="caps w" style="margin-top:3px">14 in past</div></div><div><div class="caps">Line</div><div class="caps w" style="margin-top:3px">Center</div></div><div><div class="caps">Tee</div><div class="caps w" style="margin-top:3px">5 ft</div></div></div>
+      </div></div>
+      <figcaption><b>The first round, on tape</b>The game plays as it does now, with two additions: the score bug with Sam's side still empty, and the camera tile showing Rec and Mic. The clip for each putt runs four seconds past the result to catch the reaction.</figcaption></figure>
+
+    <figure><div class="ph"><div class="scr g8">
+      <div class="hd"><div class="t">Balloon Pop</div></div>
+      <div class="card" style="padding:16px"><div class="caps g">Versus · sent to Sam Ortiz</div><div class="num xl" style="margin-top:10px">1,100</div><div class="caps" style="margin-top:6px">The score Sam has to beat</div></div>
+      <div class="card"><div class="row"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3"/></svg></div><div class="w"><b>Your tape</b><div class="b2">10 putts · 2:41 · ready for Sam</div></div><div class="caps w">Watch</div></div>
+        <div class="row"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div><div class="w"><b>Sam has 3 days</b><div class="b2">You will hear the moment he answers</div></div></div></div>
+      <div class="card" style="padding:12px 16px"><div class="caps g">XP earned</div><div class="num" style="margin-top:6px">+85</div></div>
+      <div class="foot"><div class="btn">Done</div><div class="btn s">Challenge another Player</div></div></div></div>
+      <figcaption><b>Sent</b>The standard game over page with a Versus block. This is the moment the challenge is created for Sam and the push goes out. Ava can watch her own tape before he does.</figcaption></figure>
+  </div>
+</div>
+
+<!-- ============ ACT 2 ============ -->
+<div class="act">
+  <div class="col">
+    <div class="kick">Act 2 · Sam answers</div>
+    <h2>The match, played along</h2>
+    <p>This is the heart of it. Sam is not told a number and sent off to play alone. He plays Ava one putt at a time, and her score is revealed only as fast as the tape runs.</p>
+  </div>
+  <div class="phones">
+
+    <figure><div class="ph"><div class="scr g8">
+      <div class="hd"><div class="ico"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div><div class="t">Versus</div><span class="pill am">2d 4h left</span></div>
+      <div><div class="win" style="height:214px"><svg class="fill" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#selfie"/></svg><div class="play"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></div></div>
+        <div class="under"><div class="caps g">Call-out · 0:12</div><div class="ttl" style="margin-top:6px">Ava called you out</div><div class="caps" style="margin-top:6px">Balloon Pop · 10 putts · same putts for both</div></div></div>
+      <div class="bug"><div><div class="av b">A</div><div><div class="nm">Ava <span class="bdg b">23</span></div><div class="num">4</div></div></div><div class="mid"><div class="caps w">Series</div></div><div><div class="av t">S</div><div><div class="nm">You <span class="bdg t">17</span></div><div class="num">2</div></div></div></div>
+      <div class="b2">Ava's score is sealed. You find out one putt at a time.</div>
+      <div class="foot"><div class="btn">Play the match</div><div class="btn s">Not now</div></div></div></div>
+      <figcaption><b>The matchup</b>The call-out plays on open. Under it: the game, the series, the time left. Her score is not shown. Playing the match is for Puttr Club members: a Player who is not in the Club sees this page and the call-out, and "Play the match" opens the Club offer.</figcaption></figure>
+
+    <figure><div class="ph"><div class="game"></div>
+      <div class="over g8" style="top:14px">
+        <div class="bug"><div><div class="av">A</div><div><div class="nm">Ava</div><div class="num" style="color:var(--bright)">525</div></div></div><div class="mid"><div class="caps w">Putt 3</div><div class="caps">of 10</div></div><div><div class="av">S</div><div><div class="nm">You</div><div class="num">375</div></div></div></div>
+      </div>
+      <div class="tile" style="left:10px;top:74px;width:150px;height:262px"><svg class="fill" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#react"/></svg><div class="tag"><div class="caps w">Ava · on tape</div></div></div>
+      <div class="tile" style="right:10px;top:74px;width:98px;height:150px;background:#080b0a"><svg class="fill" viewBox="0 0 260 300" preserveAspectRatio="xMidYMid slice"><use href="#ghost"/></svg><div class="tag"><div class="caps g">Her putt</div></div></div>
+      <div class="tile" style="right:10px;top:232px;width:98px;height:104px"><svg class="fill" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#selfie"/></svg><div class="tag" style="left:4px;top:4px;padding:0"><span class="pill" style="height:16px;font-size:7px"><i></i>You · Rec</span></div></div>
+      <div class="over g8" style="top:346px">
+        <div class="l3"><span class="sl">/</span><div style="flex:1"><div class="caps w">Ava Chen · putt 3 · 5 ft</div><div class="caps" style="margin-top:3px">Holed · 14 in past · 2 balloons</div></div><div class="num" style="color:var(--bright)">+150</div></div>
+        <div class="bar4"><i style="width:70%"></i></div>
+      </div>
+      <div class="over g8" style="bottom:16px"><div class="btn s">Skip to my putt</div></div></div>
+      <figcaption><b>Her putt</b>Ava's clip with her sound, the ball's path redrawn on Sam's own mat from the saved putt, and the score moving. The small tile is Sam, recording: his reaction to this putt goes back to Ava.</figcaption></figure>
+
+    <figure><div class="ph"><div class="game"><svg class="fill" viewBox="0 0 260 300" preserveAspectRatio="xMidYMid slice"><use href="#world"/></svg></div>
+      <div class="over g8" style="top:14px">
+        <div class="bug"><div><div class="av">A</div><div><div class="nm">Ava</div><div class="num">525</div></div></div><div class="mid"><div class="caps g">You're up</div><div class="caps">Putt 3 of 10</div></div><div><div class="av">S</div><div><div class="nm">You</div><div class="num">375</div></div></div></div>
+        <div class="l3" style="align-self:flex-start"><div class="caps a">150 behind</div><div class="caps">Ava holed this one</div></div>
+      </div>
+      <div class="tile" style="right:10px;top:122px;width:70px;height:112px"><svg class="fill" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#putter"/></svg><div class="tag" style="left:4px;top:4px;padding:0"><span class="pill" style="height:16px;font-size:7px"><i></i>Rec</span></div></div>
+      <div class="over g8" style="bottom:16px">
+        <div class="card" style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center"><div><div class="caps">Tee</div><div class="num" style="margin-top:3px">5 ft</div></div><div><div class="caps">Same putt Ava had</div><div class="caps w" style="margin-top:3px">Center tee · putt this way</div></div></div>
+      </div></div>
+      <figcaption><b>His putt</b>The game as normal, with the gap on screen and what Ava did with the same putt. The coach's voice calls the putt and the margin, as it does in League.</figcaption></figure>
+
+    <figure><div class="ph"><div class="scr g8">
+      <div class="hd"><div class="t">Balloon Pop</div></div>
+      <div class="card" style="padding:16px"><div class="caps g">Versus · you beat Ava Chen</div>
+        <div style="display:flex;align-items:flex-end;gap:12px;margin-top:10px"><div class="num xl">1,250</div><div style="padding-bottom:4px"><div class="num" style="color:var(--t2)">1,100</div></div></div>
+        <div class="caps" style="margin-top:6px">Series: Ava 4, you 3</div></div>
+      <div class="card" style="padding:12px"><div class="caps" style="margin-bottom:8px">Putt by putt</div>
+        <div class="cells"><div class="caps">Ava</div><span class="m"></span><span></span><span class="m"></span><span class="m"></span><span></span><span class="m"></span><span></span><span class="m"></span><span class="m"></span><span></span></div>
+        <div class="cells" style="margin-top:3px"><div class="caps w">You</div><span></span><span class="m"></span><span></span><span class="m"></span><span class="m"></span><span></span><span class="m"></span><span class="m"></span><span></span><span class="d"></span></div>
+        <div class="caps au" style="margin-top:8px">Putt 10 decided it · 8 ft, holed</div></div>
+      <div class="card"><div class="row"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3"/></svg></div><div class="w"><b>Watch the match</b><div class="b2">Both tapes, cut together · 3:20</div></div></div></div>
+      <div class="foot"><div class="btn">Record your reply</div><div class="btn s">Rematch</div></div></div></div>
+      <figcaption><b>The result, and the last word</b>Sam already knows: he watched it happen. The page marks the putt that decided it in gold. The main button is a 10-second reply to Ava, which closes her cut of the match.</figcaption></figure>
+  </div>
+</div>
+
+<!-- ============ ACT 3 ============ -->
+<div class="act">
+  <div class="col">
+    <div class="kick">Act 3 · Ava watches</div>
+    <h2>The cut</h2>
+    <p>Ava played first and does not know how it ended. Instead of a push that says "You lost", she gets a match to watch.</p>
+  </div>
+  <div class="phones">
+
+    <figure><div class="ph"><div class="scr g8">
+      <div class="hd"><div class="t">Versus</div></div>
+      <div class="caps"><span style="color:var(--bright)">/</span> &nbsp;Ready to watch</div>
+      <div><div class="win" style="height:120px;display:grid;grid-template-columns:1fr 1fr"><div style="position:relative;border-right:1px solid var(--line)"><svg class="fill" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#putter"/></svg></div><div style="position:relative"><svg class="fill" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#react"/></svg></div><div class="play"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></div></div>
+        <div class="under"><div class="caps g">Sam answered · result sealed</div><div class="ttl" style="margin-top:6px;font-size:16px">Ava vs Sam</div><div class="caps" style="margin-top:6px">Balloon Pop · 3:20</div></div></div>
+      <div class="caps" style="margin-top:4px"><span style="color:var(--bright)">/</span> &nbsp;In play · 2</div>
+      <div class="card"><div class="row"><div class="av">J</div><div class="w"><b>Jo Park</b><div class="b2">Tour Juice · called you out</div></div><div class="caps g">Your turn</div></div>
+        <div class="row"><div class="av">R</div><div class="w"><b>Ravi Shah</b><div class="b2">Dead Weight · sent</div></div><div class="caps">1d left</div></div></div>
+      <div class="foot"><div class="btn">Watch the match</div><div class="btn s">Challenge a Player</div></div></div></div>
+      <figcaption><b>The inbox leads with the match</b>A finished match that has not been watched sits on top, result hidden. "Just show me the score" lives inside it for the impatient. Home's Versus card shows the same thing.</figcaption></figure>
+
+    <figure><div class="ph"><div class="game"></div>
+      <div class="over g8" style="top:14px">
+        <div class="bug"><div><div class="av">A</div><div><div class="nm">You</div><div class="num">1,100</div></div></div><div class="mid"><div class="caps au">Putt 10</div><div class="caps">To win</div></div><div><div class="av">S</div><div><div class="nm">Sam</div><div class="num">1,050</div></div></div></div>
+      </div>
+      <div class="tile" style="left:10px;top:74px;width:125px;height:220px"><svg class="fill" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#putter"/></svg><div class="tag"><div class="caps w">Sam · 8 ft</div></div></div>
+      <div class="tile" style="right:10px;top:74px;width:125px;height:220px;background:#080b0a"><svg class="fill" viewBox="0 0 260 300" preserveAspectRatio="xMidYMid slice"><use href="#ghost"/></svg><div class="tag"><div class="caps g">His putt</div></div></div>
+      <div class="over g8" style="top:304px">
+        <div class="l3"><span class="sl">/</span><div style="flex:1"><div class="caps w">Sam Ortiz · needs it to win</div><div class="caps" style="margin-top:3px">You missed this one, 5 in short</div></div></div>
+        <div class="ticks"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span class="d">10</span></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip">Ice cold</span><span class="chip on">Robbed</span><span class="chip">Lucky</span><span class="chip">Clutch</span></div>
+        <div class="b2">Stamp a putt. Sam sees it on his copy.</div>
+      </div>
+      <div class="over" style="bottom:16px;display:flex;gap:8px"><div class="btn s" style="flex:1">Back</div><div class="btn s" style="flex:1">Pause</div><div class="btn s" style="flex:1">Next</div></div></div>
+      <figcaption><b>The match, cut together</b>Putt by putt: Ava's clip, then Sam's, with Sam's filmed reaction to hers in between and the score held to the running total. Any putt can be stamped with one of four calls, the quick way to react without filming anything.</figcaption></figure>
+
+    <figure><div class="ph"><div class="scr g8">
+      <div class="hd"><div class="ico"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div><div class="t">Sam Ortiz</div></div>
+      <div><div class="win" style="height:150px"><svg class="fill" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#react"/></svg><div class="play"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></div></div>
+        <div class="under"><div class="caps g">Sam's reply · 0:08</div><div class="caps" style="margin-top:6px">After Balloon Pop · today</div></div></div>
+      <div class="strip"><div><div class="num">4</div><div class="caps" style="margin-top:4px">You</div></div><div><div class="num">3</div><div class="caps" style="margin-top:4px">Sam</div></div><div><div class="num" style="color:var(--amber)">1</div><div class="caps" style="margin-top:4px">Sam's streak</div></div></div>
+      <div class="card"><div class="row"><div class="w"><b>Balloon Pop</b><div class="b2">Today · on tape</div></div><div class="caps r">Lost 1,100–1,250</div></div>
+        <div class="row"><div class="w"><b>Tour Juice</b><div class="b2">12 Nov · on tape</div></div><div class="caps g">Won 41–38</div></div>
+        <div class="row"><div class="w"><b>Center Cut</b><div class="b2">2 Nov</div></div><div class="caps g">Won 7–5</div></div></div>
+      <div class="foot"><div class="btn">Rematch</div></div></div></div>
+      <figcaption><b>The rivalry</b>A page for each rival, opened from the Rivals strip: the latest reply, the series, every match with its tape. Rematch goes through the call-out again, so it is never a silent resend.</figcaption></figure>
+  </div>
+</div>
+
+<div class="col">
+  <h2>The details that make it work</h2>
+  <ul>
+    <li><b>Same putts for both.</b> The challenge stores the deal from the first round, and the second round replays it. Without this, "her putt, then yours" means nothing.</li>
+    <li><b>Reactions need no extra step.</b> The camera records the whole turn, including the seconds a Player spends watching the other's clip. The app logs when each clip played, so the cut knows where each reaction is.</li>
+    <li><b>The score is a secret until it is earned.</b> Sam learns Ava's score putt by putt. Ava learns the result by watching. Both can skip, and neither is told by a notification.</li>
+    <li><b>It still works with no camera.</b> On a TV, a Mac, or when camera access is refused, the round plays without a tape. The other Player gets the ball's path on their own mat and the numbers, which is already more than today. The call-out falls back to text.</li>
+    <li><b>Games of different lengths.</b> In a game that ends on a miss, the tape simply runs out: "Ava's run ended at 7. Keep going."</li>
+    <li><b>Who can see a tape.</b> Only the two Players. Sharing a cut outside the app needs both to agree, the same rule we set for live streams. Each tape has Report, and blocking a Player ends their matches.</li>
+    <li><b>Kid and junior profiles.</b> Versus is already off for Kid profiles. Video is off for junior profiles (13 to 17): they play with a written call-out and the 3D putts only, and nothing of theirs is filmed.</li>
+    <li><b>Puttr Club only.</b> Sending and answering both need the Club. Today anyone can answer; that changes. A challenged Player outside the Club can still open the matchup and watch the call-out, which is the reason to join.</li>
+    <li><b>Tapes are kept for good.</b> Every call-out, round and reply stays on the rivalry page. Nothing expires.</li>
+  </ul>
+</div>
+
+<div class="col">
+  <h2>What it takes to build</h2>
+  <p>Most of the pieces exist. The work is joining them.</p>
+</div>
+<div class="tw"><table>
+  <thead><tr><th>Piece</th><th>What exists</th><th>What is new</th></tr></thead>
+  <tbody>
+  <tr><td>Filming a round</td><td>Tournament and League rounds record through Agora's cloud recorder, picture only (<code>Capture.cs</code>, mode 2).</td><td>A fourth mode: a round with the microphone on. The game's own sound has to keep playing while the mic is live, which has been touchy before and needs a test on a phone.</td></tr>
+  <tr><td>One clip a putt</td><td><code>GameReplay.cs</code> already places every putt on the recording by its time.</td><td>Clips cut on the server after the round so the other phone loads ten small files, not one long one. The lesson transcoder on Cloud Run is the likely home.</td></tr>
+  <tr><td>Call-out and reply</td><td>Nothing in Puttr 2 records a short clip to the phone today.</td><td>A small native recorder with instant playback for retakes, and an upload. The one fully new native piece.</td></tr>
+  <tr><td>Her putt on his mat</td><td>Every saved putt keeps its ball path. The arcade already draws paths.</td><td>Drawing the rival's path in the game before each putt.</td></tr>
+  <tr><td>Play along</td><td><code>GameBridge.PlayVersus</code> runs the turn as a solo game.</td><td>A Versus layer on the game: the score bug, the clip before each putt, the gap, the shared deal. The largest app piece.</td></tr>
+  <tr><td>API</td><td><code>friend_versus</code> with a text message; push on create and on complete.</td><td>Draft status until the first round is saved, the deal, clip addresses, stamps, a watched flag, the Club check on answering as well as sending, and the pushes moved to the right moments.</td></tr>
+  <tr><td>The cut</td><td>The replay player.</td><td>Playing two tapes in turn from a list. No rendering needed to watch in the app; a rendered file is only needed for sharing.</td></tr>
+  </tbody>
+</table></div>
+
+<div class="col">
+  <h3>The order I would build it in</h3>
+  <ol>
+    <li><b>The match.</b> Send after the first round, the matchup page, the shared deal, the score bug, the rival's putts drawn on your mat, the sealed result. No video yet. This fixes everything amber in the review and ships without new native code.</li>
+    <li><b>The tape.</b> Rounds filmed with sound, clips in the play-along, the call-out and the reply.</li>
+    <li><b>The cut.</b> The full match replay with reactions, stamps, the rivalry page, then a shareable reel through the reel renderer.</li>
+  </ol>
+</div>
+
+<div class="col">
+  <div class="ask">
+    <h3>Decided by Matt, 27 Nov 2026</h3>
+    <ol>
+      <li><b>Play along.</b> The answering Player watches each putt, then hits their own, with Skip on every clip.</li>
+      <li><b>The score stays sealed.</b> The first Player's total is revealed only as the tape runs, and the result only by watching the match.</li>
+      <li><b>The call-out is optional.</b> A written line is the fallback.</li>
+      <li><b>Video is off for juniors.</b> Profiles aged 13 to 17 play with text and the 3D putts.</li>
+      <li><b>Tapes are saved for good.</b></li>
+      <li><b>Puttr Club members only.</b> Sending and answering.</li>
+    </ol>
+  </div>
+</div>
+
+</div>

@@ -443,7 +443,7 @@ namespace PuttrArcade
         {
             int side = _side, index = _target[side];
             bool holed = putt.Made, shortOf = !putt.Launch.Reached;
-            int off = putt.HasEntry ? Mathf.Abs(putt.EntryAngle) : 45;
+            int off = putt.HasEntry ? Mathf.RoundToInt(Mathf.Abs(putt.OffCenter)) : 45;   // off the tee's line (the center tee here)
             bool backDoor = holed && putt.HasEntry && off >= 90;
             int marks = !holed || backDoor ? 0 : off < 5 ? 3 : off < 10 ? 2 : 1;
 
@@ -550,7 +550,11 @@ namespace PuttrArcade
             {
                 int index = _target[1];
                 double roll = _rng.NextDouble();
-                int marks = roll < 0.5 ? 0 : roll < 0.84 ? 1 : roll < 0.95 ? 2 : 3;
+                // Misses half its darts on Medium, two in three on Easy, one in three on Hard.
+                int skill = Arcade.PuttrSkill;
+                int marks = skill == Arcade.Easy ? (roll < 0.66 ? 0 : roll < 0.93 ? 1 : roll < 0.985 ? 2 : 3)
+                    : skill == Arcade.Hard ? (roll < 0.34 ? 0 : roll < 0.72 ? 1 : roll < 0.90 ? 2 : 3)
+                    : roll < 0.5 ? 0 : roll < 0.84 ? 1 : roll < 0.95 ? 2 : 3;
                 yield return Throw(1, _dart, index, marks, 0);
                 Land(1, index, marks, "MISS", "Puttr misses");
                 Arcade.Shot("house");

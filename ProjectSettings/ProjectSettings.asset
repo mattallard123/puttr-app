@@ -42,7 +42,7 @@ PlayerSettings:
   m_SplashScreenLogos: []
   m_VirtualRealitySplashScreen: {fileID: 0}
   defaultScreenWidth: 1280
-  defaultScreenHeight: 720
+  defaultScreenHeight: 800
   defaultScreenWidthWeb: 960
   defaultScreenHeightWeb: 600
   m_StereoRenderingPath: 0
@@ -177,10 +177,10 @@ PlayerSettings:
   buildNumber:
     Standalone: 1
     VisionOS: 0
-    iPhone: 311
-    tvOS: 311
+    iPhone: 32
+    tvOS: 32
   overrideDefaultApplicationIdentifier: 1
-  AndroidBundleVersionCode: 303
+  AndroidBundleVersionCode: 310
   AndroidMinSdkVersion: 26
   AndroidTargetSdkVersion: 0
   AndroidPreferredInstallLocation: 1
@@ -428,32 +428,44 @@ PlayerSettings:
       m_SubKind: App Store
   - m_BuildTarget: Android
     m_Icons:
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 8c76ba9aded4144058e6a7c1e8bf73b9, type: 3}
+      - {fileID: 2800000, guid: 2bcfc0f3e994f42e886c8ece288df521, type: 3}
       m_Width: 432
       m_Height: 432
       m_Kind: 2
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 8c76ba9aded4144058e6a7c1e8bf73b9, type: 3}
+      - {fileID: 2800000, guid: 2bcfc0f3e994f42e886c8ece288df521, type: 3}
       m_Width: 324
       m_Height: 324
       m_Kind: 2
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 8c76ba9aded4144058e6a7c1e8bf73b9, type: 3}
+      - {fileID: 2800000, guid: 2bcfc0f3e994f42e886c8ece288df521, type: 3}
       m_Width: 216
       m_Height: 216
       m_Kind: 2
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 8c76ba9aded4144058e6a7c1e8bf73b9, type: 3}
+      - {fileID: 2800000, guid: 2bcfc0f3e994f42e886c8ece288df521, type: 3}
       m_Width: 162
       m_Height: 162
       m_Kind: 2
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 8c76ba9aded4144058e6a7c1e8bf73b9, type: 3}
+      - {fileID: 2800000, guid: 2bcfc0f3e994f42e886c8ece288df521, type: 3}
       m_Width: 108
       m_Height: 108
       m_Kind: 2
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 8c76ba9aded4144058e6a7c1e8bf73b9, type: 3}
+      - {fileID: 2800000, guid: 2bcfc0f3e994f42e886c8ece288df521, type: 3}
       m_Width: 81
       m_Height: 81
       m_Kind: 2

@@ -1,4 +1,5 @@
-// puttr-app's PuttrSpinner: the Puttr mark turning, bright green on the page colour (docs/design-guidelines.md). No loading words, the spinner alone.
+// puttr-app's PuttrSpinner: the Puttr mark turning, light grey on the page colour (Matt, 2026-11-30: not green; green is
+// for what can be pressed and what is done). No loading words, the spinner alone.
 //
 // Spinner.Small() / Spinner.Big() go wherever something is loading. Spinner.Cover(screen) is the app's guard against a
 // blank screen: App.Swap puts it over any screen that has next to nothing in it yet, and it lifts itself once the
@@ -11,6 +12,8 @@ namespace PuttrApp
 {
     public static class Spinner
     {
+        /// <summary>The spinner's colour wherever something is loading: `text-soft`, a light grey.</summary>
+        public static readonly Color Tint = Ui.Soft;
         static Texture2D _mark;
         // The mark is 437 x 479; its middle disc (the axis it turns on) is at 49.9% across, 54.9% down.
         const float MarkAspect = 437f / 479f, AxisX = 49.9f, AxisY = 54.9f;
@@ -56,7 +59,7 @@ namespace PuttrApp
                 _center?.RemoveFromHierarchy();
                 _center = Ui.Box("spinner-center");
                 _center.pickingMode = PickingMode.Ignore;
-                _image = Mark(46f, Ui.Bright);
+                _image = Mark(46f, Tint);
                 _center.Add(_image);
                 layer.Add(_center);
                 _started = Time.realtimeSinceStartup;

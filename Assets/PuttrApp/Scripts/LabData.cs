@@ -140,10 +140,10 @@ namespace PuttrApp
                 if (m) made++;
                 double? rollout = Rollout(p);
                 double? entry = EntryDegrees(p);
-                // getPuttData: the perfect line from the tee (the app runs getTeeEntry's degrees through atan once more).
-                double a = AppPutt.TeeEntry(J.Num(p, "distance"), J.Int(p, "tee", 2));
-                double b = J.Num(p, "distance") * 12;
-                double perfAng = b != 0 ? AppPutt.JsRound(Math.Atan(a / b) * (180 / Math.PI)) : 0;
+                // The perfect line from the putt's own tee and distance. (The legacy app ran getTeeEntry's degrees through
+                // atan once more, which came out near 0 for every tee, so side-tee putts were measured from the middle of
+                // the hole: Matt, 2026-11-30.)
+                double perfAng = J.Num(p, "distance") > 0 ? AppPutt.TeeEntry(J.Num(p, "distance"), J.Int(p, "tee", 2)) : 0;
                 double es = 0, angDiff = 0;
                 if (entry.HasValue) // the app's `if (entry)`: a stored hole entry, not the 0 of a miss
                 {

@@ -1,0 +1,441 @@
+<title>Puttr Vision Concepts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap">
+<style>
+/* Layout: one column, each idea = heading, a 16:9 first-person frame, then notes beside a short fact list. Broadcast rules: flat, solid, radius 4, 1px borders. */
+:root{
+  color-scheme:dark;
+  --bg:#0a0d0b; --panel:#131814; --line:#2a322c; --fg:#f2f4f2; --mute:#9aa39c;
+  --green:rgb(45,140,60); --lime:rgb(122,212,70); --amber:#f0a92a; --red:#e0453a;
+  --font:Montserrat,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 64px}
+.wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:48px}
+.caps{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--lime)}
+h1{font-size:44px;line-height:1.05;font-weight:800;font-style:italic;text-transform:uppercase;margin:8px 0 16px;text-wrap:balance}
+h2{font-size:28px;line-height:1.15;font-weight:800;font-style:italic;text-transform:uppercase;margin:4px 0 8px;text-wrap:balance}
+h3{font-size:20px;font-weight:700;margin:0 0 8px}
+p{margin:0 0 12px;max-width:66ch}
+.lead{font-size:20px;line-height:1.45;color:var(--fg);max-width:60ch}
+.mute{color:var(--mute)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:16px;min-width:0}
+.box ul{margin:0;padding-left:18px}
+.box li{margin-bottom:8px}
+.box li:last-child{margin-bottom:0}
+.idea{display:flex;flex-direction:column;gap:16px}
+.idea header p{color:var(--mute);margin:0}
+.frame-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:4px;background:#000}
+.frame svg{display:block;width:100%;min-width:720px;height:auto}
+.frame text{font-family:var(--font)}
+.notes{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px}
+@media (max-width:760px){.notes{grid-template-columns:1fr} h1{font-size:28px} h2{font-size:20px} .lead{font-size:15px}}
+.notes > div{min-width:0}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:13px;border-top:1px solid var(--line);padding-top:12px}
+dt{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);padding-top:2px}
+dd{margin:0}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:4px}
+table{border-collapse:collapse;width:100%;min-width:620px;font-size:13px}
+th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);font-weight:700;background:var(--panel)}
+tr:last-child td{border-bottom:0}
+.yes{color:var(--lime);font-weight:700}
+.no{color:var(--mute)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.steps .box b{display:block;margin-bottom:4px}
+hr{border:0;border-top:1px solid var(--line);margin:0}
+</style>
+
+<div class="wrap">
+
+<section>
+  <div class="caps">/ Puttr 2 on Vision Pro</div>
+  <h1>The mat becomes the screen</h1>
+  <p class="lead">On a phone or TV the Player putts on the mat and then looks away to find out what happened. In a headset the answer can sit on the mat itself: which tee, what line, how hard, and where the ball would have stopped.</p>
+  <p class="mute">Eight ideas follow, in the order I would build them. Each picture is the Player's own view through the headset. The room, the mat and the ball are real; everything in bright green, white or on a dark panel is drawn by the app. Mat and tee positions are schematic.</p>
+</section>
+
+<section class="cols">
+  <div class="box">
+    <div class="caps">/ What the headset adds</div>
+    <ul>
+      <li><b>Where the mat is.</b> Set once by pinching each end of the mat, then remembered for that room.</li>
+      <li><b>Where your head is</b>, about 90 times a second, with no camera to set up.</li>
+      <li><b>Your hands</b>, for pinch controls and a rough grip position.</li>
+      <li><b>The floor and walls</b>, so games can stand in the room at full size.</li>
+    </ul>
+  </div>
+  <div class="box">
+    <div class="caps">/ What it does not add</div>
+    <ul>
+      <li><b>It cannot see the ball or the putter.</b> Apple does not give apps the camera picture. Puttr's camera and the Vertex sensor stay the only sensors for the putt.</li>
+      <li><b>It cannot tell where your eyes look.</b> Gaze is private to the system. Head direction is available, eye direction is not.</li>
+      <li><b>The start of the putt is still dealt, not seen.</b> Nothing here needs the tee detected.</li>
+      <li><b>It is heavy.</b> Sessions of 10 to 15 minutes, not an hour.</li>
+    </ul>
+  </div>
+</section>
+
+<hr>
+
+<section class="idea">
+  <header><div class="caps">/ 01 &middot; Build first</div><h2>Lit Mat</h2><p>The dealt tee, the line and the pace target are drawn on the mat.</p></header>
+  <div class="frame-scroll"><div class="frame" id="s1"></div></div>
+  <div class="notes">
+    <div>
+      <p>Every game deals a tee and a distance, and today the Player reads them off a screen and then finds the spot. Here the spot lights up. A line runs from it to the cup, and past the cup a drawn stretch of mat shows the zone a well-paced putt would stop in.</p>
+      <p>This one change works in every game the app already has, because every game already deals a tee.</p>
+    </div>
+    <dl><dt>Uses</dt><dd>Dealt tee and distance, mat position</dd><dt>New work</dt><dd>Mat set-up step, drawing on the floor</dd><dt>Size</dt><dd>Small</dd></dl>
+  </div>
+</section>
+
+<section class="idea">
+  <header><div class="caps">/ 02 &middot; Build first</div><h2>See the rollout</h2><p>The ball that dropped keeps rolling as a ghost and stops where it would have stopped.</p></header>
+  <div class="frame-scroll"><div class="frame" id="s2"></div></div>
+  <div class="notes">
+    <div>
+      <p>Rollout is the pace number, and today it is only a number. In the headset the putt carries on past the cup along its entry line and comes to rest on the drawn mat, next to the ideal zone. A Player sees "2.4 ft past" as a real distance on their own floor.</p>
+      <p>The path is honest about what was measured. The dashed part is drawn from the dealt tee. The solid part is the last 2 ft that Puttr's camera saw.</p>
+    </div>
+    <dl><dt>Uses</dt><dd>Make, entry and rollout from Puttr's camera</dd><dt>New work</dt><dd>None beyond Lit Mat</dd><dt>Size</dt><dd>Small</dd></dl>
+  </div>
+</section>
+
+<section class="idea">
+  <header><div class="caps">/ 03 &middot; Build first</div><h2>Quiet Head</h2><p>A head-stillness read on every putt, from the headset alone.</p></header>
+  <div class="frame-scroll"><div class="frame" id="s3"></div></div>
+  <div class="notes">
+    <div>
+      <p>Keeping the head still is the oldest putting lesson there is, and the app can only measure it today in a filmed 3D session. The headset reports head position all the time. Each putt gets three numbers: how far the head swayed before impact, how far it lifted, and how long it stayed down afterwards.</p>
+      <p>At address the Player sees a ring on the mat under their own head. Stay inside it until the ball is gone. It also makes a new game: ten putts, any head movement before impact costs the point.</p>
+      <p class="mute">Impact time is exact with a Vertex sensor. Without one it is worked back from when the ball reaches the cup, which is good enough for sway and lift but soft for the hold time.</p>
+    </div>
+    <dl><dt>Uses</dt><dd>Headset head position; Vertex for exact impact</dd><dt>New work</dt><dd>Head read, ring, one new game</dd><dt>Size</dt><dd>Medium</dd></dl>
+  </div>
+</section>
+
+<section class="idea">
+  <header><div class="caps">/ 04</div><h2>Stroke in Space</h2><p>Step back and watch your own putter replay the stroke where you stood, full size.</p></header>
+  <div class="frame-scroll"><div class="frame" id="s4"></div></div>
+  <div class="notes">
+    <div>
+      <p>The sensor games already replay the stroke with a 3D putter in a window. In the headset the same replay stands on the mat at 1:1. The Player walks round it, sees the path on the ground and the face at impact against the target line, and can lay their best stroke beside it.</p>
+      <p>Only the putter is drawn, never a body. For Pendulum and Waltz the tempo can be a light that swings beside the ball for the Player to match.</p>
+    </div>
+    <dl><dt>Uses</dt><dd>Vertex stroke data, the existing putter replay</dd><dt>New work</dt><dd>Moving the replay from a window to the room</dd><dt>Size</dt><dd>Medium</dd></dl>
+  </div>
+</section>
+
+<section class="idea">
+  <header><div class="caps">/ 05</div><h2>Tracks around the mat</h2><p>The course is drawn around the real mat, with the flag standing in the real cup.</p></header>
+  <div class="frame-scroll"><div class="frame" id="s5"></div></div>
+  <div class="notes">
+    <div>
+      <p>Tracks already has 3D greens and the realistic look. Here the room gives way to the hole being played, at true scale, and the only real thing left in view is the mat and the ball. An 8 ft birdie putt looks like one.</p>
+      <p>The Player can turn the room back on with the crown at any time, which matters for anyone putting near furniture.</p>
+    </div>
+    <dl><dt>Uses</dt><dd>Tracks courses and green art</dd><dt>New work</dt><dd>Full-size scenery, frame rate work for the headset</dd><dt>Size</dt><dd>Large</dd></dl>
+  </div>
+</section>
+
+<section class="idea">
+  <header><div class="caps">/ 06</div><h2>Arcade past the cup</h2><p>The mat ends at the cup. The game carries on behind it.</p></header>
+  <div class="frame-scroll"><div class="frame" id="s6"></div></div>
+  <div class="notes">
+    <div>
+      <p>Ten Pin is the clearest case. The ball drops in the real cup and a bowling ball comes out the back with the same entry line and pace, down a lane that stands on the Player's floor. Beer Pong cups, Derby lanes, Dead Weight stones and Balloon Pop boards can all stand in the same place.</p>
+      <p>These scenes exist. The work is placing each one behind the cup at real size instead of framing it for a screen.</p>
+    </div>
+    <dl><dt>Uses</dt><dd>Entry and pace, the arcade scenes</dd><dt>New work</dt><dd>Per-game placement and scale</dd><dt>Size</dt><dd>Medium, then small per game</dd></dl>
+  </div>
+</section>
+
+<section class="idea">
+  <header><div class="caps">/ 07</div><h2>Across the mat</h2><p>A Versus opponent, or your Coach, on a mat drawn beside yours.</p></header>
+  <div class="frame-scroll"><div class="frame" id="s7"></div></div>
+  <div class="notes">
+    <div>
+      <p>Versus and Live already send each putt between Players. In the headset the other Player's mat is drawn next to yours and their putt rolls on it as it happens. In a lesson the same space holds the Coach, who can draw a line on your mat and see your head read and stroke numbers.</p>
+      <p class="mute">A simple figure works with the networking the app has. Apple's lifelike Personas only come through SharePlay on a FaceTime call, which is a bigger step and needs both people in a headset.</p>
+    </div>
+    <dl><dt>Uses</dt><dd>Versus, Live and lesson calls</dd><dt>New work</dt><dd>Second mat, figure, Coach drawing tools</dd><dt>Size</dt><dd>Large</dd></dl>
+  </div>
+</section>
+
+<section class="idea">
+  <header><div class="caps">/ 08 &middot; For lighter glasses</div><h2>Glance</h2><p>The same reads as a few lines of text, for glasses that have a small display and no sense of the room.</p></header>
+  <div class="frame-scroll"><div class="frame" id="s8"></div></div>
+  <div class="notes">
+    <div>
+      <p>Most glasses on sale cannot pin anything to the mat. They can show text in a small area in front of the eye. That is still enough to remove the look away: the tee and distance before the putt, the result after it.</p>
+      <p>It is the cheapest idea here and the only one that suits something a Player would wear for a whole session.</p>
+    </div>
+    <dl><dt>Uses</dt><dd>The calls the app already speaks</dd><dt>New work</dt><dd>A text feed per glasses maker</dd><dt>Size</dt><dd>Small per device</dd></dl>
+  </div>
+</section>
+
+<hr>
+
+<section>
+  <div class="caps">/ Which device each idea needs</div>
+  <h2>Vision Pro now, glasses later</h2>
+  <div class="tbl"><table>
+    <tr><th>Idea</th><th>Vision Pro</th><th>Display-only glasses</th><th>Extra hardware</th></tr>
+    <tr><td>Lit Mat</td><td class="yes">Yes</td><td class="no">Text only</td><td>None</td></tr>
+    <tr><td>See the rollout</td><td class="yes">Yes</td><td class="no">Text only</td><td>None</td></tr>
+    <tr><td>Quiet Head</td><td class="yes">Yes</td><td class="no">Only if the glasses report head motion</td><td>Vertex makes it exact</td></tr>
+    <tr><td>Stroke in Space</td><td class="yes">Yes</td><td class="no">No</td><td>Vertex</td></tr>
+    <tr><td>Tracks around the mat</td><td class="yes">Yes</td><td class="no">No</td><td>None</td></tr>
+    <tr><td>Arcade past the cup</td><td class="yes">Yes</td><td class="no">No</td><td>None</td></tr>
+    <tr><td>Across the mat</td><td class="yes">Yes</td><td class="no">No</td><td>None</td></tr>
+    <tr><td>Glance</td><td class="yes">Yes</td><td class="yes">Yes</td><td>None</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <div class="caps">/ How I would get there</div>
+  <h2>Build order</h2>
+  <div class="steps">
+    <div class="box"><b>1. Try the iPad build in the headset</b>iPad apps usually run on Vision Pro as a floating window. If Bluetooth reaches the Puttr from there, the whole app works beside the mat on day one.</div>
+    <div class="box"><b>2. Add the mat space</b>One mixed-reality space with the mat set-up, Lit Mat, the rollout ghost and Quiet Head. The app window stays for menus.</div>
+    <div class="box"><b>3. Move 3D out of its windows</b>Stroke in Space and the arcade scenes, placed on and behind the mat.</div>
+    <div class="box"><b>4. The big scenes</b>Tracks at full size, then the second mat for Versus and lessons.</div>
+  </div>
+  <p class="mute" style="margin-top:16px">Three things to check before step 2, all from memory and not yet verified against current docs: that Unity's mixed-reality mode for visionOS supports the UI Toolkit screens the app is built from, that it needs a Unity Pro licence, and that Bluetooth to the Puttr and Vertex works from a visionOS app the same way it does on iPad.</p>
+</section>
+
+<section>
+  <div class="caps">/ Smaller ideas, not drawn</div>
+  <div class="cols">
+    <div class="box"><b>Replay over the cup.</b> The clip from Puttr's camera plays on a small screen above the cup after each putt.</div>
+    <div class="box"><b>Greenlands bosses at the cup.</b> The Lip, Three-Putt and the Yips stand at the end of the mat at full height.</div>
+    <div class="box"><b>Share the view.</b> Mirror the headset to the TV so the rest of the room sees what the Player sees.</div>
+  </div>
+</section>
+
+</div>
+
+<script>
+(function(){
+const W=1600,H=900;
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=a=>{const l=Math.hypot(a[0],a[1],a[2]);return [a[0]/l,a[1]/l,a[2]/l]};
+const C={floor:'#b7a48a',plank:'#a79379',wall:'#d8d4cc',base:'#efece6',furn:'#8d8880',furnTop:'#a39e96',furnSide:'#77726b',
+  mat:'#1f5a2e',matEdge:'#143d20',tee:'#3d7d4a',hole:'#060706',lime:'rgb(122,212,70)',green:'rgb(45,140,60)',white:'#f4f6f4',
+  panel:'#0d100e',line:'#39423b',mute:'#9aa39c',red:'#e0453a',gold:'#e8c860'};
+const NEAR=.3;
+
+function Scene(o){
+  const f=norm(sub(o.look,o.pos)),up=o.up||[0,1,0],r=norm(cross(up,f)),u=cross(f,r),F=(W/2)/Math.tan(o.fov*Math.PI/360);
+  const out=[];
+  const cam=p=>{const d=sub(p,o.pos);return [dot(d,r),dot(d,u),dot(d,f)]};
+  const scr=c=>[W/2+c[0]/c[2]*F,H/2-c[1]/c[2]*F];
+  const P=p=>{const c=cam(p);c[2]=Math.max(c[2],NEAR);const s=scr(c);return [s[0],s[1],c[2]]};
+  const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+  const clipPoly=pts=>{const q=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],ai=a[2]>=NEAR,bi=b[2]>=NEAR;if(ai)q.push(a);if(ai!==bi)q.push(mix(a,b,(NEAR-a[2])/(b[2]-a[2])));}return q};
+  const str=a=>a.map(c=>{const s=scr(c);return s[0].toFixed(1)+','+s[1].toFixed(1)}).join(' ');
+  const A={P,F,pos:o.pos,
+    add(s){out.push(s);return A},
+    poly(pts,fill,extra){const q=clipPoly(pts.map(cam));if(q.length>2)out.push('<polygon points="'+str(q)+'" fill="'+fill+'" '+(extra||'')+'/>');return A},
+    seg(a,b,stroke,w,extra){let ca=cam(a),cb=cam(b);if(ca[2]<NEAR&&cb[2]<NEAR)return A;if(ca[2]<NEAR)ca=mix(ca,cb,(NEAR-ca[2])/(cb[2]-ca[2]));if(cb[2]<NEAR)cb=mix(cb,ca,(NEAR-cb[2])/(ca[2]-cb[2]));
+      const p=scr(ca),q=scr(cb);out.push('<line x1="'+p[0].toFixed(1)+'" y1="'+p[1].toFixed(1)+'" x2="'+q[0].toFixed(1)+'" y2="'+q[1].toFixed(1)+'" stroke="'+stroke+'" stroke-width="'+(w||2)+'" '+(extra||'')+'/>');return A},
+    path(pts,stroke,w,extra){out.push('<polyline points="'+pts.map(p=>{const s=P(p);return s[0].toFixed(1)+','+s[1].toFixed(1)}).join(' ')+'" fill="none" stroke="'+stroke+'" stroke-width="'+(w||2)+'" stroke-linejoin="round" stroke-linecap="round" '+(extra||'')+'/>');return A},
+    disc(c,rx,rz,fill,extra){const pts=[];for(let i=0;i<36;i++){const t=i/36*Math.PI*2;pts.push([c[0]+rx*Math.cos(t),c[1],c[2]+rz*Math.sin(t)])}return A.poly(pts,fill,extra)},
+    pole(a,b,wft,stroke,extra){const p=P(a),q=P(b),w=Math.max(1.5,wft*F/((p[2]+q[2])/2));return A.seg(a,b,stroke,w.toFixed(1),'stroke-linecap="round" '+(extra||''))},
+    ball(c,rad,fill,extra){const p=P([c[0],c[1]+rad,c[2]]);out.push('<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="'+Math.max(3,rad*F/p[2]).toFixed(1)+'" fill="'+fill+'" '+(extra||'')+'/>');return A},
+    box(x0,x1,y0,y1,z0,z1){
+      if(o.pos[0]<x0)A.poly([[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]],C.furnSide);
+      if(o.pos[0]>x1)A.poly([[x1,y0,z0],[x1,y0,z1],[x1,y1,z1],[x1,y1,z0]],C.furnSide);
+      A.poly([[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]],C.furnTop);
+      if(o.pos[2]<z0)A.poly([[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0]],C.furn);
+      return A},
+    svg(label){return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+label+'">'+out.join('')+'</svg>'}
+  };
+  return A;
+}
+
+/* flat 2D pieces */
+function T(x,y,s,o){o=o||{};return '<text x="'+x+'" y="'+y+'" font-size="'+(o.size||15)+'" fill="'+(o.fill||C.white)+'" font-weight="'+(o.w||700)+'"'+(o.anchor?' text-anchor="'+o.anchor+'"':'')+(o.it?' font-style="italic"':'')+' letter-spacing="'+(o.ls==null?1:o.ls)+'">'+s+'</text>'}
+function panel(x,y,w,h){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="6" fill="'+C.panel+'" stroke="'+C.line+'" stroke-width="1.5"/>'}
+function head(x,y,s){return T(x,y,'/ '+s,{size:15,fill:C.lime,ls:1.6})}
+function big(x,y,s,size){return T(x,y,s,{size:size||44,w:800,it:1,ls:0})}
+function small(x,y,s){return T(x,y,s,{size:14,fill:C.mute,ls:1.4})}
+function tag(x,y,s,anchor,len){const w=(len||s.length)*11.6+22;if(anchor==='end')x-=w;if(anchor==='middle')x-=w/2;
+  return '<rect x="'+x.toFixed(1)+'" y="'+(y-21).toFixed(1)+'" width="'+w.toFixed(1)+'" height="32" rx="4" fill="'+C.panel+'" stroke="'+C.line+'" stroke-width="1"/>'+T(x+11,y,s,{size:15})}
+function lead(s,p3,x,y){const p=s.P(p3);s.add('<line x1="'+p[0].toFixed(1)+'" y1="'+p[1].toFixed(1)+'" x2="'+x+'" y2="'+y+'" stroke="'+C.white+'" stroke-width="1.5"/>')}
+
+function room(s){
+  s.add('<rect width="'+W+'" height="'+H+'" fill="'+C.floor+'"/>');
+  for(let x=-16;x<=16;x+=1)s.seg([x,0,-7.2],[x,0,18],C.plank,1.5);
+  s.poly([[-40,0,18],[40,0,18],[40,14,18],[-40,14,18]],C.wall);
+  s.poly([[-40,0,18],[40,0,18],[40,.4,18],[-40,.4,18]],C.base);
+  s.box(-9,-4.5,0,2.3,16.4,18);
+  s.box(7,8.6,0,3.4,16.8,18);
+}
+function mat(s,dx){dx=dx||0;
+  s.poly([[dx-1,0,0],[dx+1,0,0],[dx+1,0,12],[dx-1,0,12]],C.mat,'stroke="'+C.matEdge+'" stroke-width="2"');
+  for(let d=3;d<=11;d++)for(const x of [-.5,0,.5])s.disc([dx+x,0,11-d],.045,.045,C.tee);
+  s.disc([dx,0,11],.21,.21,'#2f6e3d');s.disc([dx,0,11],.177,.177,C.hole);
+}
+function extension(s){
+  s.poly([[-1,0,12],[1,0,12],[1,0,15],[-1,0,15]],'rgba(31,90,46,.4)','stroke="'+C.lime+'" stroke-width="2" stroke-dasharray="10 8"');
+  s.poly([[-1,0,12],[1,0,12],[1,0,12.6],[-1,0,12.6]],'rgba(122,212,70,.5)');
+}
+const camA={pos:[.9,5.2,-7.4],look:[.2,0,6.1],fov:50};
+const TEE=[-.5,0,3];
+const put=(id,s,label)=>{document.getElementById(id).innerHTML=s.svg(label)};
+
+/* 01 Lit Mat */
+(function(){const s=Scene(camA);room(s);mat(s);extension(s);
+  s.seg([TEE[0],.01,TEE[2]],[0,.01,10.8],C.lime,3);
+  s.disc([0,.01,11],.32,.32,'none','stroke="'+C.lime+'" stroke-width="3"');
+  s.disc(TEE,.26,.26,'none','stroke="'+C.lime+'" stroke-width="4"');
+  s.ball(TEE,.07,C.white);
+  const t=s.P(TEE);s.add(tag(t[0]-46,t[1]+5,'YOUR TEE &#183; 8 FT','end',16));
+  lead(s,[1,0,12.3],1010,236);s.add(tag(1010,241,'A GOOD PUTT STOPS HERE'));
+  s.add(panel(60,300,330,170)+head(84,338,'CENTER CUT')+big(84,396,'PUTT 4 OF 10',38)+small(84,436,'31 PTS &#183; BEST 44'));
+  put('s1',s,'First-person view of a putting mat with the dealt tee ringed in green, a line to the cup and a pace zone drawn past the cup');
+})();
+
+/* 02 Rollout */
+(function(){const s=Scene(camA);room(s);mat(s);extension(s);
+  s.seg([TEE[0],.01,TEE[2]],[-.06,.01,9],C.white,3,'stroke-dasharray="12 9"');
+  s.seg([-.06,.01,9],[0,.01,10.83],C.lime,5);
+  s.seg([.01,.01,11.2],[.09,.01,13.3],C.lime,3,'stroke-dasharray="6 7"');
+  s.ball([.09,0,13.4],.075,'none','stroke="'+C.white+'" stroke-width="3"');
+  s.disc(TEE,.1,.1,'none','stroke="'+C.white+'" stroke-width="2"');
+  lead(s,[.2,.08,13.4],1010,222);s.add(tag(1010,227,'WOULD HAVE STOPPED 2.4 FT PAST'));
+  s.add(panel(1160,330,380,230)+head(1184,368,'PUTT 4')+big(1184,432,'MADE',60)
+    +small(1184,476,'ENTRY')+T(1290,476,'1 IN RIGHT OF CENTRE',{size:15})
+    +small(1184,512,'PACE')+T(1290,512,'2.4 FT PAST &#183; FIRM',{size:15}));
+  s.add(panel(1160,580,380,96)
+    +'<line x1="1184" y1="612" x2="1244" y2="612" stroke="'+C.white+'" stroke-width="3" stroke-dasharray="12 9"/>'+T(1262,617,'FROM THE DEALT TEE',{size:14})
+    +'<line x1="1184" y1="646" x2="1244" y2="646" stroke="'+C.lime+'" stroke-width="5"/>'+T(1262,651,'SEEN BY PUTTR&#39;S CAMERA',{size:14}));
+  put('s2',s,'The putt traced on the mat, dashed from the tee and solid for the last two feet, with a ghost ball stopped 2.4 feet past the cup');
+})();
+
+/* 03 Quiet Head: looking straight down at address, hole to the left */
+(function(){const s=Scene({pos:[-1.3,5.3,3.2],look:[0,0,3.2],up:[1,0,0],fov:60});
+  s.add('<rect width="'+W+'" height="'+H+'" fill="'+C.floor+'"/>');
+  for(let x=-5;x<=6;x+=1)s.seg([x,0,-2],[x,0,9],C.plank,2);
+  mat(s);
+  s.disc([-1.8,0,2.5],.52,.2,'#2b2d30');s.disc([-1.8,0,3.8],.52,.2,'#2b2d30');
+  const hc=[-.15,.02,3.02];
+  s.disc(hc,.52,.52,'none','stroke="'+C.lime+'" stroke-width="3"');
+  s.disc(hc,.15,.15,'rgba(122,212,70,.3)','stroke="'+C.lime+'" stroke-width="2"');
+  s.poly([[-.2,.06,2.8],[.17,.06,2.8],[.17,.06,2.9],[-.2,.06,2.9]],'#c9ced2','stroke="#4d5356" stroke-width="2"');
+  s.pole([-.12,.1,2.85],[-.72,2.1,2.92],.045,'#a4abb0');
+  s.pole([-.72,2.1,2.92],[-.95,2.9,2.95],.085,'#1c1e20');
+  s.ball([0,0,3],.07,C.white,'stroke="#aab0aa" stroke-width="1"');
+  const tr=[[0,0],[.02,-.03],[-.01,-.05],[.01,-.02],[.03,.04],[.05,.12],[.07,.22],[.09,.33],[.1,.42]].map(d=>[hc[0]+d[0],.03,hc[2]+d[1]]);
+  s.path(tr,C.white,4);
+  s.disc(tr[4],.035,.035,C.lime,'stroke="'+C.panel+'" stroke-width="2"');
+  s.disc(tr[8],.035,.035,C.white,'stroke="'+C.panel+'" stroke-width="2"');
+  const a=s.P(tr[4]),b=s.P(tr[8]),z=s.P([hc[0]+.52,0,hc[2]]);
+  s.add('<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+(a[0]+60)+'" y2="'+(a[1]+150)+'" stroke="'+C.white+'" stroke-width="1.5"/>'+tag(a[0]+60,a[1]+166,'IMPACT','middle'));
+  s.add('<line x1="'+b[0]+'" y1="'+b[1]+'" x2="'+(b[0]-90)+'" y2="'+(b[1]+150)+'" stroke="'+C.white+'" stroke-width="1.5"/>'+tag(b[0]-90,b[1]+166,'0.6 S LATER','middle'));
+  s.add(tag(z[0],z[1]-18,'YOUR HEAD AT ADDRESS','middle'));
+  s.add('<polygon points="40,450 74,432 74,468" fill="'+C.white+'"/>'+tag(86,456,'TO THE CUP &#183; 8 FT',null,17));
+  s.add(panel(820,30,740,150)+head(844,66,'QUIET HEAD &#183; PUTT 4',20));
+  [['0.3 IN','SWAY BEFORE IMPACT'],['0.1 IN','LIFT'],['0.6 S','HELD AFTER IMPACT']].forEach((v,i)=>{s.add(big(844+i*240,124,v[0],44)+small(844+i*240,154,v[1]))});
+  put('s3',s,'Looking down at the ball and putter with a ring on the mat under the head and a trace of how the head moved through the stroke');
+})();
+
+/* 04 Stroke in Space: stepped back, three-quarter view */
+(function(){const s=Scene({pos:[5.5,3.6,-1.5],look:[0,1,3.6],fov:52});
+  s.add('<rect width="'+W+'" height="'+H+'" fill="'+C.floor+'"/>');
+  for(let x=-7;x<=8;x+=1)s.seg([x,0,-8],[x,0,40],C.plank,1.5);
+  s.poly([[-7,0,-8],[-7,0,40],[-7,12,40],[-7,12,-8]],C.wall);
+  s.poly([[-7,0,-8],[-7,0,40],[-7,.4,40],[-7,.4,-8]],C.base);
+  mat(s);
+  s.seg([0,.01,3],[0,.01,5.4],C.white,2.5,'stroke-dasharray="10 8"');
+  s.seg([0,.01,3],[.22,.01,5.2],C.lime,3);
+  const pp=[];for(let k=-1;k<=1.051;k+=.05)pp.push([-.05*k*k,.02,2.86+k]);
+  s.path(pp,C.lime,5);
+  s.ball([0,0,3],.07,C.white);
+  const names={'-1':'BACK','0':'IMPACT','1.05':'THROUGH'};
+  [-1,-.5,.55,1.05,0].forEach(k=>{const op=k===0?1:.42,h=[-.05*k*k,.05+.1*k*k,2.86+k],g=[-.8,2.85,2.95+.3*k];
+    s.add('<g opacity="'+op+'">');
+    s.pole([h[0]-.08,h[1]+.05,h[2]],g,.04,C.white);
+    s.poly([[h[0]-.18,h[1],h[2]],[h[0]+.18,h[1],h[2]],[h[0]+.18,h[1]+.1,h[2]],[h[0]-.18,h[1]+.1,h[2]]],C.white);
+    s.add('</g>');
+    if(names[k]){const q=s.P(h);s.add(tag(q[0]-20,q[1]+56,names[k],'middle'));}
+  });
+  lead(s,[.22,.01,5.2],1010,640);s.add(tag(1010,645,'FACE 0.8&#176; OPEN AT IMPACT',null,25));
+  s.add(panel(1100,60,440,250)+head(1124,98,'STROKE 7 OF 10 &#183; VERTEX',25));
+  [['0.8&#176;','FACE, OPEN'],['1.1&#176;','PATH, IN TO OUT'],['2.1 : 1','TEMPO'],['9.5 IN','BACKSTROKE']].forEach((v,i)=>{const x=1124+(i%2)*210,y=160+Math.floor(i/2)*92;s.add(big(x,y,v[0],40)+small(x,y+28,v[1]))});
+  put('s4',s,'A ghost putter shown at five points of the stroke above the mat, with its path drawn on the ground and the face angle against the target line');
+})();
+
+/* 05 Tracks */
+(function(){const s=Scene({pos:[.9,5.2,-7.4],look:[.2,1.6,11],fov:64});
+  const hy=s.P([0,0,9000])[1];
+  s.add('<rect width="'+W+'" height="'+H+'" fill="#5b8c4c"/><rect width="'+W+'" height="'+hy.toFixed(1)+'" fill="#bcd6e6"/>');
+  s.add('<polygon points="0,'+hy+' 0,'+(hy-36)+' 260,'+(hy-72)+' 540,'+(hy-30)+' 830,'+(hy-60)+' 1110,'+(hy-24)+' 1400,'+(hy-66)+' 1600,'+(hy-42)+' 1600,'+hy+'" fill="#8fb3a2"/>');
+  s.add('<rect y="'+(hy-12).toFixed(1)+'" width="'+W+'" height="14" fill="#3c6b43"/>');
+  s.disc([-3,0,70],16,38,'#6fa85a');
+  s.disc([.5,0,8],9.2,12.2,'#4a8944');s.disc([.5,0,8],7.6,10.6,'#64a856');
+  s.disc([-9.5,0,16],3.2,2.2,'#e3d6ae');s.disc([9.5,0,12],2.2,3.4,'#e3d6ae');
+  mat(s);
+  s.seg([0,.01,3],[0,.01,10.8],C.lime,3);
+  s.disc([0,0,3],.26,.26,'none','stroke="'+C.lime+'" stroke-width="4"');
+  s.ball([0,0,3],.07,C.white);
+  s.pole([0,0,11],[0,7,11],.05,C.white);
+  s.poly([[0,7,11],[0,6.1,11],[1.15,6.55,11]],C.gold);
+  lead(s,[-1,0,6],420,560);s.add(tag(420,565,'YOUR MAT, AS IT IS','end'));
+  s.add(panel(60,250,360,190)+head(84,288,'TRACK OF THE WEEK')+big(84,346,'HOLE 7 &#183; PAR 3',34)+T(84,386,'8 FT FOR BIRDIE',{size:17})+small(84,416,'1 UNDER THROUGH 6'));
+  put('s5',s,'The real mat surrounded by a drawn putting green, bunkers and distant hills, with a flag standing in the cup');
+})();
+
+/* 06 Arcade past the cup */
+(function(){const s=Scene(camA);room(s);
+  s.poly([[-2.1,0,12],[2.1,0,12],[2.1,0,17.8],[-2.1,0,17.8]],'#2a2a2c');
+  s.poly([[-1.75,0,12],[1.75,0,12],[1.75,0,17.8],[-1.75,0,17.8]],'#d6b072');
+  mat(s);
+  [[17.4,[-1.5,-.5,.5,1.5]],[16.53,[-1,0,1]],[15.67,[-.5,.5]],[14.8,[0]]].forEach(row=>row[1].forEach(x=>{const z=row[0];
+    s.pole([x,.1,z],[x,.85,z],.22,'#f6f6f2','stroke="#f6f6f2"');s.pole([x,.85,z],[x,1.22,z],.1,'#f6f6f2');
+    s.seg([x,.95,z],[x,1.04,z],C.red,(.12*s.F/s.P([x,1,z])[2]).toFixed(1));}));
+  s.seg([0,.01,11.2],[.1,.01,13.1],C.lime,3,'stroke-dasharray="6 7"');
+  s.ball([.12,0,13.5],.36,C.green,'stroke="'+C.matEdge+'" stroke-width="2"');
+  lead(s,[.2,0,11],1010,330);s.add(tag(1010,335,'THE CUP IS THE FOUL LINE'));
+  lead(s,[.5,.4,13.5],1010,262);s.add(tag(1010,267,'SAME ENTRY LINE, SAME PACE'));
+  s.add(panel(60,300,330,170)+head(84,338,'TEN PIN')+big(84,396,'FRAME 4',38)+small(84,436,'38 PINS &#183; BEST 141'));
+  put('s6',s,'A bowling lane and ten pins drawn on the floor behind the cup, with a bowling ball rolling out of the back of the mat');
+})();
+
+/* 07 Across the mat */
+(function(){const s=Scene({pos:[2.4,5.6,-8.2],look:[1.7,.4,7],fov:58});room(s);mat(s);
+  s.poly([[2.6,0,0],[4.6,0,0],[4.6,0,12],[2.6,0,12]],'rgba(31,90,46,.55)','stroke="'+C.lime+'" stroke-width="2" stroke-dasharray="10 8"');
+  s.disc([3.6,0,11],.177,.177,C.hole);
+  s.seg([3.6,.01,7.5],[3.62,.01,9.6],C.lime,3,'stroke-dasharray="6 7"');
+  s.ball([3.62,0,9.8],.07,C.white);
+  s.add('<g opacity=".62">');
+  s.pole([2.15,.2,7.2],[2.25,2.7,7.2],.3,C.white);s.pole([2.5,.2,7.2],[2.4,2.7,7.2],.3,C.white);
+  s.pole([2.33,2.8,7.2],[2.5,4.4,7.2],.85,C.white);
+  s.pole([2.6,4.2,7.2],[3.3,2.7,7.3],.2,C.white);
+  s.ball([2.72,4.75,7.2],.38,C.white);
+  s.add('</g>');
+  s.pole([3.3,2.7,7.3],[3.58,.1,7.45],.04,C.white);
+  s.disc([0,0,3],.26,.26,'none','stroke="'+C.lime+'" stroke-width="4"');s.ball([0,0,3],.07,C.white);
+  const q=s.P([2.72,5.9,7.2]);s.add(tag(q[0],Math.max(40,q[1]),'DANA &#183; 4 FT','middle',11));
+  lead(s,[4.6,0,9.5],1250,470);s.add(tag(1250,475,'THEIR MAT, DRAWN HERE'));
+  s.add(panel(120,300,400,170)
+    +'<rect x="144" y="322" width="58" height="26" rx="4" fill="'+C.red+'"/>'+T(153,341,'LIVE',{size:14})+T(216,341,'VERSUS &#183; CENTER CUT',{size:15,fill:C.lime,ls:1.6})
+    +big(144,412,'YOU 6',40)+big(330,412,'DANA 5',40)+small(144,446,'PUTT 8 OF 10'));
+  put('s7',s,'A second putting mat drawn beside the real one with a simple figure of the other Player putting on it');
+})();
+
+/* 08 Glance */
+(function(){const s=Scene(camA);room(s);mat(s);s.ball(TEE,.07,C.white);
+  s.add('<rect x="1010" y="250" width="520" height="290" rx="6" fill="none" stroke="'+C.white+'" stroke-width="2" stroke-dasharray="10 8"/>'+tag(1010,236,'ALL THE GLASSES CAN DRAW'));
+  s.add(panel(1040,280,460,100)+small(1064,316,'NEXT PUTT')+big(1064,356,'8 FT &#183; LEFT TEE',32));
+  s.add(panel(1040,400,460,110)+small(1064,436,'LAST PUTT')+big(1064,476,'MADE &#183; CENTRE',32)+small(1064,498,'2.4 FT PAST'));
+  put('s8',s,'The plain room and mat with two small text panels in a dashed display area: the next putt and the last putt');
+})();
+})();
+</script>

@@ -1144,8 +1144,9 @@ namespace PuttrArcade
         void Deal(bool aloud)
         {
             int level = Arcade != null ? Mathf.Clamp(Arcade.Level, Arcade.Easy, Arcade.Hard) : Arcade.Easy;
-            _feet = _rng.Next(Feet[level, 0], Feet[level, 1] + 1);
-            _tee = _rng.Next(1, 4);
+            System.Random deal = PuttrArcade.Arcade.Deal(_rng);
+            _feet = deal.Next(Feet[level, 0], Feet[level, 1] + 1);
+            _tee = deal.Next(1, 4);
             _expected = PuttrAnalysis.ExpectedEntryAngle(_feet, _tee);
             ShowWheel(level);
             // puttr-app-2: where to putt from, big on the left across from the hit wheel (Matt, 2026-11-21).
@@ -1242,8 +1243,9 @@ namespace PuttrArcade
         // game against an Easy Player, 3.3 on Medium and 3.8 on Hard.
         int AiHit()
         {
-            int level = Arcade.Level;
-            int[] odds = level == Arcade.Easy ? new[] { 59, 23, 10, 3, 5 } : level == Arcade.Medium ? new[] { 58, 23, 10, 3, 6 } : new[] { 56, 24, 10, 4, 6 };
+            // Puttr's own level: outs, singles, doubles, triples and home runs in a hundred at-bats.
+            int level = Arcade.PuttrSkill;
+            int[] odds = level == Arcade.Easy ? new[] { 68, 20, 7, 2, 3 } : level == Arcade.Medium ? new[] { 58, 23, 10, 3, 6 } : new[] { 48, 26, 13, 4, 9 };
             int roll = _rng.Next(100);
             for (int hit = Out; hit <= Homer; hit++) { if (roll < odds[hit]) return hit; roll -= odds[hit]; }
             return Out;

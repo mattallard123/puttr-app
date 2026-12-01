@@ -137,6 +137,31 @@ namespace PuttrApp
 
 
     /// <summary>
+    /// Profile's Quest stars card: the Greenlands worlds, from the summary's `quests.worlds` (stars, worlds beaten, the
+    /// world to play next). An API without it: the Player's own card reads what this device holds, another Player's
+    /// shows nothing. The summary's other quest fields are the React Native app's quests and are never shown here.
+    /// </summary>
+    public struct QuestStars
+    {
+        public int Stars, Max, Done, Total;
+        public string Next;
+
+        public static QuestStars From(object quests, bool mine)
+        {
+            object w = J.Get(quests, "worlds");
+            if (w != null)
+                return new QuestStars { Stars = J.Int(w, "stars"), Max = Mathf.Max(1, J.Int(w, "maxStars")), Done = J.Int(w, "worldsComplete"), Total = J.Int(w, "worldsTotal"), Next = J.Str(w, "nextWorld") };
+            if (!mine) return new QuestStars { Max = 1 };
+            int done = 0;
+            for (int n = 1; n <= Greenlands.WorldCount; n++) if (GreenProgress.HasReward(n)) done++;
+            return new QuestStars { Stars = GreenProgress.Total, Max = Mathf.Max(1, GreenProgress.Possible), Done = done, Total = Greenlands.WorldCount, Next = done < Greenlands.WorldCount ? Greenlands.World(GreenProgress.Furthest).Name : "" };
+        }
+
+        /// <summary>"2 of 8 worlds beaten  ·  next up: Dune Sea" (the next world on the Player's own card only).</summary>
+        public string Line(bool withNext) => Done + " of " + Total + " worlds beaten" + (withNext && !string.IsNullOrEmpty(Next) ? "  ·  next up: " + Next : "");
+    }
+
+    /// <summary>
     /// Your profile (the Profile tab), or another Player's (puttr-app MemberOverview: same data, read from
     /// /members/*/:userId, with Follow and Fist bump in place of your own membership and actions).
     ///
@@ -269,6 +294,7 @@ namespace PuttrApp
             if (_member != null) return;
             VisualElement bell = Inbox.Bell(_app);
             bell.AddToClassList("icon-sq");
+            // An admin's way in to the admin pages is its own tab, after this one (Matt, 2026-12-01), not a button here.
             _top.Add(Ui.TabHeader("Profile", bell, Ui.IconSquare("GearSix", () => _app.Push(new SettingsScreen(_app)))));
         }
 
@@ -466,17 +492,23 @@ namespace PuttrApp
                 _face.Add(Ui.Box("pf-edit-hit", Ui.Box("pf-edit", new PencilGlyph())).OnTap(edit));
             }
 
-            // The name, then the rank badge (Xp.cs) once the Player's level is known.
+            // The name on one line, smaller than the tab's title (Matt, 2026-11-30); the rank badge, by name, goes under
+            // the home town once the Player's level is known.
             int? level = mine ? (Xp.Mine != null ? Xp.Level(Xp.Mine.Value) : (int?)null) : Xp.LevelOf(_member);
-            VisualElement title = Ui.Title(name, name.Length > 18 ? "title-20" : "title");
-            VisualElement words = Ui.Box("grow pf-id-words", level != null ? Ui.Box("row xp-named", title, Xp.Badge(level.Value, true)) : title);
-            var line = new List<string>();
-            if (town.Length > 0) line.Add(town);
+            VisualElement title = Ui.Title(name, "title-20 pf-name");
+            VisualElement words = Ui.Box("grow pf-id-words", title);
+            // The home town in green; when they joined beside it in light grey, so the two read apart (Matt, 2026-12-01).
             DateTime? joined = ProfileMath.Date(_profile, "created_at");
-            if (joined != null) line.Add("Since " + joined.Value.ToString("MMM yyyy", CultureInfo.InvariantCulture));
-            if (line.Count > 0) words.Add(Ui.Caps(string.Join("  ·  ", line), "caps caps-green pf-id-line"));
+            if (town.Length > 0 || joined != null)
+            {
+                VisualElement line = Ui.Box("pf-id-line pf-id-row");
+                if (town.Length > 0) line.Add(Ui.Caps(town, "caps caps-green"));
+                if (joined != null) line.Add(Ui.Caps((town.Length > 0 ? "·  " : "") + "Since " + joined.Value.ToString("MMM yyyy", CultureInfo.InvariantCulture), town.Length > 0 ? "caps pf-id-since pf-id-after" : "caps pf-id-since"));
+                words.Add(line);
+            }
             // Another Player's membership (your own is the row below).
             if (!mine && isMember) words.Add(Ui.Caps("Puttr Club", "caps pf-id-line"));
+            if (level != null) words.Add(Xp.NameBadge(level.Value));
             VisualElement hero = Ui.Box("pf-hero", Ui.Box("pf-id", _face, words));
             if (bio.Length > 0) hero.Add(Ui.Text(bio, "pf-bio", Ui.Regular));
 
@@ -513,7 +545,6 @@ namespace PuttrApp
                     switcher.AddToClassList("pf-switch");
                     hero.Add(switcher);
                 }
-                if (Adm.IsAdmin(_profile)) hero.Add(Ui.Text("Admin", "pf-link", Ui.Medium).OnTap(() => _app.Push(new AdminScreen(_app))));
             }
             else if (_following != null)
             {
@@ -775,15 +806,15 @@ namespace PuttrApp
                 Put(_bests, "Personal bests", card);
             }
 
-            int stars = J.Int(quests, "stars"), max = Mathf.Max(1, J.Int(quests, "maxStars"));
+            // Quests here are the Greenlands worlds (the summary's `worlds`), never the old app's quests.
+            QuestStars q = QuestStars.From(quests, mine);
             VisualElement words = Ui.Box("grow");
-            if (stars == 0) words.Add(Ui.Text("Earn up to three stars a level. Play your first quest to start.", "sub", Ui.Regular));
+            if (q.Stars == 0) words.Add(Ui.Text("Earn up to three stars a stage. Play your first stage to start.", "sub", Ui.Regular));
             else
             {
-                words.Add(Ui.Text(ProfileMath.Number(stars) + " of " + ProfileMath.Number(max) + " stars", "pf-row-title", Ui.Bold));
-                words.Add(Meter(stars / (float)max));
-                string next = J.Str(J.Get(quests, "nextQuest"), "title");
-                words.Add(Ui.Text(J.Int(quests, "questsComplete") + " of " + J.Int(quests, "questsTotal") + " quests complete" + (next.Length > 0 ? "  ·  next up: " + next : ""), "pf-row-detail pf-meter-line", Ui.Regular));
+                words.Add(Ui.Text(ProfileMath.Number(q.Stars) + " of " + ProfileMath.Number(q.Max) + " stars", "pf-row-title", Ui.Bold));
+                words.Add(Meter(q.Stars / (float)q.Max));
+                words.Add(Ui.Text(q.Line(true), "pf-row-detail pf-meter-line", Ui.Regular));
             }
             VisualElement questCard = Card(Ui.Box("row", words, mine ? Chevron() : null)).Pad();
             Put(_quests, "Quest stars", mine ? questCard.OnTap(() => _app.Push(new GreenlandsScreen(_app))) : questCard);
@@ -895,14 +926,14 @@ namespace PuttrApp
             else { First(compete[0]); Put(_compete, "Competition", compete); }
 
             // Quest stars: hidden at none; a tap opens Quests.
-            int stars = J.Int(quests, "stars"), max = Mathf.Max(1, J.Int(quests, "maxStars"));
-            if (stars == 0) _quests.Clear();
+            QuestStars q = QuestStars.From(quests, false);
+            if (q.Stars == 0) _quests.Clear();
             else
             {
                 VisualElement words = Ui.Box("grow",
-                    Ui.Text(ProfileMath.Number(stars) + " of " + ProfileMath.Number(max) + " stars", "pf-row-title", Ui.Bold),
-                    Meter(stars / (float)max),
-                    Ui.Text(J.Int(quests, "questsComplete") + " of " + J.Int(quests, "questsTotal") + " quests complete", "pf-row-detail pf-meter-line", Ui.Regular));
+                    Ui.Text(ProfileMath.Number(q.Stars) + " of " + ProfileMath.Number(q.Max) + " stars", "pf-row-title", Ui.Bold),
+                    Meter(q.Stars / (float)q.Max),
+                    Ui.Text(q.Line(false), "pf-row-detail pf-meter-line", Ui.Regular));
                 Put(_quests, "Quest stars", Card(Ui.Box("row", words, Chevron())).Pad().OnTap(() => _app.Push(new GreenlandsScreen(_app))));
             }
 

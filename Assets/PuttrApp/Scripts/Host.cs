@@ -136,8 +136,8 @@ namespace PuttrApp
             _body.Add(Ui.Section("Staff"));
             _body.Add(Ui.Box("pad", PinField(), Ui.Text("Four digits. Staff hold the logo and enter it to leave host mode, remove a score or start a new event.", "muted wrap", Ui.Regular)));
 
+            Page.Foot(_app, _body, Ui.Button("Start " + Host.ModeName(BrandKit.Mode) + " Mode", () => HostMode.Start(_app)));
             _body.Add(Form.Bottom(
-                Ui.Button("Start " + Host.ModeName(BrandKit.Mode) + " Mode", () => HostMode.Start(_app)),
                 Ui.Text(BrandKit.LocalOnly ? "A kit from a file: nothing here is saved." : "Changes save to your profile as you make them.", "muted center", Ui.Regular).Margin(12)));
         }
 

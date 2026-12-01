@@ -113,7 +113,7 @@ namespace PuttrApp
             _foot.Clear();
             VisualElement go = Ui.Button(_sending ? "Submitting..." : _step == 3 ? "Submit Application" : "Continue", Next);
             if (!Valid() || _sending) go.AddToClassList("btn-off");
-            _foot.Add(Form.Bottom(go));
+            Page.Foot(_app, _body, go);   // fixed under the form
         }
 
         TextField Text(VisualElement p, string label, string placeholder, string value, Action<string> set, int max = 120, bool multi = false)
@@ -363,7 +363,7 @@ namespace PuttrApp
                 dots.Add(Ui.Box(ft >= _min && ft <= _max ? "scope scope-on" : "scope", Ui.Text(ft.ToString(), "scope-text", Ui.Bold)).OnTap(() => { Range(f); Draw(); }));
             }
             p.Add(dots);
-            p.Add(Ui.Button("Continue →", Continue).Margin(16));
+            Page.Foot(_app, _body, Ui.Button("Continue →", Continue));   // fixed under the form
         }
 
         // DistanceRange: outside extends, an end shrinks by one, inside moves the nearer end.
@@ -402,7 +402,8 @@ namespace PuttrApp
             p.Add(card.Margin(12));
             VisualElement create = Ui.Button(_sending ? "Creating..." : "Create tournament", Create);
             if (_invites.Count == 0) create.AddToClassList("btn-off");
-            p.Add(Ui.Box("row", Ui.Button("Back", () => { _step = 1; Draw(); }, "btn btn-ghost grow"), create.Margin(0)).Margin(16));
+            // Back and Create stay at the foot of the screen; the friends list scrolls behind them (Page.Foot).
+            Page.Foot(_app, _body, Ui.Box("row", Ui.Button("Back", () => { _step = 1; Draw(); }, "btn btn-ghost grow"), create));
             create.style.flexGrow = 1; create.style.marginLeft = 8;
         }
 

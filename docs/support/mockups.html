@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Puttr Support mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,700;1,700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --base:rgb(10,12,13); --surface:rgb(21,24,27); --surface2:rgb(34,38,42); --surface3:rgb(48,53,58);
+    --line:rgb(38,42,46); --text:#fff; --soft:rgb(196,201,205); --t2:rgb(139,147,153);
+    --brand:rgb(45,140,60); --bright:rgb(122,212,70); --amber:rgb(255,179,0); --red:rgb(255,82,82); --blue:rgb(86,135,255);
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#050607;color:var(--text);font-family:'Montserrat',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;padding:32px 16px 80px}
+  svg{display:block}
+  .page{max-width:1240px;margin:0 auto}
+  .page>h1{font-size:28px;font-weight:700;font-style:italic;text-transform:uppercase}
+  .page>p{font-size:14px;color:var(--soft);line-height:1.65;max-width:760px;margin-top:10px}
+  .group{margin-top:48px}
+  .group>h2{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+  .group>h2::before{content:"/ ";color:var(--bright)}
+  .group>p{font-size:13px;color:var(--t2);line-height:1.6;max-width:720px;margin-top:8px}
+  .flow{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:40px 28px;margin-top:24px;align-items:start}
+  .step{display:flex;flex-direction:column;align-items:center}
+  .cap{width:300px;margin-top:14px}
+  .cap b{display:block;font-size:13px;font-weight:700}
+  .cap b i{font-style:normal;color:var(--bright);margin-right:6px}
+  .cap span{display:block;font-size:12.5px;color:var(--t2);line-height:1.55;margin-top:5px}
+
+  /* phone */
+  .phone{width:300px;height:620px;background:var(--base);border:1px solid rgb(60,64,68);border-radius:30px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+  .sb{flex:0 0 auto;display:flex;justify-content:space-between;padding:10px 22px 4px;font-size:11px;font-weight:700}
+  .hd{flex:0 0 auto;height:44px;display:flex;align-items:center;gap:10px;padding:0 16px}
+  .hd .ib{width:36px;height:36px;background:var(--surface);border-radius:4px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .hd .ib svg{width:20px;height:20px}
+  .hd .t{font-size:20px;font-weight:700;font-style:italic;text-transform:uppercase;flex:1;white-space:nowrap}
+  .hd .st{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--t2)}
+  .body{flex:1;overflow:hidden;padding:12px 16px 0;display:flex;flex-direction:column}
+  .body.end{justify-content:flex-end;padding-bottom:10px}
+  .sec{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin:16px 0 8px;display:flex;justify-content:space-between}
+  .sec:first-child{margin-top:0}
+  .sec::before{content:"/";color:var(--bright);margin-right:6px}
+  .sec span{flex:1}
+  .sec a{color:var(--t2);letter-spacing:0;text-transform:none;font-size:11px;font-weight:500}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:14px}
+  .rows{background:var(--surface);border:1px solid var(--line);border-radius:4px}
+  .row{display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .row .g{flex:1;min-width:0}
+  .row b{display:block;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row small{display:block;font-size:11px;color:var(--t2);font-weight:500;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row small.caps{white-space:normal;overflow:visible;font-size:9px;letter-spacing:.1em}
+  .row .v{font-size:11px;color:var(--t2);font-weight:500;white-space:nowrap}
+  .av{width:32px;height:32px;border-radius:4px;background:var(--brand);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:0 0 auto}
+  .av.s{width:22px;height:22px;font-size:10px}
+  .av.g{background:var(--surface3)}
+  .av svg{width:60%;height:60%}
+  .pill{font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;border-radius:4px;padding:3px 6px;white-space:nowrap}
+  .pill.r{background:var(--red);color:#000}
+  .pill.a{background:var(--amber);color:#000}
+  .pill.w{background:#fff;color:#000}
+  .pill.n{border:1px solid var(--line);color:var(--t2)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--bright);flex:0 0 auto}
+  .btn{height:46px;background:var(--brand);color:#fff;font-size:14px;font-weight:700;font-style:italic;text-transform:uppercase;display:flex;align-items:center;justify-content:center;clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);margin-top:12px}
+  .btn.sec2{background:var(--surface2);height:40px;font-size:12.5px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .p{font-size:12.5px;color:var(--soft);line-height:1.55;font-weight:500}
+  .caps{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--t2)}
+  .caps.g{color:var(--bright)}
+  .caps.a{color:var(--amber)}
+  .caps.r{color:var(--red)}
+
+  /* chat */
+  .msg{max-width:82%;font-size:12.5px;line-height:1.5;font-weight:500;padding:9px 11px;border-radius:4px;margin-top:6px}
+  .msg.me{align-self:flex-end;background:var(--brand)}
+  .msg.them{align-self:flex-start;background:var(--surface);border:1px solid var(--line);color:var(--soft)}
+  .msg b{color:var(--bright);font-weight:700}
+  .who{display:flex;align-items:center;gap:7px;margin-top:12px}
+  .who .caps{font-size:9px}
+  .time{align-self:center;font-size:10px;color:var(--t2);font-weight:500;margin:12px 0 2px}
+  .sys{align-self:stretch;margin-top:12px}
+  .evt{align-self:center;text-align:center;font-size:10.5px;color:var(--t2);font-weight:500;margin-top:12px;line-height:1.5}
+  .note{align-self:stretch;margin-top:8px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--amber);border-radius:4px;padding:9px 11px;font-size:12px;line-height:1.5;color:var(--soft);font-weight:500}
+  .win{border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--surface)}
+  .win .bar{padding:8px 10px;border-top:1px solid var(--line)}
+  .comp{flex:0 0 auto;border-top:1px solid var(--line);padding:10px 16px 18px;display:flex;gap:8px;align-items:center}
+  .comp .in{flex:1;height:38px;background:var(--surface);border:1px solid var(--line);border-radius:4px;display:flex;align-items:center;padding:0 12px;font-size:12.5px;color:var(--t2);font-weight:500}
+  .comp .sq{width:38px;height:38px;border-radius:4px;background:var(--surface);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .comp .sq.go{background:var(--brand);border-color:var(--brand)}
+  .comp svg{width:18px;height:18px}
+  .foot{flex:0 0 auto;border-top:1px solid var(--line);padding:0 16px 18px}
+  .stars{display:flex;gap:6px;margin-top:10px}
+  .stars svg{width:24px;height:24px}
+
+  /* admin */
+  .scopes{display:flex;gap:6px;margin:0 -16px;padding:0 16px;overflow-x:auto;scrollbar-width:none;flex:0 0 auto}
+  .scopes::-webkit-scrollbar{display:none}
+  .scope{flex:0 0 auto;height:34px;padding:0 13px;border:1px solid var(--line);border-radius:4px;display:flex;align-items:center;gap:7px;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--t2)}
+  .scope.on{background:#fff;color:#000;border-color:#fff}
+  .scope em{font-style:normal;background:var(--red);color:#000;border-radius:4px;padding:1px 5px;letter-spacing:0}
+  .fade{position:absolute;right:0;top:0;bottom:0;width:28px;background:linear-gradient(90deg,transparent,var(--base));pointer-events:none}
+  .srch{height:38px;background:var(--surface);border:1px solid var(--line);border-radius:4px;display:flex;align-items:center;padding:0 12px;font-size:12.5px;color:var(--t2);font-weight:500;margin-bottom:10px;flex:0 0 auto}
+  .kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:12px;font-weight:500}
+  .kv:last-child{border-bottom:0;padding-bottom:0}
+  .kv:first-child{padding-top:0}
+  .kv span{color:var(--t2)}
+  .kv b{font-weight:700;text-align:right}
+  .lock{background:#101418;height:100%;display:flex;flex-direction:column;align-items:center;padding-top:70px}
+  .lock .clock{font-size:64px;font-weight:700;line-height:1}
+  .lock .date{font-size:13px;font-weight:500;color:var(--soft);margin-bottom:60px}
+  .push{width:272px;background:rgb(40,44,49);border-radius:16px;padding:11px 12px;display:flex;gap:10px;margin-bottom:8px}
+  .push .ic{width:34px;height:34px;border-radius:8px;background:#000;display:flex;align-items:center;justify-content:center;flex:0 0 auto;font-size:9px;font-weight:700;font-style:italic}
+  .push b{font-size:12.5px;font-weight:700;display:flex;justify-content:space-between}
+  .push b span{font-weight:500;color:var(--t2);font-size:11px}
+  .push p{font-size:12px;line-height:1.4;color:var(--soft);font-weight:500;margin-top:2px}
+</style>
+<div class="page">
+  <h1>Support, in the app</h1>
+  <p>Mockups for the support redo, drawn to the Broadcast guidelines for Puttr 2. The first group is what a Player sees from asking the Caddie to a solved conversation. The second is the admin side: the Support tab, a ticket, and the new Puttr health and Orders blocks on a Player. Copy and numbers are examples. The plan is in <b>support-plan.md</b> beside this file.</p>
+
+  <div class="group">
+    <h2>Player flow</h2>
+    <p>One thread from start to finish. The Caddie answers first, a person joins the same thread when it hands off, and nothing moves to email.</p>
+    <div class="flow" id="player"></div>
+  </div>
+
+  <div class="group">
+    <h2>Admin</h2>
+    <p>Anyone with admin access sees the same queue. Tabs scroll sideways so Support fits beside the four that are there today.</p>
+    <div class="flow" id="admin"></div>
+  </div>
+</div>
+<script>
+const P={
+ back:'<path d="M15 6l-6 6 6 6"/>',
+ send:'<path d="M4 12l16-7-6 16-3-6z"/>',
+ cam:'<path d="M4 8h3.500l1.500-2.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.500"/>',
+ chev:'<path d="M9 6l6 6-6 6"/>',
+ target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+ star:'<path d="M12 3l2.700 5.600 6.100.900-4.400 4.300 1 6.100L12 17l-5.400 2.900 1-6.100L3.200 9.500l6.100-.900z"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+ dots:'<circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/>',
+ lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
+};
+const ic=(n,col='#fff',fill='none')=>`<svg viewBox="0 0 24 24" fill="${fill}" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+const hd=(t,right='')=>`<div class="hd"><div class="ib">${ic('back')}</div><div class="t">${t}</div>${right}</div>`;
+const comp=(ph,camBtn=true)=>`<div class="comp">${camBtn?`<div class="sq">${ic('cam','rgb(139,147,153)')}</div>`:''}<div class="in">${ph}</div><div class="sq go">${ic('send')}</div></div>`;
+const caddie=`<div class="who"><div class="av s">${ic('target')}</div><span class="caps">Caddie</span></div>`;
+const matt=`<div class="who"><div class="av s g">M</div><span class="caps">Matt · Puttr Support</span></div>`;
+const stars=n=>`<div class="stars">${[1,2,3,4,5].map(i=>ic('star',i<=n?'#fff':'rgb(48,53,58)',i<=n?'#fff':'none')).join('')}</div>`;
+/* the camera's view: allowed hole window and where the hole was read */
+const holeView=(bad,h=120)=>`<svg viewBox="0 0 640 300" width="100%" height="${h}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Where the camera read the hole">
+  <rect width="640" height="300" fill="rgb(21,24,27)"/>
+  <rect x="270" y="30" width="100" height="140" fill="none" stroke="rgb(139,147,153)" stroke-width="2" stroke-dasharray="6 6"/>
+  <circle cx="${bad?432:322}" cy="${bad?96:92}" r="52" fill="rgb(10,12,13)" stroke="${bad?'rgb(255,82,82)':'rgb(122,212,70)'}" stroke-width="4"/>
+  ${bad?'<rect x="470" y="0" width="170" height="300" fill="rgb(48,53,58)"/>':''}</svg>`;
+const phone=(inner)=>`<div class="phone"><div class="sb"><span>9:41</span><span>5G</span></div>${inner}</div>`;
+const step=(n,title,text,inner)=>`<div class="step">${phone(inner)}<div class="cap"><b><i>${n}</i>${title}</b><span>${text}</span></div></div>`;
+
+const player=[
+['1','Help','Settings and the Improve tab open this instead of going straight to the Caddie once a Player has a conversation. A new Player with no history skips it and lands in the chat.',
+ hd('Help')+`<div class="body">
+  <div class="sec"><span>Your conversations</span></div>
+  <div class="rows">
+   <div class="row"><div class="dot"></div><div class="g"><b>Hole not reading</b><small>Matt: Thanks Sam, can you send a camera check?</small></div><span class="pill w">New reply</span></div>
+   <div class="row"><div class="g"><b>Club membership on my order</b><small>Solved · Nov 12</small></div>${'<span style="width:16px">'+ic('chev','rgb(139,147,153)')+'</span>'}</div>
+  </div>
+  <div class="sec"><span>Something new</span></div>
+  <div class="card"><div class="p">The Caddie answers straight away. If it can't fix it, it brings in the team and they reply here.</div><div class="btn">Ask the Caddie</div></div>
+  <div class="sec"><span>Your Puttr</span></div>
+  <div class="rows"><div class="row"><div class="g"><b>Setup guide</b></div><span style="width:16px">${ic('chev','rgb(139,147,153)')}</span></div><div class="row"><div class="g"><b>Camera check</b></div><span style="width:16px">${ic('chev','rgb(139,147,153)')}</span></div></div>
+ </div>`],
+['2','The Caddie tries first','Same chat as today. New: the Caddie is told what the app already knows (four bad hole reads this week), so it starts with the right fix.',
+ hd('Caddie')+`<div class="body end">
+  ${caddie}<div class="msg them">Hey Sam, how can I help you with your Puttr today?</div>
+  <div class="msg me">It keeps saying hole calibration error</div>
+  ${caddie}<div class="msg them">I can see your Puttr has read the hole out of place <b>4 times this week</b>. Three things fix most of these:<br><br>1. Clear anything off the mat near the hole<br>2. Move lamps or sunlight off the ramp<br>3. Restart the Puttr and wait 2 minutes</div>
+  <div class="msg me">Did all three. Still doing it</div>
+ </div>`+comp('Message the Caddie',false)],
+['3','Hand-off to a person','The Caddie opens the ticket and says so in the thread. The Player sees what was shared and where the answer will arrive. No email is mentioned.',
+ hd('Support','<span class="st">Open</span>')+`<div class="body end">
+  <div class="msg me">Did all three. Still doing it</div>
+  ${caddie}<div class="msg them">Thanks for trying those. I've passed this to the team with everything above, so you won't need to repeat it.</div>
+  <div class="sys card"><div class="caps g">Sent to Puttr Support</div><div class="p" style="margin-top:6px">A person will reply right here as soon as possible. We'll send you a notification.</div>
+   <div class="caps" style="margin-top:12px">Shared with the team</div><div class="p" style="margin-top:4px;color:var(--t2)">This chat · app 3.0.1 on iPhone 15 · Puttr firmware 1.4.2 · your last hole reading</div></div>
+ </div>`+comp('Add anything for the team')],
+['4','A reply arrives','A push from Puttr Support with the start of the message. Tapping it opens the thread. The bell and the Help row show the unread reply too.',
+ `<div class="lock"><div class="clock">2:08</div><div class="date">Tuesday, December 1</div>
+  <div class="push"><div class="ic">P</div><div style="flex:1"><b>Puttr Support<span>now</span></b><p>Matt: Thanks Sam, I can see the hole is reading off to the right. Can you send a camera check?</p></div></div></div>`],
+['5','The team asks for a camera check','A request from an admin shows as a card with its own button, so the Player doesn\'t hunt through Settings. This is the thread\'s one main button.',
+ hd('Support','<span class="st">Open</span>')+`<div class="body end">
+  <div class="time">Today 2:08 PM</div>
+  ${matt}<div class="msg them">Thanks Sam, I can see the hole is reading off to the right. Can you send a camera check so I can see what the Puttr sees?</div>
+  <div class="sys card"><div class="caps g">Camera check</div><div class="p" style="margin-top:6px">Sends one picture from your Puttr's camera to this conversation. Stand clear of the mat first.</div><div class="btn">Send camera check</div></div>
+ </div>`+comp('Message Puttr Support')],
+['6','Picture in the thread, answer back','The picture lands in the conversation in a window. The analyzer\'s findings go to the admin only; the Player gets a plain answer.',
+ hd('Support','<span class="st">Open</span>')+`<div class="body end">
+  <div class="win" style="align-self:flex-end;width:78%;margin-top:6px">${holeView(true,96)}<div class="bar caps">Camera check · sent 2:14 PM</div></div>
+  ${matt}<div class="msg them">Got it. The grey block on the right is the edge of a rug sitting on the ramp, and the camera is taking it for part of the hole. Slide the Puttr clear of it and restart.</div>
+  <div class="msg me">That was it. Reads fine now, thank you!</div>
+  ${matt}<div class="msg them">Great. Enjoy the round.</div>
+ </div>`+comp('Message Puttr Support')],
+['7','Solved','When an admin solves it the Player is asked once. "Not yet" reopens the same thread; a later message does too.',
+ hd('Support','<span class="st">Solved</span>')+`<div class="body end">
+  ${matt}<div class="msg them">Great. Enjoy the round.</div>
+  <div class="evt">Matt marked this solved · 2:31 PM</div>
+  <div class="sys card"><div class="caps g">Did that fix it?</div><div class="two"><div class="btn sec2">Yes</div><div class="btn sec2">Not yet</div></div>
+   <div class="caps" style="margin-top:14px">Rate the help</div>${stars(5)}</div>
+ </div>`+comp('Message to reopen')],
+['8','Straight from the problem','The hole warning and the connect card get a "Message support" button. It opens a ticket with the reading attached, so the first message already has the facts.',
+ hd('Connect')+`<div class="body">
+  <div class="card" style="border-left:4px solid var(--amber)"><div class="caps a">Hole calibration error</div>
+   <div class="p" style="margin-top:8px">Your Puttr can't find the hole where it should be.</div>
+   <div class="p" style="margin-top:8px;color:var(--t2)">1. Clear the mat and move any light off the ramp<br>2. Vacuum the ramp<br>3. Restart the Puttr and wait 2 minutes</div>
+   <div class="btn sec2">Message support</div></div>
+  <div class="sec"><span>Puttr</span></div>
+  <div class="rows"><div class="row"><div class="g"><b>Puttr</b><small>Connected by Bluetooth</small></div><span class="pill a">Check hole</span></div></div>
+ </div>`]
+];
+
+const admin=[
+['A','Support tab, scrolling tabs','Support leads, with the number waiting on us. The row scrolls sideways (Juniors is off the edge here). Each ticket shows any flag the app raised itself and who has it.',
+ hd('Admin')+`<div class="body" style="position:relative">
+  <div class="srch">Search by email or name</div>
+  <div style="position:relative;margin:0 -16px;padding:0 16px;flex:0 0 auto"><div class="scopes"><div class="scope on">Support <em>3</em></div><div class="scope">Games</div><div class="scope">Sessions</div><div class="scope">Coaches</div><div class="scope">Juniors</div></div></div>
+  <div class="scopes" style="margin-top:10px"><div class="scope on" style="height:28px">Needs reply</div><div class="scope" style="height:28px">Mine</div><div class="scope" style="height:28px">Waiting</div><div class="scope" style="height:28px">Solved</div></div>
+  <div class="sec" style="margin-top:14px"><span>3 need a reply</span></div>
+  <div class="rows">
+   <div class="row"><div class="av">S</div><div class="g"><b>Sam Rivera</b><small>Did all three. Still doing it</small><small class="caps a" style="margin-top:5px">Bad hole read ×4</small></div><div class="v" style="text-align:right">12m<br>Unassigned</div></div>
+   <div class="row"><div class="av" style="background:var(--blue)">A</div><div class="g"><b>Ava Chen</b><small>Where is my order? It's been a week</small><small class="caps" style="margin-top:5px">Order in transit</small></div><div class="v" style="text-align:right">1h<br><b style="display:inline;font-size:11px;color:#fff">Matt</b></div></div>
+   <div class="row"><div class="av" style="background:var(--surface3)">J</div><div class="g"><b>Jordan Lee</b><small>Can't connect since the update</small><small class="caps r" style="margin-top:5px">Bluetooth failed ×6</small></div><div class="v" style="text-align:right">3h<br>Unassigned</div></div>
+  </div>
+ </div>`],
+['B','A ticket','The facts sit above the thread so nobody has to ask for them. Notes are for admins only and never reach the Player. Replying to an unassigned ticket takes it.',
+ hd('Sam Rivera',`<div class="ib">${ic('dots')}</div>`)+`<div class="body">
+  <div class="card" style="padding:10px 12px;flex:0 0 auto"><div style="display:flex;justify-content:space-between;align-items:center"><span class="caps">Club · iPhone 15 · app 3.0.1 · fw 1.4.2</span><span style="width:14px">${ic('chev','rgb(139,147,153)')}</span></div>
+   <div class="caps a" style="margin-top:7px">Bad hole read ×4 this week</div></div>
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:10px">
+  <div class="evt">Caddie handed off · 6 messages above</div>
+  <div class="msg them">Did all three. Still doing it</div>
+  <div class="note"><span class="caps a">Note · only admins see this</span><br>Last reading x 432, way right of the window. Asking for a camera check.</div>
+  <div class="msg me">Thanks Sam, I can see the hole is reading off to the right. Can you send a camera check?</div>
+  <div class="evt">Matt took this ticket · asked for a camera check</div>
+  </div></div>
+  <div class="foot"><div class="scopes" style="padding-top:10px"><div class="scope on" style="height:28px">Reply</div><div class="scope" style="height:28px">Note</div><div class="scope" style="height:28px">Saved replies</div><div class="scope" style="height:28px">Ask camera check</div></div>
+  <div class="comp" style="border:0;padding:8px 0 0"><div class="in">Reply to Sam</div><div class="sq go">${ic('send')}</div></div>
+  <div class="two"><div class="btn sec2" style="margin-top:8px">Assign</div><div class="btn sec2" style="margin-top:8px">Solve</div></div></div>`],
+['C','Puttr health on a Player','New block on the Player page, filled in by the app with nobody asking: Bluetooth tries, the last hole reading against the allowed window, firmware, the last camera check.',
+ hd('Sam Rivera')+`<div class="body">
+  <div class="sec"><span>Puttr health</span><a>History</a></div>
+  <div class="card">
+   <div class="win">${holeView(true,70)}<div class="bar" style="display:flex;justify-content:space-between"><span class="caps r">Out of range</span><span class="caps">x 432 y 96 d 104</span></div></div>
+   <div style="margin-top:12px">
+   <div class="kv"><span>Bad hole reads</span><b>4 in 7 days</b></div>
+   <div class="kv"><span>Putts affected, 30 days</span><b>31 of 212</b></div>
+   <div class="kv"><span>Bluetooth</span><b>12m ago · 0 failed</b></div>
+   <div class="kv"><span>Firmware</span><b style="color:var(--amber)">1.4.2 · 1.5.0 out</b></div>
+   <div class="kv"><span>Camera check</span><b>Today · rug on ramp</b></div>
+   </div>
+  </div>
+  <div class="sec"><span>Support</span><a>All 2</a></div>
+  <div class="rows"><div class="row"><div class="g"><b>Hole not reading</b><small>Open · Matt · 12m ago</small></div><span style="width:16px">${ic('chev','rgb(139,147,153)')}</span></div></div>
+  <div class="btn sec2">Message Sam</div>
+ </div>`],
+['D','Orders on a Player','Read live from Shopify and matched by the linked order, the customer id or the account email. An order bought under another email can be linked by its number.',
+ hd('Sam Rivera')+`<div class="body">
+  <div class="sec"><span>Orders</span><a>Link an order</a></div>
+  <div class="rows">
+   <div class="row"><div class="g"><b>#7777 · $499.00</b><small>Puttr · Puttr Club, 1 year</small><small>Nov 6 · UPS 1Z…4471</small></div><span class="pill n">Delivered Nov 12</span></div>
+   <div class="row"><div class="g"><b>#8140 · $39.00</b><small>Alignment mirror</small><small>Nov 28 · label made</small></div><span class="pill a">Not shipped</span></div>
+  </div>
+  <div class="sec"><span>Order #7777</span></div>
+  <div class="card">
+   <div class="kv"><span>Bought as</span><b>sam.rivera@…</b></div>
+   <div class="kv"><span>Ship to</span><b>Austin, TX</b></div>
+   <div class="kv"><span>Club activated</span><b>Nov 13 · in the app</b></div>
+   <div class="kv"><span>Refunds</span><b>None</b></div>
+   <div class="two"><div class="btn sec2">Tracking</div><div class="btn sec2">Shopify</div></div>
+  </div>
+ </div>`]
+];
+document.getElementById('player').innerHTML=player.map(s=>step(...s)).join('');
+document.getElementById('admin').innerHTML=admin.map(s=>step(...s)).join('');
+</script>
+</html>

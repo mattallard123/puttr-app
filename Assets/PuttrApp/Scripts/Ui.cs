@@ -55,10 +55,37 @@ namespace PuttrApp
             // A chip is always in caps (docs/design-guidelines.md), wherever it is worded.
             string c = " " + classes + " ";
             if (text != null && (c.Contains(" chip ") || c.Contains(" chip-join "))) text = text.ToUpperInvariant();
-            var label = new Label(text ?? "");
+            var label = new Label(Plain(text));
             AddClasses(label, classes);
             return label.Face(font ?? Medium);
         }
+
+        /// <summary>
+        /// Text without the characters Montserrat cannot draw (emoji and their joiners), which show as an empty square.
+        /// Words from outside the app (the coach's written plan, chat, names, comments) go through this.
+        /// </summary>
+        public static string Plain(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            bool any = false;
+            foreach (char ch in text) if (NoGlyph(ch)) { any = true; break; }
+            if (!any) return text;
+            var sb = new System.Text.StringBuilder(text.Length);
+            foreach (char ch in text)
+            {
+                if (!NoGlyph(ch)) { sb.Append(ch); continue; }
+                // The space before a dropped picture goes with it ("throughout [flag]" ends at the stop).
+                while (sb.Length > 0 && sb[sb.Length - 1] == ' ') sb.Length--;
+            }
+            return sb.ToString();
+        }
+
+        static bool NoGlyph(char ch) =>
+            char.IsSurrogate(ch)                  // every emoji past U+FFFF
+            || (ch >= 0x2600 && ch <= 0x27BF)   // symbols and dingbats
+            || (ch >= 0x2B00 && ch <= 0x2BFF)   // stars and arrows drawn as emoji
+            || (ch >= 0xFE00 && ch <= 0xFE0F)   // variation selectors
+            || ch == 0x200D || ch == 0x20E3;      // joiner, keycap
 
         /// <summary>
         /// The main button (classes "btn": brand green, slanted ends, caps) or the secondary one ("btn btn-ghost").
@@ -102,6 +129,7 @@ namespace PuttrApp
         public static T OnTap<T>(this T element, Action onClick) where T : VisualElement
         {
             element.AddManipulator(new Clickable(() => { Perf.Wake(); onClick?.Invoke(); }));
+            element.AddToClassList("tappable");   // a computer's pointer shows what can be clicked (.desk .tappable:hover)
             Tv.Tappable(element, onClick);
             return element;
         }
@@ -178,6 +206,26 @@ namespace PuttrApp
             // A page column: centred and at most 1000 wide when there is room (App.Layout .wide).
             if (!horizontal) { scroll.contentViewport.AddToClassList("page-viewport"); scroll.contentContainer.AddToClassList("page-column"); }
             return scroll;
+        }
+
+        /// <summary>
+        /// A sideways row that a mouse can drag (a finger already can; a mouse's wheel only moves the page). For rows
+        /// whose cards are not themselves tapped: a drag that ends on a tappable card would also tap it.
+        /// </summary>
+        public static ScrollView DragScroll(ScrollView row)
+        {
+            bool held = false;
+            row.RegisterCallback<PointerDownEvent>(e => { if (e.pointerType == UnityEngine.UIElements.PointerType.mouse && e.button == 0) { held = true; row.CapturePointer(e.pointerId); } });
+            row.RegisterCallback<PointerMoveEvent>(e =>
+            {
+                if (!held) return;
+                float most = Mathf.Max(0f, row.contentContainer.layout.width - row.contentViewport.layout.width);
+                row.scrollOffset = new Vector2(Mathf.Clamp(row.scrollOffset.x - e.deltaPosition.x, 0f, most), 0f);
+                Perf.Wake();
+            });
+            row.RegisterCallback<PointerUpEvent>(e => { if (held) { held = false; row.ReleasePointer(e.pointerId); } });
+            row.RegisterCallback<PointerCaptureOutEvent>(_ => held = false);
+            return row;
         }
 
         public static VisualElement Secondary(string text, Action onClick) => Button(text, onClick, "btn btn-ghost");
@@ -345,6 +393,14 @@ namespace PuttrApp
                     p.BeginPath();
                     p.MoveTo(P(3, 11)); p.LineTo(P(12, 3)); p.LineTo(P(21, 11)); p.LineTo(P(21, 20.5f)); p.LineTo(P(15, 20.5f));
                     p.LineTo(P(15, 14)); p.LineTo(P(9, 14)); p.LineTo(P(9, 20.5f)); p.LineTo(P(3, 20.5f)); p.ClosePath();
+                    p.Stroke();
+                    break;
+                case "admin":   // a shield
+                    p.BeginPath();
+                    p.MoveTo(P(12, 3)); p.LineTo(P(20, 6)); p.LineTo(P(20, 11.5f));
+                    p.BezierCurveTo(P(20, 16.5f), P(16.5f, 19.5f), P(12, 21));
+                    p.BezierCurveTo(P(7.5f, 19.5f), P(4, 16.5f), P(4, 11.5f));
+                    p.LineTo(P(4, 6)); p.ClosePath();
                     p.Stroke();
                     break;
                 case "play":

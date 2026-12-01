@@ -15,6 +15,9 @@ namespace PuttrApp
 {
     public static class ConnectSheet
     {
+        /// <summary>How many connect cards are up (PuttrHealth).</summary>
+        public static int Showing;
+
         public static void Open(App app, VisualElement over)
         {
             PuttrConsole console = Green.Console;   // opening the card starts looking, as the app's scan button
@@ -29,6 +32,9 @@ namespace PuttrApp
             card.RegisterCallback<ClickEvent>(e => e.StopPropagation());
             dim = Ui.Box("modal-dim", card).OnBackdropTap(() => dim.RemoveFromHierarchy());
             App.Layer(over).Add(dim);
+            // While the card is up the Player is trying to connect: PuttrHealth counts a failure only then.
+            Showing++;
+            dim.RegisterCallback<DetachFromPanelEvent>(_ => Showing = Mathf.Max(0, Showing - 1));
 
             string shown = null;
             Image spinner = null;
@@ -83,7 +89,7 @@ namespace PuttrApp
                 into.Add(Ui.Text("PUTTR CONNECTED", "connect-title ital", Ui.Bold));
                 string version = c.Bluetooth.Connected ? c.Bluetooth.Version : c.Version;
                 into.Add(Ui.Text(c.Link + (string.IsNullOrEmpty(version) ? "" : " · v" + version), "connect-sub", Ui.Regular));
-                if (holeError) into.Add(HoleError());
+                if (holeError) into.Add(HoleError(c));
                 return null;
             }
             if (Searching(c))
@@ -105,7 +111,7 @@ namespace PuttrApp
         }
 
         // BleModal's "Hole Calibration Error" with its three fixes.
-        static VisualElement HoleError()
+        static VisualElement HoleError(PuttrConsole c = null)
         {
             VisualElement box = Ui.Box("connect-warn");
             Label head = Ui.Text("Hole Calibration Error", "connect-warn-title", Ui.Bold);
@@ -119,6 +125,14 @@ namespace PuttrApp
                 ("Restart the Puttr box", "Unplug the box and plug it back in, then wait 2 minutes"),
             })
                 box.Add(Ui.Box("connect-step", Ui.Text(title, "body", Ui.Bold), Ui.Text(text, "body-2", Ui.Regular)));
+            // Still wrong after those: a conversation with Puttr Support, opened with this reading attached.
+            App app = App.I;
+            if (app != null && !Kid.IsKid(app.Profile))
+                box.Add(Ui.Secondary("Message support", () =>
+                {
+                    for (VisualElement up = box.parent; up != null; up = up.parent) if (up.ClassListContains("modal-dim")) { up.RemoveFromHierarchy(); break; }
+                    Support.FromProblem(app, "hole_warning");
+                }).Margin(12));
             return box;
         }
 
@@ -196,6 +210,9 @@ namespace PuttrApp
     public static class ConnectGate
     {
         static bool _open, _warned, _usingTestPutts;
+
+        /// <summary>The "Puttr not connected" card is up (PuttrHealth).</summary>
+        public static bool Up => _open;
         /// <summary>-app2TestPutts: test putts are on from the start, as if a tester had tapped "Use test putts" (a
         /// scripted walk cannot tap it and then start the game again). Still testers only: Clear checks the profile.</summary>
         public static void UseTestPutts() => _usingTestPutts = true;
@@ -234,6 +251,8 @@ namespace PuttrApp
             // Testers only, until the app is closed: the game is started again from its own button.
             if (TestPutts.Available(app.Profile))
                 card.Add(Ui.Button("Use test putts", () => { _usingTestPutts = true; Close(); app.Toast("Test putts on. Tap start again."); }, "btn btn-ghost").Margin(4));
+            if (!Tv.On && !Kid.IsKid(app.Profile))
+                card.Add(Ui.Button("Message support", () => { Close(); Support.FromProblem(app, "connect_card"); }, "btn btn-ghost").Margin(4));
             card.Add(Ui.Button("Dismiss", Close, "btn btn-ghost").Margin(4));
             card.RegisterCallback<ClickEvent>(e => e.StopPropagation());
             dim = Ui.Box("modal-dim", card).OnBackdropTap(Close);
@@ -255,7 +274,9 @@ namespace PuttrApp
                 if (_warned || Fixtures.On) return;
                 if (app.Games != null && app.Games.Busy) return;   // not over a game: as soon as the Player is back
                 _warned = true;
-                Analytics.Track("hole_warning_shown");
+                // With the reading and the firmware, for support (PuttrHealth.cs, puttr-api supportHealth).
+                Analytics.Track("hole_warning_shown", "hole_x", Mathf.Round(c.Hole.X), "hole_y", Mathf.Round(c.Hole.Y), "hole_d", Mathf.Round(c.Hole.Diameter),
+                    "firmware", (c.Bluetooth != null && c.Bluetooth.Connected ? c.Bluetooth.Version : c.Version) ?? "");
                 ConnectSheet.Open(app, app.Toasts);
             }).Every(1000);
         }

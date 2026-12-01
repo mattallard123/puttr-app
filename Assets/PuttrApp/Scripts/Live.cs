@@ -877,7 +877,7 @@ namespace PuttrApp
                     words.text = RulesWords();
                     angles.style.display = i == 1 ? DisplayStyle.None : DisplayStyle.Flex; // center cut has no window
                 }), words, angles));
-            body.Add(Ui.Box("pad", Ui.Button("Start game", Start)).Margin(16));
+            Page.Foot(app, body, Ui.Button("Start game", Start));
             _friends.Add(Spinner.Small());
             App.Run(Api.Get("/profile/following/", d => Friends(J.List(d))));
         }
@@ -913,19 +913,23 @@ namespace PuttrApp
             ScrollView row = Ui.Scroll(true);
             row.AddToClassList("live-friends");
             var rings = new Dictionary<string, VisualElement>();
+            var names = new List<(string name, VisualElement item)>();
             foreach (object p in people)
             {
                 string id = J.Str(p, "userId"), name = J.Str(p, "displayName", "A Player");
                 // Selected = a green ring round the avatar, nothing else.
                 VisualElement ring = Ui.Box(id == _friend ? "live-ring live-ring-on" : "live-ring", Ui.Avatar(name, J.Str(p, "photoURL")));
                 rings[id] = ring;
-                row.Add(Ui.Box("live-friend", ring, Ui.Text(name, "live-friend-name", Ui.Medium)).OnTap(() =>
+                VisualElement item = Ui.Box("live-friend", ring, Ui.Text(name, "live-friend-name", Ui.Medium)).OnTap(() =>
                 {
                     _friend = id; _friendName = name; _friendPhoto = J.Str(p, "photoURL");
                     foreach (KeyValuePair<string, VisualElement> r in rings) r.Value.EnableInClassList("live-ring-on", r.Key == id);
-                }));
+                });
+                names.Add((name, item));
+                row.Add(item);
             }
-            _friends.Add(row);
+            FriendSearch.Add(_friends, row, names);
+            _friends.Add(row.Margin(12));
         }
 
         void Start()

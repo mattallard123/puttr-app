@@ -119,6 +119,27 @@ namespace PuttrApp
             return row;
         }
 
+        /// <summary>Admin's tabs: the same chips in one row that scrolls sideways, so a new tab never wraps the row. The
+        /// chosen one is brought into view. count(i) > 0 puts a number on a chip (tickets needing a reply).</summary>
+        public static VisualElement Strip(string[] names, int chosen, Action<int> pick, Func<int, int> count = null)
+        {
+            ScrollView strip = Ui.Scroll(true);
+            strip.AddToClassList("adm-strip");
+            VisualElement on = null;
+            for (int i = 0; i < names.Length; i++)
+            {
+                int index = i;
+                VisualElement chip = Ui.Box(i == chosen ? "scope scope-on adm-chip" : "scope adm-chip", Ui.Text(names[i].ToUpperInvariant(), "scope-text", Ui.Bold)).OnTap(() => pick(index));
+                int n = count != null ? count(i) : 0;
+                if (n > 0) chip.Add(Ui.Text(n > 99 ? "99+" : n.ToString(), "adm-chip-count", Ui.Bold));
+                if (i == chosen) on = chip;
+                if (i == 0) chip.style.marginLeft = 16;
+                strip.Add(chip);
+            }
+            if (on != null) strip.schedule.Execute(() => { if (on.panel != null) strip.ScrollTo(on); }).ExecuteLater(50);
+            return strip;
+        }
+
         public static void UserRow(App app, VisualElement list, object row)
         {
             string name = J.Str(row, "displayName", J.Str(row, "email", "Unknown"));
@@ -134,18 +155,31 @@ namespace PuttrApp
 
     public sealed class AdminScreen : AppScreen
     {
-        static readonly (string key, string name)[] Tabs = { ("games", "Games"), ("sessions", "Sessions"), ("applications", "Coaches"), ("juniors", "Juniors") };
+        // Support leads (Matt, 2026-12-01): it is what an admin opens Admin for. The row scrolls sideways.
+        static readonly (string key, string name)[] Tabs = { ("support", "Support"), ("games", "Games"), ("sessions", "Sessions"), ("applications", "Coaches"), ("juniors", "Juniors") };
+        string _view = "open";   // the Support tab's view: open | mine | waiting | solved
         readonly App _app;
         readonly VisualElement _tabs, _list;
         readonly TextField _search;
-        string _tab = "games";
+        string _tab = "support";
         bool _juniorsAll;
         List<object> _users;
 
-        public AdminScreen(App app)
+        /// <summary>tab: the Admin tab (App.AdminTab), with a tab's header; else a pushed page with Back.</summary>
+        public AdminScreen(App app, bool tab = false)
         {
             _app = app;
-            Root = Page.Make(app, "Admin", out VisualElement body);
+            VisualElement body;
+            if (tab)
+            {
+                ScrollView scroll = Ui.Scroll();
+                body = new VisualElement();
+                scroll.Add(Ui.TabHeader("Admin"));
+                scroll.Add(body);
+                scroll.Add(FreePuttScreen.Space(28));
+                Root = scroll;
+            }
+            else Root = Page.Make(app, "Admin", out body);
             if (!Adm.IsAdmin(app.Profile)) { body.Add(Page.Note("Admin is for Puttr staff.")); return; }
             _search = new TextField();
             _search.textEdition.placeholder = "Search by email or name...";
@@ -183,7 +217,7 @@ namespace PuttrApp
                 return;
             }
             int index = Array.FindIndex(Tabs, t => t.key == _tab);
-            _tabs.Add(Ui.Box("pad", Adm.Scopes(Array.ConvertAll(Tabs, t => t.name), index, i => { _tab = Tabs[i].key; Load(); })).Margin(8));
+            _tabs.Add(Adm.Strip(Array.ConvertAll(Tabs, t => t.name), index, i => { _tab = Tabs[i].key; Load(); }, i => Tabs[i].key == "support" ? AdminSupport.Open : 0).Margin(8));
         }
 
         void Load()
@@ -194,6 +228,16 @@ namespace PuttrApp
             string asked = _tab;
             switch (_tab)
             {
+                case "support":
+                    string view = _view;
+                    App.Run(Api.Get("/admin/support/tickets?view=" + view, d =>
+                    {
+                        if (asked != _tab || view != _view) return;
+                        int before = AdminSupport.Open;
+                        AdminSupport.Queue(_app, _list, view, v => { _view = v; Load(); }, d);
+                        if (AdminSupport.Open != before) { _tabs.Clear(); Draw(); AdminSupport.Queue(_app, _list, view, v => { _view = v; Load(); }, d); }   // the tab's own count
+                    }, _ => Failed()));
+                    break;
                 case "games": App.Run(Api.Get("/club/analytics/games/", d => { if (asked == _tab) Games(J.List(d)); }, _ => Failed())); break;
                 case "sessions": App.Run(Api.Get("/admin/lab/sessions", d => { if (asked == _tab) Sessions(J.List(d)); }, _ => Failed())); break;
                 case "applications":
@@ -361,7 +405,7 @@ namespace PuttrApp
     {
         readonly App _app;
         readonly string _userId;
-        readonly VisualElement _who, _devices, _overview, _lab, _putts;
+        readonly VisualElement _who, _devices, _overview, _lab, _putts, _support, _health, _orders;
         object _user;
 
         public AdminUserScreen(App app, string userId)
@@ -369,8 +413,13 @@ namespace PuttrApp
             _app = app;
             _userId = userId;
             Root = Page.Make(app, "User", out VisualElement body);
-            _who = new VisualElement(); _devices = new VisualElement(); _overview = new VisualElement(); _lab = new VisualElement(); _putts = new VisualElement();
-            foreach (VisualElement part in new[] { _who, _devices, _overview, _lab, _putts }) body.Add(part);
+            _who = new VisualElement(); _devices = new VisualElement(); _overview = new VisualElement(); _lab = new VisualElement(); _putts = new VisualElement(); _support = new VisualElement(); _health = new VisualElement(); _orders = new VisualElement();
+            // The last 20 putts come before the overview's Snapshot (Matt, 2026-11-30): they are what a support look starts with.
+            // Their conversations with Puttr Support come straight after who they are (AdminSupport.ForPlayer).
+            // Then Puttr health (AdminSupport.Health): what their Puttr has been doing, with the rest of the overview's answer.
+            // And their Shopify orders (AdminSupport.Orders), read live.
+            foreach (VisualElement part in new[] { _who, _support, _health, _orders, _devices, _putts, _overview, _lab }) body.Add(part);
+            AdminSupport.Orders(app, _orders, userId);
             _who.Add(Page.Loading());
             LoadUser();
             App.Run(Api.Get("/club/analytics/userDevices/" + userId, d => Devices(J.List(d)), _ => { }));
@@ -382,15 +431,16 @@ namespace PuttrApp
         {
             _user = J.First(J.Get(d, "user"));
             Who();
+            AdminSupport.ForPlayer(_app, _support, _userId, HomeScreen.FirstName(_user));
             _putts.Clear();
-            _putts.Add(AdminPutts.Build(J.List(J.Get(d, "userPutts"))));
+            _putts.Add(AdminPutts.Build(J.List(J.Get(d, "userPutts")), "Last 20 putts", strip: true));
         }, _ => { _who.Clear(); _who.Add(Page.Note("Could not load this user.")); }));
 
         void LoadOverview()
         {
             _overview.Clear();
             _overview.Add(Page.Note("Loading overview..."));
-            App.Run(Api.Get("/admin/user/overview/" + _userId, d => { _overview.Clear(); AdminOverview.Build(_app, _overview, d); }, why =>
+            App.Run(Api.Get("/admin/user/overview/" + _userId, d => { _overview.Clear(); AdminSupport.Health(_health, J.Get(d, "health")); AdminOverview.Build(_app, _overview, d); }, why =>
             {
                 _overview.Clear();
                 Label retry = Ui.Text("Overview failed (" + why + "). Tap to retry.", "body-2", Ui.Bold);
@@ -709,13 +759,21 @@ namespace PuttrApp
         }
     }
 
-    /// <summary>The putt grid (Putts.js): each putt's path on the mat, made or missed, distance, tee, time.</summary>
+    /// <summary>
+    /// The putt grid (Putts.js), for troubleshooting a capture (Matt, 2026-11-30): each putt as the camera saw it, every
+    /// frame's ball drawn at the radius it was measured at. No numbers. The picture is the legacy one (Matt, 2026-12-01):
+    /// the fixed 475 x 350 window of the 640 x 480 camera frame, at one scale for every putt, never fitted to the path.
+    /// </summary>
     public static class AdminPutts
     {
-        public static VisualElement Build(List<object> putts)
+        /// <summary>strip: one row of small cards that scrolls sideways (a user's last 20 putts, Matt, 2026-12-01),
+        /// in place of the grid of full-size ones a game's page shows. A small card has no Made / Missed pill: the
+        /// hole's ring says it.</summary>
+        public static VisualElement Build(List<object> putts, string title = "Putts", bool strip = false)
         {
+            if (strip) return Strip(putts, title);
             VisualElement box = Ui.Box("");
-            box.Add(Ui.Section("Putts", putts.Count.ToString()));
+            box.Add(Ui.Section(title, putts.Count.ToString()));
             if (putts.Count == 0) { box.Add(Page.Note("No putts recorded")); return box; }
             VisualElement grid = Ui.Box("cols pad");
             foreach (object p in putts)
@@ -723,53 +781,111 @@ namespace PuttrApp
                 bool made = J.Int(p, "made") == 1;
                 int tee = J.Int(p, "tee", 2);
                 Label result = Adm.Status(made ? "Made" : "Missed", made ? Ui.Bright : Ui.Red);
-                grid.Add(Ui.Box("col", Ui.Box("glass adm-putt", new PathView(J.Get(p, "ballPath"), J.Get(p, "holeBounds"), made),
+                var view = new PathView(J.Get(p, "ballPath"), J.Get(p, "holeBounds"), made);
+                VisualElement card = Ui.Box("glass adm-putt",
                     Ui.Box("row", Ui.Text(J.Int(p, "distance") + "ft   ·   " + (tee == 1 ? "Left" : tee == 3 ? "Right" : "Straight"), "adm-name adm-words", Ui.Bold), result),
-                    Ui.Text(ProfileMath.Date(p, "created_at")?.ToLocalTime().ToString("h:mm tt   ·   MMM d, yyyy", CultureInfo.InvariantCulture) ?? "", "adm-line", Ui.Regular))));
+                    Ui.Text(ProfileMath.Date(p, "created_at")?.ToLocalTime().ToString("h:mm:ss tt   ·   MMM d, yyyy", CultureInfo.InvariantCulture) ?? "", "adm-line adm-putt-when", Ui.Regular),
+                    view);
+
+                grid.Add(Ui.Box("col", card));
             }
             box.Add(grid);
             return box;
         }
 
-        /// <summary>A ball path on the 475 x 350 camera frame, with the hole ringed green or red.</summary>
+        static VisualElement Strip(List<object> putts, string title)
+        {
+            VisualElement box = Ui.Box("");
+            box.Add(Ui.Section(title, putts.Count.ToString()));
+            if (putts.Count == 0) { box.Add(Page.Note("No putts recorded")); return box; }
+            ScrollView row = Ui.DragScroll(Ui.Scroll(true));
+            for (int i = 0; i < putts.Count; i++)
+            {
+                object p = putts[i];
+                int tee = J.Int(p, "tee", 2);
+                row.Add(Ui.Box(i == 0 ? "glass adm-putt-s adm-putt-s-first" : "glass adm-putt-s",
+                    Ui.Text(J.Int(p, "distance") + "ft   ·   " + (tee == 1 ? "Left" : tee == 3 ? "Right" : "Straight"), "adm-putt-s-name", Ui.Bold),
+                    Ui.Text(ProfileMath.Date(p, "created_at")?.ToLocalTime().ToString("h:mm:ss tt  ·  MMM d", CultureInfo.InvariantCulture) ?? "", "adm-putt-s-when", Ui.Regular),
+                    new PathView(J.Get(p, "ballPath"), J.Get(p, "holeBounds"), J.Int(p, "made") == 1)));
+            }
+            row[row.childCount - 1].style.marginRight = 16;
+            box.Add(row);
+            return box;
+        }
+
+        /// <summary>A ball path on the visible 475 x 350 of the 640 x 480 camera frame, with the hole ringed green or red.</summary>
         sealed class PathView : VisualElement
         {
-            readonly List<Vector3> _path = new List<Vector3>();
+            // The camera frame is 640 wide; the console reports the middle 475 of it, from the top edge down 350.
+            const float CamW = 640f, SeenW = 475f, SeenH = 350f, SeenX = (CamW - SeenW) * 0.5f;
+
+            readonly List<Vector3> _path = new List<Vector3>();   // x, y and the ball's radius, camera pixels
             readonly Vector3 _hole;
             readonly bool _made;
+            public List<Vector3> Path => _path;
+            public Vector3 Hole => _hole;
+            public bool HasHole { get; }
 
             public PathView(object path, object hole, bool made)
             {
                 _made = made;
                 if (path is string ps) path = J.Parse(ps);
                 if (hole is string hs) hole = J.Parse(hs);
-                foreach (object pt in J.List(path)) { List<object> a = J.List(pt); if (a.Count >= 2) _path.Add(new Vector3((float)Puttr.PuttrJson.Number(a[0], 0), (float)Puttr.PuttrJson.Number(a[1], 0), a.Count > 2 ? (float)Puttr.PuttrJson.Number(a[2], 8) : 8)); }
+                foreach (object pt in J.List(path)) { List<object> a = J.List(pt); if (a.Count >= 2) _path.Add(new Vector3((float)Puttr.PuttrJson.Number(a[0], 0), (float)Puttr.PuttrJson.Number(a[1], 0), a.Count > 2 ? (float)Puttr.PuttrJson.Number(a[2], 0) : 0)); }
                 List<object> h = J.List(hole);
                 _hole = h.Count >= 3 ? new Vector3((float)Puttr.PuttrJson.Number(h[0], 0), (float)Puttr.PuttrJson.Number(h[1], 0), (float)Puttr.PuttrJson.Number(h[2], 30)) : new Vector3(320, 172, 30);
+                HasHole = h.Count >= 3;
                 AddToClassList("adm-path");
-                generateVisualContent += Draw;
+                // Drawn on a child, so the window's edge cuts off whatever the camera saw outside it.
+                var canvas = new VisualElement { pickingMode = PickingMode.Ignore };
+                canvas.style.position = Position.Absolute;
+                canvas.style.left = canvas.style.top = canvas.style.right = canvas.style.bottom = 0;
+                canvas.generateVisualContent += Draw;
+                Add(canvas);
+                // The visible window's own shape, as wide as the card.
+                RegisterCallback<GeometryChangedEvent>(_ =>
+                {
+                    float want = Mathf.Round(resolvedStyle.width * SeenH / SeenW);
+                    if (want > 0f && Mathf.Abs(resolvedStyle.height - want) > 1f) style.height = want;
+                });
             }
 
             void Draw(MeshGenerationContext ctx)
             {
-                Rect r = contentRect;
+                Rect r = ctx.visualElement.contentRect;
                 if (r.width <= 0) return;
-                float k = Mathf.Min(r.width / 475f, r.height / 350f);
-                Vector2 P(Vector3 v) => new Vector2(v.x * k, v.y * k);
+                // As Putts.js draws it: one scale for every putt (the window's width over 475), the frame slid sideways so
+                // the hole sits on the camera's centre line, and the 82.5 px the console does not report taken off the left.
+                // Nothing is fitted to the path, so a ball that leaves the window is cut off at its edge.
+                float k = r.width / SeenW, slide = CamW * 0.5f - _hole.x;
+                Vector2 P(Vector3 v) => new Vector2((v.x + slide - SeenX) * k, v.y * k);
                 Painter2D p = ctx.painter2D;
                 p.fillColor = Ui.Surface2;
-                p.BeginPath(); p.MoveTo(Vector2.zero); p.LineTo(new Vector2(475 * k, 0)); p.LineTo(new Vector2(475 * k, 350 * k)); p.LineTo(new Vector2(0, 350 * k)); p.ClosePath(); p.Fill();
+                p.BeginPath(); p.MoveTo(Vector2.zero); p.LineTo(new Vector2(r.width, 0)); p.LineTo(new Vector2(r.width, r.height)); p.LineTo(new Vector2(0, r.height)); p.ClosePath(); p.Fill();
                 // The hole: solid, with a ring in the result's colour (no glow).
                 p.fillColor = _made ? (Color)Ui.Bright : Ui.Red;
                 p.BeginPath(); p.Arc(P(_hole), _hole.z * k * 0.5f + 3f, 0, 360); p.Fill();
                 p.fillColor = Ui.Base;
                 p.BeginPath(); p.Arc(P(_hole), _hole.z * k * 0.5f, 0, 360); p.Fill();
-                if (_path.Count < 2) return;
+                if (_path.Count == 0) return;
+                // The line through the frames, thin, then every frame's ball at the radius it was measured at: a radius
+                // that jumps or shrinks is the first sign of a bad capture.
+                Color mark = _made ? (Color)Ui.Bright : Ui.Red;
+                if (_path.Count > 1)
+                {
+                    p.strokeColor = Ui.Faint;
+                    p.lineWidth = 1;
+                    p.BeginPath(); p.MoveTo(P(_path[0])); for (int i = 1; i < _path.Count; i++) p.LineTo(P(_path[i])); p.Stroke();
+                }
                 p.strokeColor = Color.white;
-                p.lineWidth = 2;
-                p.BeginPath(); p.MoveTo(P(_path[0])); for (int i = 1; i < _path.Count; i++) p.LineTo(P(_path[i])); p.Stroke();
-                p.fillColor = _made ? (Color)Ui.Bright : Ui.Red;
-                p.BeginPath(); p.Arc(P(_path[_path.Count - 1]), 4, 0, 360); p.Fill();
+                p.lineWidth = 1.5f;
+                for (int i = 0; i < _path.Count; i++)
+                {
+                    bool last = i == _path.Count - 1;
+                    float rad = Mathf.Max(2f, _path[i].z * k);
+                    if (last) { p.fillColor = mark; p.BeginPath(); p.Arc(P(_path[i]), rad, 0, 360); p.Fill(); }
+                    p.BeginPath(); p.Arc(P(_path[i]), rad, 0, 360); p.Stroke();
+                }
             }
         }
     }
@@ -871,6 +987,7 @@ namespace PuttrApp
                 else { title = "Certification not started"; words = "Unlocks for the coach once the online Academy modules are done."; }
                 _body.Add(Adm.Card("Certification", null, Ui.Text(title, "adm-name", Ui.Bold), Ui.Text(words, "sub", Ui.Regular).Margin(4), grade));
             }
+            if (decided) Page.Foot(_app, _body);   // decided: no buttons left at the foot
             if (!decided)
             {
                 _notes = new TextField { multiline = true };
@@ -879,7 +996,7 @@ namespace PuttrApp
                 _notes.AddToClassList("field");
                 _body.Add(Adm.Card("Review notes (internal)", null, _notes.Face(Ui.Medium)));
                 VisualElement reject = Ui.Button("Reject", Reject, "btn btn-red adm-first"), wait = Ui.Button("Waitlist", Waitlist, "btn btn-ghost"), approve = Ui.Button("Approve", Approve);
-                _body.Add(Ui.Box("pad", Ui.Box("adm-actions", reject, wait, approve)).Margin(12));
+                Page.Foot(_app, _body, Ui.Box("adm-actions", reject, wait, approve));
             }
             else _body.Add(Adm.Card("Decision", null, Ui.Text((status == 2 ? "Approved " : "Rejected ") + Adm.Day(a, "decisionAt"), "adm-name", Ui.Bold), Ui.Text(J.Str(a, "reviewNotes"), "sub", Ui.Regular)));
         }
@@ -994,8 +1111,8 @@ namespace PuttrApp
             _notes.textEdition.hidePlaceholderOnFocus = false;
             _notes.AddToClassList("field");
             body.Add(Adm.Card("Rubric", "pass at 18 of 25, no 1s, at most one 2", _rubric, _notes.Face(Ui.Medium).Margin(12)));
-            _bar = Ui.Box("pad");
-            body.Add(_bar);
+            _bar = Ui.Box("");
+            Page.Foot(app, body, _bar);   // the total and the grade button, fixed under the rubric
             Draw();
         }
 
@@ -1172,8 +1289,7 @@ namespace PuttrApp
             _body.Add(Adm.Card("Status log", null, log, resends));
             _body.Add(_emails);
 
-            if (status == 0)
-                _body.Add(Ui.Box("pad", Ui.Box("adm-actions", Ui.Button("Decline", Decline, "btn btn-red adm-first"), Ui.Button("Approve", Approve))).Margin(12));
+            Page.Foot(_app, _body, status == 0 ? Ui.Box("adm-actions", Ui.Button("Decline", Decline, "btn btn-red adm-first"), Ui.Button("Approve", Approve)) : null);
         }
 
         void Merge(object d)

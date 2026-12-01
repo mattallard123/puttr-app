@@ -109,7 +109,8 @@ namespace PuttrApp
             else
             {
                 shown = _rows.FindAll(c => Community(c) == (_tab == 1));
-                if (_tab == 1) shown = shown.OrderBy(c => Mine(c) ? 0 : 1).ToList();
+                // Community: the track added most recently first (Matt, 2026-11-30); ids go up as tracks are added.
+                if (_tab == 1) shown = shown.OrderByDescending(c => J.Int(c, "id")).ToList();
             }
             bool member = !Club.Blocked(_app.Profile);
             VisualElement cols = Ui.Box("cols");
@@ -199,6 +200,7 @@ namespace PuttrApp
         readonly VisualElement _flyBox;   // the window the fly-over shows in
         VisualElement _loading;   // Tee off: the flyover frozen under the Puttr spinner while the round loads
         string _level, _set;
+        readonly VisualElement _levelBox = new VisualElement();   // Level: pills for one Player, a line when each has their own
         TracksWorld _world;
         int _visit;
         /// <summary>Who plays (Tracks.js renderPlayersCard: 1 to 4 local Players, taking turns on the one mat). The app's
@@ -213,13 +215,19 @@ namespace PuttrApp
             _level = Pref(LevelKey, "pro");
             _set = Pref(SetKey, "all");
             if (J.Int(meta, "holes") < 18) _set = "all";
-            if (!Kid.IsKid(app.Profile)) _picker = new PlayerPicker(app, 1, 4, false);
+            if (!Kid.IsKid(app.Profile))
+            {
+                _picker = new PlayerPicker(app, 1, 4, false);
+                // With two or more Players each has their own level, on their row (Tracks.js renderLevelBadge).
+                _picker.ShowLevels(TracksEngine.Levels.Select(l => l.Name).ToArray(), LevelIndex(_level));
+            }
             // The window: black while the course builds, then the fly-over faded in.
             _fly = new Image { scaleMode = ScaleMode.ScaleAndCrop };
             _fly.AddToClassList("tracks-fly");
             _fly.pickingMode = PickingMode.Ignore;
             _flyBox = Ui.Box("tracks-fly-box", _fly);
             Draw();
+            if (_picker != null) _picker.Changed = DrawLevel;
             // Tee off stays at the foot of the screen, under the page: the setup scrolls above it, so it can always be pressed.
             VisualElement bar = Ui.Box("tracks-teebar", Ui.Button("Tee off", Start));
             _pageSlot = Ui.Box("tracks-setup-page");
@@ -301,10 +309,8 @@ namespace PuttrApp
                 string[] sets = { "front", "back", "all" };
                 p.Add(Form.Pills(new[] { "Front 9", "Back 9", "18 holes" }, Array.IndexOf(sets, _set), i => { _set = sets[i]; PlayerPrefs.SetString(SetKey, _set); }));
             }
-            p.Add(Form.Label("Level"));
-            Label blurb = Ui.Text(TracksEngine.LevelOf(_level).Blurb, "body-2", Ui.Regular);
-            p.Add(Form.Pills(TracksEngine.Levels.Select(l => l.Name).ToArray(), Array.FindIndex(TracksEngine.Levels, l => l.Id == _level), i => { _level = TracksEngine.Levels[i].Id; PlayerPrefs.SetString(LevelKey, _level); blurb.text = TracksEngine.Levels[i].Blurb; }));
-            p.Add(blurb);
+            p.Add(_levelBox);
+            DrawLevel();
             // Commentary is the one voice switch: the booth's lines, the gallery and the putt call. (Caddie mode, the spoken
             // advice before every shot, was taken out 2026-11-19: Matt, too much; the commentary is enough.)
             // Under it in the same block, the track's own board (TracksLeaderboardScreen), from its setup as in the app.
@@ -315,6 +321,32 @@ namespace PuttrApp
             TracksResultScreen.LastRow(rows);
             p.Add(rows.Margin(16));
             _form = p;
+        }
+
+        static int LevelIndex(string id) => Mathf.Max(0, Array.FindIndex(TracksEngine.Levels, l => l.Id == id));
+
+        // One Player: the level's pills and what it does. Two or more: each Player's level is the chip on their row
+        // (as every other game's Difficulty), and the first Player's is the one remembered.
+        void DrawLevel()
+        {
+            _levelBox.Clear();
+            _levelBox.Add(Form.Label("Level"));
+            if (_picker != null && _picker.LevelChips)
+            {
+                _level = TracksEngine.Levels[GameLevels.Clamp(_picker.Level)].Id;
+                PlayerPrefs.SetString(LevelKey, _level);
+                _levelBox.Add(Ui.Text("Each Player has their own level: tap it on their row to change it.", "body-2", Ui.Regular));
+                return;
+            }
+            Label blurb = Ui.Text(TracksEngine.LevelOf(_level).Blurb, "body-2", Ui.Regular);
+            _levelBox.Add(Form.Pills(TracksEngine.Levels.Select(l => l.Name).ToArray(), LevelIndex(_level), i =>
+            {
+                _level = TracksEngine.Levels[i].Id;
+                PlayerPrefs.SetString(LevelKey, _level);
+                if (_picker != null) _picker.Level = i;
+                blurb.text = TracksEngine.Levels[i].Blurb;
+            }));
+            _levelBox.Add(blurb);
         }
 
         /// <summary>"How it plays", from the "?" at the top of the panel.</summary>
@@ -426,7 +458,9 @@ namespace PuttrApp
                 List<string> ids = _picker != null ? _picker.UserIds : new List<string> { Auth.Uid };
                 // The round's screen takes the frozen still (and releases it) for its own cover; this screen's goes when it is hidden.
                 if (!ConnectGate.Clear(_app)) { Unfreeze(); return; }   // the Puttr dropped while the course loaded
-                _app.Push(new TracksPlayScreen(_app, course, _set, _level, names, ids, _picker != null ? _picker.First : 0, still));
+                // Each seat's level, in the order of names: their own with two or more playing, else the round's.
+                List<string> levels = _picker != null && _picker.LevelChips ? _picker.Levels.Select(i => TracksEngine.Levels[GameLevels.Clamp(i)].Id).ToList() : names.Select(_ => _level).ToList();
+                _app.Push(new TracksPlayScreen(_app, course, _set, levels[0], names, ids, _picker != null ? _picker.First : 0, still, levels));
                 _loading?.RemoveFromHierarchy(); _loading = null;
             }));
         }
@@ -481,6 +515,8 @@ namespace PuttrApp
         // The Player whose turn it is, and their ball, lie and card. The shot code reads and writes these as it did
         // when one Player played, so every shot lands on the Player who hit it.
         TracksPlayer P => _round.Now;
+        /// <summary>The Players are not all on one level: whose turn it is says theirs.</summary>
+        bool Mixed => _round.Players.Any(q => q.Level != _round.Players[0].Level);
         int[] _strokes => P.Strokes;
         int[] _putts => P.Putts;
         bool?[] _fairways => P.Fairways;
@@ -520,7 +556,9 @@ namespace PuttrApp
         /// <param name="names">Who plays, in the order picked (the signed-in Player first).</param>
         /// <param name="userIds">Who each saves as (PlayerPicker.UserIds): the signed-in Player, a profile's id, or RoundSaver.Guest.</param>
         /// <param name="first">Who tees off first on every hole.</param>
-        public TracksPlayScreen(App app, TracksCourse course, string set, string level, List<string> names = null, List<string> userIds = null, int first = 0, RenderTexture loadingStill = null)
+        /// <param name="level">The signed-in Player's level: the round's, and the board it posts to.</param>
+        /// <param name="levels">Each Player's level, in the order of names; null plays everyone at <paramref name="level"/>.</param>
+        public TracksPlayScreen(App app, TracksCourse course, string set, string level, List<string> names = null, List<string> userIds = null, int first = 0, RenderTexture loadingStill = null, List<string> levels = null)
         {
             _app = app; _course = course; _set = set; _level = level;
             _holes = set == "front" ? course.Holes.Take(9).ToList() : set == "back" ? course.Holes.Skip(9).Take(9).ToList() : course.Holes.ToList();
@@ -530,6 +568,7 @@ namespace PuttrApp
             _userIds = userIds ?? new List<string> { Auth.Uid };
             var colours = Enumerable.Range(0, names.Count).Select(i => RulePanel.PlayerColour(i)).ToList();
             _round = new TracksRound(names, _userIds, colours, _holes.Count, first);
+            foreach (TracksPlayer q in _round.Players) q.Level = levels != null && q.Seat < levels.Count && !string.IsNullOrEmpty(levels[q.Seat]) ? levels[q.Seat] : level;
             _world = TracksWorld.Create();
             _view = new Image { image = _world.Texture, scaleMode = ScaleMode.ScaleAndCrop };
             _view.style.position = Position.Absolute; _view.style.left = _view.style.right = _view.style.top = _view.style.bottom = 0;
@@ -635,7 +674,7 @@ namespace PuttrApp
             int n = _round.Players.Count;
             _saver.Begin(n, J.Write(new Dictionary<string, object>
             {
-                { "courseId", _course.Slug }, { "holeSet", _set }, { "level", _level }, { "levels", Enumerable.Repeat((object)_level, n).ToList() }, { "players", n },
+                { "courseId", _course.Slug }, { "holeSet", _set }, { "level", _level }, { "levels", _round.Players.Select(q => (object)q.Level).ToList() }, { "players", n },
             }), true);
             _app.EnterPractice();
             TracksVoice.Preload(null);   // the calls and the booth's lines, fetched ahead so they play at once
@@ -825,12 +864,12 @@ namespace PuttrApp
             double toPin = DistYds;
             bool atPin = CanReach(club);
             double carry = atPin ? Math.Min(club.Yds, toPin) : club.Yds;
-            var err = TracksEngine.ShotError(club, _lie, _level, lineIn, rollout, carry);
+            var err = TracksEngine.ShotError(club, _lie, P.Level, lineIn, rollout, carry);
             double total = err.carry + err.depth, lateral = err.lateral;
             Vector2 target = AimTarget();
             Vector2 dir = (target - _ball).normalized, perp = new Vector2(dir.y, -dir.x);
             // Major: the cup is the fairway. A putt outside the cup misses the fairway by the same share.
-            if (_level == "major" && !atPin)
+            if (P.Level == "major" && !atPin)
             {
                 Vector2 meant = _ball + dir * (float)carry;
                 if (_course.LieAt(meant) == "fairway")
@@ -891,14 +930,14 @@ namespace PuttrApp
         {
             double ft = Math.Max(0.1, LeaveFt);
             TracksEngine.Club club = _club;
-            var res = TracksEngine.GreenResult(ft, lineIn, rollout, _level, club.Ratio);
+            var res = TracksEngine.GreenResult(ft, lineIn, rollout, P.Level, club.Ratio);
             bool made = res.made, lip = false;
             double xin = res.xin, yin = res.yin;
             double teeDeg = AppPutt.TeeEntry(club.Ft, _tee);
             if (matMade)
             {
                 double deg = entryDeg ?? teeDeg;
-                double half = club.Lag ? TracksEngine.LagTolerance(_level, ft) : TracksEngine.LevelOf(_level).Entry / 2;
+                double half = club.Lag ? TracksEngine.LagTolerance(P.Level, ft) : TracksEngine.LevelOf(P.Level).Entry / 2;
                 if (Math.Abs(deg) <= 90 && Math.Abs(deg - teeDeg) <= half) made = true;
                 else { made = false; lip = true; double k = club.Lag ? Math.Max(1, club.Ratio / 2) : 1; xin = Math.Sign(deg - teeDeg) * 6 * k; yin = 18 * k; }
             }
@@ -998,7 +1037,7 @@ namespace PuttrApp
                 players.Add(new Dictionary<string, object>
                 {
                     { "i", q.Seat }, { "userId", string.IsNullOrEmpty(id) || id == RoundSaver.Guest ? null : id },
-                    { "name", q.Seat == 0 ? J.Str(_app.Profile, "displayName", q.Name) : q.Name }, { "level", _level },
+                    { "name", q.Seat == 0 ? J.Str(_app.Profile, "displayName", q.Name) : q.Name }, { "level", q.Level },
                 });
             }
             var body = new Dictionary<string, object>
@@ -1085,7 +1124,7 @@ namespace PuttrApp
             bool held = !_testRound && _saver.Real > 0 && Api.Holds("/tracks/round");
             Stop();
             _app.Pop();
-            _app.Push(new TracksResultScreen(_app, _course, _holes, _round, _level));
+            _app.Push(new TracksResultScreen(_app, _course, _holes, _round, Mixed ? null : _level));
             if (held) _app.Toast(Api.NotSaved + ": this round.");
         }
 
@@ -1264,7 +1303,7 @@ namespace PuttrApp
             if (!show) return;
             if (_club != null)
             {
-                _entryWindow = _club.Lag ? 2 * TracksEngine.LagTolerance(_level, LeaveFt) : TracksEngine.LevelOf(_level).Entry;
+                _entryWindow = _club.Lag ? 2 * TracksEngine.LagTolerance(P.Level, LeaveFt) : TracksEngine.LevelOf(P.Level).Entry;
                 _entryTee = AppPutt.TeeEntry(_club.Ft, _tee);
                 _entryFt = (int)Math.Round((double)_club.Ft); _entryTeeNo = _tee;
             }
@@ -1398,7 +1437,7 @@ namespace PuttrApp
             swatch.style.backgroundColor = P.Colour;
             int stroke = _strokes[_idx] + 1;
             _turn.Add(swatch);
-            _turn.Add(Ui.Text(TracksEngine.TurnWords(P.Name), "tracks-turn-t", Ui.Bold));
+            _turn.Add(Ui.Text(TracksEngine.TurnWords(P.Name) + (Mixed ? "   ·   " + TracksEngine.LevelOf(P.Level).Name : ""), "tracks-turn-t", Ui.Bold));
             _turn.Add(Ui.Text(stroke == 1 ? "Tee shot" : "Stroke " + stroke, "tracks-turn-s", Ui.Medium));
             _turn.style.borderLeftColor = P.Colour;
             _turn.style.borderRightColor = P.Colour;
@@ -1624,7 +1663,7 @@ namespace PuttrApp
             // the stats and the scorecard as the second column.
             var spec = new GameOverSpec
             {
-                Eyebrow = course.Name + "   ·   " + TracksEngine.LevelOf(level).Name + "   ·   " + holes.Count + " holes",
+                Eyebrow = course.Name + "   ·   " + (level == null ? "Mixed levels" : TracksEngine.LevelOf(level).Name) + "   ·   " + holes.Count + " holes",
                 RateAs = "Tracks: " + course.Name,
                 XpUnpaid = true,   // the round's own game was just saved: the XP panel asks what it paid (nothing for test putts)
             };
@@ -1713,7 +1752,7 @@ namespace PuttrApp
             }
             // Its own mark, turning where it sits: the shared spinner turns at the middle of the screen, which is where
             // these words are.
-            Image mark = Spinner.Mark(46f, Ui.Bright);
+            Image mark = Spinner.Mark(46f, Spinner.Tint);
             float began = Time.realtimeSinceStartup;
             mark.schedule.Execute(() => { mark.style.rotate = new Rotate((Time.realtimeSinceStartup - began) * 300f % 360f); Perf.Wake(0.2f); }).Every(16);
             VisualElement words = Ui.Box("tracks-loading-box", mark, Ui.Text("Loading course", "tracks-loading-t", Ui.Bold));

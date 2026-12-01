@@ -280,7 +280,7 @@ namespace PuttrApp
             if (!accepting) book.AddToClassList("btn-off");
             book.AddToClassList("coach-rowbtn");
             book.style.flexGrow = 2;
-            _body.Add(Form.Bottom(Ui.Box("card row", price, book)));
+            Page.Foot(_app, _body, Ui.Box("row", price, book));   // the price and Book, fixed under the coach's page
         }
 
     }
@@ -329,7 +329,7 @@ namespace PuttrApp
             if (!member)
                 _body.Add(Ui.Box("pad", Ui.Box("card row", Ui.Box("grow coach-words", Ui.Text("Save " + LessonInfo.Price(n - m) + " on this lesson", "body", Ui.Bold), Ui.Text("Puttr members pay " + LessonInfo.Price(m) + " for this lesson, plus discounts with every coach.", "body-2 wrap", Ui.Regular)),
                     Form.Mini("Join", () => app.Push(new ClubScreen(app, "Lessons"))))));
-            _body.Add(Form.Bottom(Ui.Button("Continue to Payment", () => { if (!_paying) App.Run(Book()); })));
+            Page.Foot(app, _body, Ui.Button("Continue to Payment", () => { if (!_paying) App.Run(Book()); }));
             App.Run(Api.Get("/coaching/user/sessions/" + J.Str(app.Profile, "userId", Auth.Uid), d => Sessions(J.List(d)), _ => Sessions(new List<object>())));
         }
 

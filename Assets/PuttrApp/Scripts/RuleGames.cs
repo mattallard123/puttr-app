@@ -61,6 +61,8 @@ namespace PuttrApp
         public int Bot = -1;
         /// <summary>Before Puttr's putt: anything Puttr must choose first (HORSE's called spot).</summary>
         public virtual void BotPrepare(System.Random dice) { }
+        /// <summary>How well Puttr putts when it is a Player (GameLevels.Easy, Medium, Hard): set on its row of the game page.</summary>
+        public int BotLevel = GameLevels.Medium;
         public int Players => Names.Count;
         /// <summary>Who is putting now.</summary>
         public int P;
@@ -68,8 +70,53 @@ namespace PuttrApp
         /// <summary>Where the putt now is to be played from.</summary>
         public int Feet = 6, Tee = 2;
         public readonly List<Shot> Shots = new List<Shot>();
-        readonly System.Random _dice = new System.Random();
+        System.Random _dice = new System.Random();
         protected int Roll(int from, int to) => _dice.Next(from, to + 1);
+        /// <summary>A Versus match's shared deal: set before Start, every roll of the game comes from this seed, so both
+        /// Players of the match are dealt the same list of putts.</summary>
+        public virtual void Seed(int seed) { _dice = new System.Random(seed); }
+
+        // A game's own options (a target, a fixed spot, a number of doors) are plain fields on the game, set by its
+        // Options before Start. A Versus match copies them from the first round to its answer, so both Players play
+        // the game set up the same way: every simple field the game's own class declares, by name.
+        static bool Simple(Type t) => t == typeof(int) || t == typeof(bool) || t == typeof(double) || t == typeof(float) || t == typeof(string) || t.IsEnum;
+        IEnumerable<System.Reflection.FieldInfo> OptionFields()
+        {
+            for (Type t = GetType(); t != null && t != typeof(RuleGame); t = t.BaseType)
+                foreach (System.Reflection.FieldInfo f in t.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
+                    if (!f.IsInitOnly && !f.IsLiteral && Simple(f.FieldType)) yield return f;
+        }
+
+        /// <summary>The game as it is set up now, before Start: its own options by field name.</summary>
+        public Dictionary<string, object> OptionState()
+        {
+            var state = new Dictionary<string, object>();
+            foreach (System.Reflection.FieldInfo f in OptionFields())
+            {
+                object v = f.GetValue(this);
+                state[f.Name] = v == null ? null : f.FieldType.IsEnum ? (object)Convert.ToInt32(v) : v is float x ? (double)x : v is int i ? (double)i : v;
+            }
+            return state;
+        }
+
+        /// <summary>Sets the game up as another was (OptionState), before Start. Unknown or unreadable values are left alone.</summary>
+        public void ApplyOptions(object state)
+        {
+            if (!(state is Dictionary<string, object> values)) return;
+            foreach (System.Reflection.FieldInfo f in OptionFields())
+            {
+                if (!values.TryGetValue(f.Name, out object v)) continue;
+                try
+                {
+                    if (f.FieldType == typeof(string)) f.SetValue(this, v as string);
+                    else if (v == null) continue;
+                    else if (f.FieldType == typeof(bool)) f.SetValue(this, v is bool b ? b : Convert.ToDouble(v, CultureInfo.InvariantCulture) != 0);
+                    else if (f.FieldType.IsEnum) f.SetValue(this, Enum.ToObject(f.FieldType, Convert.ToInt32(v, CultureInfo.InvariantCulture)));
+                    else f.SetValue(this, Convert.ChangeType(v, f.FieldType, CultureInfo.InvariantCulture));
+                }
+                catch (Exception) { }
+            }
+        }
 
         /// <summary>The library sound for a putt the game just called (SoundDrop slots). Null for none.</summary>
         public virtual string SoundFor(Shot s) => Over ? "rule_win" : s.Good ? "rule_make" : "rule_miss";
@@ -182,6 +229,13 @@ namespace PuttrApp
         public virtual bool ShowsRead => true;
         /// <summary>A big card over the picture after each putt (Oh-One): the large figure and a line under it. False for none.</summary>
         public virtual bool Splash(Shot s, out string big, out string small) { big = small = null; return false; }
+        /// <summary>The splash is its figure alone, straight on the picture: no card behind it (HORSE's call over the court).</summary>
+        public virtual bool SplashBare => false;
+        /// <summary>A control laid on the game's own picture, upright, when its world is the whole screen (HORSE's call,
+        /// on the court). Null for none.</summary>
+        public virtual VisualElement OnPicture() => null;
+        /// <summary>Upright on a world that fills the screen: the game is the picture, and only a few cards lie over its foot.</summary>
+        public static bool UprightOver => Screen.height > Screen.width && PuttrArcade.RuleStageMode.UprightFull;
         /// <summary>A putt's call in the final screen's list (its title by default).</summary>
         public virtual string FinalCall(Shot s) => s.Title;
         /// <summary>The points a putt earned, for the final screen's list ("8.4 of 10"). Null when the call already says it.</summary>
@@ -274,7 +328,9 @@ namespace PuttrApp
             // Venue Mode: a member scans this to take a seat under their own name (VenueJoin).
             if (HostMode.Venue && !putters) Root.Add(VenueJoin.Block(Joined).Margin(12));
             Draw();
-            if (Profiles.Family == null) Profiles.Load(_ => Draw());
+            // Asked for every time, not once a launch: a profile added since (on another device, or in the Puttr app)
+            // has to be in the Add a Player sheet. What is already known shows meanwhile.
+            if (!putters && !HostMode.On) Profiles.Load(family => { if (family != null) Draw(); });
         }
 
         public int Count => _seats.Count;
@@ -317,6 +373,12 @@ namespace PuttrApp
         public int Level { get => _seats.Count > 0 ? _seats[0].Level : GameLevels.Medium; set { if (_seats.Count > 0) _seats[0].Level = GameLevels.Clamp(value); } }
         /// <summary>Each seat's level, in the order of Names.</summary>
         public List<int> Levels => _seats.Select(x => x.Level).ToList();
+        /// <summary>Puttr's skill, stepped on its row and remembered on this device: how often it holes a putt.</summary>
+        public static int PuttrLevel
+        {
+            get => GameLevels.Clamp(PlayerPrefs.GetInt("app2.puttr.level", GameLevels.Medium));
+            set => PlayerPrefs.SetInt("app2.puttr.level", GameLevels.Clamp(value));
+        }
         static Color LevelColour(int level) => level == GameLevels.Easy ? Ui.Bright : level == GameLevels.Hard ? Ui.Red : Ui.Amber;
         /// <summary>Who putts first: an index into Names.</summary>
         public int First => Mathf.Clamp(_first, 0, _seats.Count - 1);
@@ -368,7 +430,7 @@ namespace PuttrApp
                 {
                     var mark = new Image { image = Resources.Load<Texture2D>("PuttrArcade/LogoMarkWhite"), tintColor = Ui.Bright, scaleMode = ScaleMode.ScaleToFit };
                     mark.style.width = mark.style.height = 26;
-                    who = Ui.Box("row grow", Ui.Box("avatar picker-puttr", mark), Ui.Box("grow", Ui.Text("Puttr", "g-name", Ui.Bold), Ui.Text("Plays its own putts", "muted", Ui.Regular)));
+                    who = Ui.Box("row grow", Ui.Box("avatar picker-puttr", mark), Ui.Box("grow", Ui.Text("Puttr", "g-name", Ui.Bold), Ui.Text(GameLevels.PuttrNotes[PuttrLevel], "muted", Ui.Regular)));
                 }
                 else if (seat.Profile != null)
                     who = Ui.Box("row grow", Ui.Avatar(Short(seat.Profile), J.Str(seat.Profile, "photoURL")), Ui.Box("grow", Ui.Text(Short(seat.Profile), "g-name", Ui.Bold), Ui.Text(HostMode.On ? "Puttr member" : i == 0 ? "You" : J.Str(seat.Profile, "homeTown"), "muted", Ui.Regular)));
@@ -400,6 +462,13 @@ namespace PuttrApp
                     Label word = Ui.Text(_levelWords[GameLevels.Clamp(seat.Level)], "picker-first-t", Ui.Bold);
                     word.style.color = LevelColour(seat.Level);
                     row.Add(Ui.Box("picker-first", word).OnTap(() => { seat.Level = (GameLevels.Clamp(seat.Level) + 1) % 3; Draw(); }));
+                }
+                if (seat.Puttr)
+                {
+                    // Puttr's own Difficulty: how good an opponent it is. Tap to step Easy, Medium, Hard.
+                    Label word = Ui.Text(GameLevels.Names[PuttrLevel], "picker-first-t", Ui.Bold);
+                    word.style.color = LevelColour(PuttrLevel);
+                    row.Add(Ui.Box("picker-first", word).OnTap(() => { PuttrLevel = (PuttrLevel + 1) % 3; Draw(); }));
                 }
                 if (at > 0 || (_putters && _seats.Count > 1) || (HostMode.On && seat.Profile != null)) row.Add(Ui.Box("picker-remove", Ui.Text("\u2212", "picker-remove-t", Ui.Bold)).OnTap(() => { if (HostMode.On && seat.Profile != null) HostSession.Leave(J.Str(seat.Profile, "userId")); _seats.RemoveAt(at); if (_seats.Count == 0) _seats.Add(new Seat()); if (_first >= _seats.Count || _first == at) _first = 0; else if (_first > at) _first--; Draw(); }));
                 _rows.Add(row.Margin(8));
@@ -496,6 +565,11 @@ namespace PuttrApp
         /// game sets it (GameBridge.PlayRuleRound): a game being entered takes real putts only.</summary>
         public Func<bool> TakesTestPutts;
 
+        /// <summary>The game is being filmed (a League Night game): the Player's own picture sits in the bottom right
+        /// corner of the scene, over anything drawn there, so the putt's score comes up clear of it.</summary>
+        public bool Filmed { get => _filmed; set { _filmed = value; PuttrArcade.HoleView.VideoTile = value; } }
+        bool _filmed;
+
         public RulePanel(App app, RuleGame game, Action leave)
         {
             _app = app; _game = game; _leave = leave;
@@ -528,7 +602,7 @@ namespace PuttrApp
             // Wide, a rule game's world is the whole screen and these cards lie over it (the mat too, for a game with
             // no world of its own).
             Root.RegisterCallback<AttachToPanelEvent>(_ => PuttrArcade.FreePuttMode.Layered = true);
-            Root.RegisterCallback<DetachFromPanelEvent>(_ => { PuttrArcade.FreePuttMode.Layered = false; PuttrArcade.Arcade.Current?.HideAim(); });
+            Root.RegisterCallback<DetachFromPanelEvent>(_ => { PuttrArcade.FreePuttMode.Layered = false; PuttrArcade.HoleView.VideoTile = false; PuttrArcade.Arcade.Current?.HideAim(); });
             Show();
         }
 
@@ -555,14 +629,18 @@ namespace PuttrApp
             bool statusUp = PuttrArcade.Hud.StatusUp;
             PuttrArcade.Arcade arcade = PuttrArcade.Arcade.Current;
             Rect aim = wide && arcade != null && arcade.Hud != null ? arcade.Hud.AimCardPx : Rect.zero;
-            if (_laidOut && wide == _wide && statusUp == _statusUp && aim == _aimAt) return;
-            _laidOut = true; _wide = wide; _statusUp = statusUp; _aimAt = aim;
+            bool full = PuttrArcade.RuleStageMode.UprightFull;   // known once the game's scene is built
+            if (_laidOut && wide == _wide && statusUp == _statusUp && aim == _aimAt && full == _full) return;
+            _laidOut = true; _wide = wide; _statusUp = statusUp; _aimAt = aim; _full = full;
             Vector4 safe = _app.SafeInsets();
-            float picture = PuttrArcade.FreePuttMode.UprightShare;
+            float picture = PuttrArcade.RuleStageMode.UprightPicture;
             float panelW = Root.resolvedStyle.width, k = panelW > 0f && Screen.width > 0 ? panelW / Screen.width : 1f;
             float dock = Mathf.Clamp(panelW * 0.23f, 230f, 330f);
+            // Upright, a game whose world is the whole screen (HORSE's court) has its cards over it too.
+            bool over = wide || PuttrArcade.RuleStageMode.UprightFull;
             _sheet.EnableInClassList("sheet-wide", wide);
-            _sheet.EnableInClassList("sheet-over", wide);   // no column: the cards float over the game's world
+            _sheet.EnableInClassList("sheet-over", over);   // no column: the cards float over the game's world
+            _sheet.EnableInClassList("sheet-upright-over", over && !wide);
             _sheet.EnableInClassList("sheet-dock", wide);
             _left.style.display = wide ? DisplayStyle.Flex : DisplayStyle.None;
             if (wide)
@@ -606,9 +684,12 @@ namespace PuttrApp
             _offline = PuttStrip.SaysOffline(_app.Profile);
             _over.Clear();
             string photo = g.P == 0 ? J.Str(_app.Profile, "photoURL") : null;
-            VisualElement bug = Ui.Box("frame-bug", Frame.ScoreBug(g.Names[g.P], photo, g.ScoreText(g.P), g.Over ? "FINAL" : g.Progress));
+            // A Versus match's bug (both Players) stands in for the game's own.
+            VisualElement bug = Ui.Box("frame-bug", VersusHud.Docked != null ? VersusHud.Docked.Root : Frame.ScoreBug(g.Names[g.P], photo, g.ScoreText(g.P), g.Over ? "FINAL" : g.Progress));
             // A game whose panel is its board alone (Oh-One's hoppers) says the score there, not twice (Matt, 2026-11-21).
-            if (!g.ShowsRead) bug.style.display = DisplayStyle.None;
+            // Nor does a game played upright on a world that fills the screen (HORSE): the Players are on the cards at the
+            // foot and whose call it is is written on the court (Matt, 2026-11-30).
+            if (!g.ShowsRead || RuleGame.UprightOver) bug.style.display = DisplayStyle.None;
             _over.Add(bug);
             // The arcade's console chip ("Looking for your Puttr") goes under the score bug, not over it.
             bug.RegisterCallback<GeometryChangedEvent>(_ =>
@@ -631,6 +712,7 @@ namespace PuttrApp
                 sign.AddToClassList("tee-docked");
                 _leftTee.Add(sign);
             }
+            else if (RuleGame.UprightOver) { }   // the spot is on the game's own picture (HORSE's court): no band
             else if (Frame.TeeInBand) _tee.Add(Frame.TeeBand(g.Feet, g.Tee));
             else if (PuttrArcade.LabScene.TeeUnderTrace) Root.Add(_labTee = LabTee(g.Feet, g.Tee));
             else _over.Add(Frame.TeeSign(g.Feet, g.Tee));
@@ -655,7 +737,19 @@ namespace PuttrApp
             else if (Api.HoldsPlay) _scroll.Add(Ui.Text(Api.NotSaved + ".", "sheet-note", Ui.Bold));
 
             if (last != null && last != _splashed && g.Splash(last, out string bigText, out string smallText)) ShowSplash(last, bigText, smallText);
-            if (last != null && g.ShowsRead)
+            // The game's own control on its picture (HORSE's call, on the court), just above the cards.
+            _onPicture?.RemoveFromHierarchy(); _onPicture = null;
+            VisualElement control = RuleGame.UprightOver && !g.Over ? g.OnPicture() : null;
+            if (control != null)
+            {
+                _onPicture = Ui.Box("on-picture", control);
+                _onPicture.pickingMode = PickingMode.Ignore;
+                _onPicture.style.bottom = Length.Percent((1f - PuttrArcade.RuleStageMode.UprightPicture) * 100f);
+                Root.Add(_onPicture);
+            }
+            // Splashed over the picture, the call is not said again on a card.
+            bool splashed = last != null && g.Splash(last, out _, out _);
+            if (last != null && g.ShowsRead && !splashed)
             {
                 Label call = Ui.Text(last.Title, "rule-call", Ui.Bold);
                 call.style.color = last.Good ? (Color)Ui.Bright : Ui.Red;
@@ -688,8 +782,9 @@ namespace PuttrApp
             _leftScroll.scrollOffset = Vector2.zero;
         }
 
+        bool _full;
         Shot _splashed;
-        VisualElement _splash;
+        VisualElement _splash, _onPicture;
 
         /// <summary>The putt's score, big over the picture for a moment (Matt, 2026-11-21: Oh-One).</summary>
         void ShowSplash(Shot s, string big, string small)
@@ -697,15 +792,25 @@ namespace PuttrApp
             _splashed = s;
             _splash?.RemoveFromHierarchy();
             bool wide = Screen.width > Screen.height;
-            float pic = wide ? PuttrArcade.FreePuttMode.WideShare : PuttrArcade.FreePuttMode.UprightShare;
-            Label figure = Ui.Text(big, "splash-big", Ui.Bold);
+            float pic = wide ? PuttrArcade.FreePuttMode.WideShare : PuttrArcade.RuleStageMode.UprightPicture;
+            // A word ("MATCHED") is set smaller than a score.
+            Label figure = Ui.Text(big, big != null && big.Length > 4 ? "splash-big splash-word" : "splash-big", Ui.Bold);
             figure.style.color = s.Good ? (Color)Ui.Bright : Ui.Red;
-            VisualElement card = Ui.Box("splash-card", figure);
-            if (!string.IsNullOrEmpty(small)) card.Add(Ui.Text(small, "splash-small", Ui.Bold));
+            VisualElement card = Ui.Box(_game.SplashBare ? "splash-card splash-bare" : "splash-card", figure);
+            if (!string.IsNullOrEmpty(small)) card.Add(Ui.Text(small, big != null && big.Length > 4 ? "splash-small splash-word-sub" : "splash-small", Ui.Bold));
             VisualElement layer = Ui.Box("splash", card);
             layer.pickingMode = PickingMode.Ignore;
             layer.style.width = Length.Percent(100f);   // wide, the picture is the whole screen
             layer.style.height = wide ? Length.Percent(100f) : Length.Percent(pic * 100f);
+            if (Filmed && !wide)
+            {
+                // Upright and filmed, the Player's picture covers the right of the scene's lower half (LeagueRound.Overlay),
+                // and the score, centred in the scene, ran under it (Matt, 2026-11-26). It comes up in the middle of the
+                // screen instead: across the screen's centre line, its top just under the scene, so the picture is clear.
+                layer.style.top = Length.Percent(pic * 100f);
+                layer.style.height = StyleKeyword.Auto;
+                layer.style.paddingTop = 8f;
+            }
             Root.Add(layer);
             _splash = layer;
             layer.schedule.Execute(() => { if (_splash == layer) { layer.RemoveFromHierarchy(); _splash = null; } }).ExecuteLater(2600);

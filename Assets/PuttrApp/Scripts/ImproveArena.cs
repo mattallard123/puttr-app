@@ -399,14 +399,15 @@ namespace PuttrApp
         // ── Today's session ──────────────────────────────────────────────────
 
         /// <summary>How the session's scene is framed: a phone's tall hero, a tablet's tall pane, a wide band (a phone on its side),
-        /// or a bordered window of its own with nothing over it (Home's session card): the mat from above, lying across it.</summary>
-        public enum Frame { Phone, Pane, Band, Window }
+        /// or a bordered window of its own with nothing over it (Home's session card): the mat from above, lying across it.
+        /// Full: the whole screen and nothing over it, the mat and box in the middle (-app2Open heromat, for the store reel).</summary>
+        public enum Frame { Phone, Pane, Band, Window, Full }
 
         /// <summary>The mat and box; with a session, its spots glow (a count beside each), and a ball rolls the focus putt into the hole.</summary>
         // The camera distance at which the whole mat, the Puttr logo at the Player's end to the top of the box, sits in
         // the picture above the session's words (the top half), worked out for each size of the picture.
         static readonly Dictionary<Live3D.Stage, (float w, float h, float d)> Fits = new Dictionary<Live3D.Stage, (float, float, float)>();
-        static float Fit(Live3D.Stage s, float yaw)
+        static float Fit(Live3D.Stage s, float yaw, bool full = false)
         {
             float w = s.View.contentRect.width, h = s.View.contentRect.height;
             if (w <= 0f || h <= 0f) return 172f;
@@ -426,7 +427,7 @@ namespace PuttrApp
                 foreach (Vector3 p in ends)
                 {
                     Vector2? at = s.Project(p);
-                    if (at == null || at.Value.y > h * 0.5f || at.Value.y < h * 0.03f || at.Value.x < 4f || at.Value.x > w - 4f) { fits = false; break; }
+                    if (at == null || at.Value.y > h * (full ? 0.86f : 0.5f) || at.Value.y < h * (full ? 0.14f : 0.03f) || at.Value.x < 4f || at.Value.x > w - 4f) { fits = false; break; }
                 }
                 if (fits) { best = d; break; }
             }
@@ -458,7 +459,7 @@ namespace PuttrApp
                 // The scene sits above the session's words (to their right on a wide band).
                 // Phone and tablet pane: far enough back and high enough that the whole mat, the Puttr logo at the
                 // Player's end included, sits above the session's words.
-                s.ShiftY = frame == Frame.Window ? 0f : frame == Frame.Band ? 0.04f : frame == Frame.Pane ? 0.3f : 0.32f;
+                s.ShiftY = frame == Frame.Window || frame == Frame.Full ? 0f : frame == Frame.Band ? 0.04f : frame == Frame.Pane ? 0.3f : 0.32f;
                 s.ShiftX = frame == Frame.Band ? 0.24f : 0f;
                 s.PinLimit = frame == Frame.Band || frame == Frame.Window ? 1f : 0.5f;
                 Color ringBase = ring.GetColor("_Color");
@@ -513,7 +514,7 @@ namespace PuttrApp
                         s.Orbit(new Vector3(0, 0, -67f + slide * Mathf.Sin(t * 0.16f)), Mathf.PI * 0.5f + turn * Mathf.Sin(t * 0.22f) + s.View.Yaw, 1.5f, far);
                     }
                     else if (frame == Frame.Band) s.Orbit(new Vector3(0, 0, -62f), yaw, 0.6f, 150f);
-                    else s.Orbit(new Vector3(0, 0, -64f), yaw, 0.52f, Fit(s, yaw));
+                    else s.Orbit(new Vector3(0, 0, -64f), yaw, 0.52f, Fit(s, yaw, frame == Frame.Full));
                     // A window's camera never rests, so it is always drawn smoothly: at the app's resting rate it looked fixed.
                     if (ball == null) return frame == Frame.Window;
                     // Each putt comes from the next spot of the session; its circle is the bright one.
@@ -561,9 +562,72 @@ namespace PuttrApp
                     ring.SetColor("_Color", Color.Lerp(ringBase, new Color(0.8f, 1f, 0.6f, 0.9f), flash));
                     spots[now].ring.localScale = Vector3.one * (1.1f + 0.08f * Mathf.Sin(t * 3f));
                     // Smooth for the first two putts it rolls; after that it keeps going at the app's resting rate.
-                    return frame == Frame.Window || (rolling && s.Age < Cycle * 2f);
+                    return frame == Frame.Window || frame == Frame.Full || (rolling && s.Age < Cycle * 2f);
                 };
             };
+        }
+
+        /// <summary>
+        /// One putt played on the mat, over and over: a ball from its tee and distance, into the hole if it was made,
+        /// else to where it finished (short of the hole, or past it on the side it missed). A Versus match shows the
+        /// other Player's putt this way, as if they had hit it on this Player's own mat.
+        /// </summary>
+        /// <param name="rollout">Inches past (+) or short (-) of the hole; null when it was not measured.</param>
+        /// <param name="side">Which side a miss went by: below zero left, above zero right, zero unknown.</param>
+        public static Action<Live3D.Stage> Putt(int feet, int tee, bool made, double? rollout, double side)
+        {
+            return s =>
+            {
+                BuildMat(s, out Material ring);
+                s.ShiftY = 0f; s.ShiftX = 0f; s.PinLimit = 1f;
+                Color ringBase = ring.GetColor("_Color");
+                feet = Mathf.Clamp(feet <= 0 ? 6 : feet, 3, 11);
+                Vector3 from = Spot(feet, tee, LaneSpec.BallRadius);
+                GameObject spot = s.Mesh("Spot", Make.Ring(1.9f, 2.4f), s.Glow(new Color(0.75f, 1f, 0.55f, 1f)));
+                spot.transform.localPosition = Spot(feet, tee, 0.03f);
+                Transform ball = s.Primitive(PrimitiveType.Sphere, "Ball", s.Lit(new Color(0.95f, 0.95f, 0.93f), 0.65f)).transform;
+                ball.localScale = Vector3.one * LaneSpec.BallRadius * 2f;
+                ball.localPosition = from;
+                // Where a miss ends: short of the hole on its line, or past it, a ball's width or so to the side it went by.
+                float past = (float)(rollout ?? (made ? 0.0 : -6.0));
+                bool shortOf = !made && past < 0f;
+                float endZ = made ? 0f : shortOf ? Mathf.Max(from.z + 6f, past) : Mathf.Min(Mathf.Max(past, 4f), 16f);
+                float endX = made ? 0f : shortOf ? from.x * Mathf.Clamp01(-endZ / Mathf.Max(1f, -from.z)) * 0.4f : (side < 0 ? -1f : side > 0 ? 1f : (tee == 1 ? 1f : -1f)) * 3.6f;
+                const float Place = 0.5f, Roll = 2.1f, Drop = 0.3f, Rest = 1.6f, Cycle = Place + Roll + Drop + Rest;
+                s.Tick = dt =>
+                {
+                    float t = s.Time;
+                    float far = WindowFit(s, out float slide, out float turn);
+                    // The view follows the putt up the mat, from the tee end to the hole end.
+                    float c = t % Cycle;
+                    float u = c < Place ? 0f : Mathf.Clamp01((c - Place) / Roll);
+                    u = 1f - (1f - u) * (1f - u);   // slowing as it goes
+                    float look = Mathf.Clamp(Mathf.Lerp(from.z + 20f, -22f, u), -67f - slide, -67f + slide);
+                    s.Orbit(new Vector3(0, 0, look), Mathf.PI * 0.5f + s.View.Yaw, 1.5f, far);
+                    float bend = from.x * 0.45f;
+                    float x = Mathf.Lerp(from.x, endX, u) + (made ? Mathf.Sin(u * Mathf.PI) * bend * 0.4f : 0f);
+                    float z = Mathf.Lerp(from.z, endZ, u);
+                    ball.gameObject.SetActive(true);
+                    ball.localScale = Vector3.one * LaneSpec.BallRadius * 2f;
+                    if (made && c >= Place + Roll)
+                    {
+                        float k = Mathf.Clamp01((c - Place - Roll) / Drop);
+                        ball.localPosition = new Vector3(0, SurfY(0f), 0) + LaneSpec.SurfaceNormal(0f) * (LaneSpec.BallRadius - k * 3f);
+                        if (c > Place + Roll + Drop) ball.gameObject.SetActive(false);
+                    }
+                    else ball.localPosition = new Vector3(x, SurfY(z), z) + LaneSpec.SurfaceNormal(z) * LaneSpec.BallRadius;
+                    float flash = made && c > Place + Roll && c < Place + Roll + 0.9f ? 1f - (c - Place - Roll) / 0.9f : 0f;
+                    ring.SetColor("_Color", Color.Lerp(ringBase, new Color(0.8f, 1f, 0.6f, 0.9f), flash));
+                    return true;
+                };
+            };
+        }
+
+        /// <summary>A saved putt (a user_putts row) on the mat: Putt with what the row says of it.</summary>
+        public static Action<Live3D.Stage> Putt(object row)
+        {
+            PuttDisplay d = PuttDisplay.Of(row);
+            return Putt(d.Distance, d.Tee, d.Made, d.Rollout, d.AngDiff);
         }
 
         // ── Last 30 days ─────────────────────────────────────────────────────
@@ -636,8 +700,15 @@ namespace PuttrApp
                 Material carpet = s.Own(Make.Lit(CarpetTint, 0.1f, 0f, _carpet, _carpetNormal, 0.45f));
                 carpet.SetTextureScale("_BaseMap", new Vector2(220f / 12.8f, 24f / 12.8f));
                 carpet.SetTextureScale("_BumpMap", new Vector2(220f / 12.8f, 24f / 12.8f));
-                s.Box("Mat", new Vector3(50f, Top * 0.5f, 0), new Vector3(220f, Top, 24f), carpet);
+                s.Box("Mat", new Vector3(47f, Top * 0.5f, 0), new Vector3(226f, Top, 24f), carpet);
                 s.Box("Aim line", new Vector3(50f, Top + 0.02f, 0), new Vector3(200f, 0.02f, 0.25f), s.Glow(new Color(1f, 1f, 1f, 0.12f)));
+                // The print, as on the real mat (Matt, 2026-12-01): the tee circles and distances, lying along +x, the
+                // ball on the Centre circle at 6 ft (the mat's z, the hole at 0, is x - 74 here).
+                const float MarksAt = 2.1f + 72f;
+                GameObject marks = s.Primitive(PrimitiveType.Quad, "Marks", s.Own(Make.Transparent(new Color(0.86f, 0.88f, 0.86f, 1f), 0.05f, Marks())));
+                marks.transform.localPosition = new Vector3(MarksAt + (MatEndZ + MarksEndZ) * 0.5f, Top + 0.025f, 0);
+                marks.transform.localRotation = Quaternion.Euler(90f, 90f, 0f);
+                marks.transform.localScale = new Vector3(LaneSpec.MatHalfWidth * 2f, MarksEndZ - MatEndZ, 1f);
 
                 // The putter hangs from a pivot (the shoulders) and swings in the x-y plane.
                 const float Shaft = 35f;

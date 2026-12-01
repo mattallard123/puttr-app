@@ -2,7 +2,7 @@
 //   POST /v2/coach/chat {conversationId?, message, personaId?}    streamed (SSE: meta, delta, recs, done), or whole
 //   GET  /v2/coach/conversations?limit=&before=                    the history, newest first
 //   GET  /v2/coach/conversations/:id                               one conversation (messages carry role, text, at)
-//   POST /v2/caddie/chat {message, conversationId?, user}          product help, which can open a support ticket
+//   POST /v2/caddie/chat {message, conversationId?, user, supportsTickets, context}   product help; a hand-off answers with ticketId (Support.cs)
 // Coach chat is for Puttr Club members; a past member can read old chats. Both are off for Kid profiles
 // (the server refuses kid tokens too). Replies are the app's simple Markdown: bold (green), headings, bullets.
 //
@@ -29,7 +29,7 @@ namespace PuttrApp
         public static string Rich(string text)
         {
             if (string.IsNullOrEmpty(text)) return "";
-            text = text.Replace("<", "‹").Replace(">", "›"); // nothing the text holds is markup
+            text = Ui.Plain(text).Replace("<", "‹").Replace(">", "›"); // nothing the text holds is markup
             var lines = text.Replace("\r", "").Split('\n');
             var sb = new StringBuilder();
             foreach (string raw in lines)
@@ -161,13 +161,15 @@ namespace PuttrApp
         Action _retry;
         DateTime _lastAt = DateTime.MinValue;
         int _lastSide = -1; // 0 theirs, 1 mine
+        string _lastWho;    // whose run of "theirs" this is, where a thread has more than one speaker (Support)
         bool _busy, _stick = true;
         float _blurAt = -10f;
         int _tallest;
 
         /// <param name="avatar">Their face, beside the first bubble of each of their runs.</param>
         /// <param name="placeholder">The composer's hint; with onSend null the locked strip shows instead.</param>
-        public ChatThread(Func<VisualElement> avatar, VisualElement intro, string placeholder, Action<string> onSend, VisualElement locked = null)
+        /// <param name="onAttach">Shows a plus square before the composer (a photo into the thread); null for none.</param>
+        public ChatThread(Func<VisualElement> avatar, VisualElement intro, string placeholder, Action<string> onSend, VisualElement locked = null, Action onAttach = null)
         {
             _avatar = avatar;
             _onSend = onSend;
@@ -211,6 +213,7 @@ namespace PuttrApp
                 _pill.RegisterCallback<PointerDownEvent>(_ => _field.Focus()); // the whole pill is the target, not only the text
                 _send = Ui.Box("chat-send-btn chat-send-off", Ui.Icon("PaperPlaneRight", 22, Color.white)).OnTap(Go);
                 composer = Ui.Box("chat-bar", _pill, _send);
+                if (onAttach != null) composer.Insert(0, Ui.Box("chat-attach", Ui.Icon("Plus", 22, Ui.Faint)).OnTap(onAttach));
                 DevDrive(_field);
             }
             _room = Ui.Box("chat-keyboard-room");
@@ -228,8 +231,15 @@ namespace PuttrApp
             _retry = null;
             _lastAt = DateTime.MinValue;
             _lastSide = -1;
+            _lastWho = null;
             _stick = true;
         }
+
+        /// <summary>Puts words in the composer to send or change (an admin's saved reply).</summary>
+        public string Draft { set { if (_field == null) return; _field.value = value ?? ""; Refresh(); _field.Focus(); } }
+
+        /// <summary>The composer's hint (a Support thread says who is on the other end).</summary>
+        public string Placeholder { set { if (_field != null) _field.textEdition.placeholder = value; } }
 
         /// <summary>Anything else in the thread (a spinner, recommendation cards), above the typing indicator.</summary>
         public void Append(VisualElement element)
@@ -240,23 +250,64 @@ namespace PuttrApp
         }
 
         /// <summary>Their message; the label is returned so a streamed reply can grow in place.</summary>
-        public Label Theirs(string text, DateTime at)
+        /// <param name="who">The speaker line over a run ("MATT · PUTTR SUPPORT"), for a thread with more than one of them.</param>
+        /// <param name="face">That speaker's face, where it is not the thread's own.</param>
+        public Label Theirs(string text, DateTime at, string who = null, Func<VisualElement> face = null)
         {
-            bool cont = Run(0, at);
+            bool cont = Run(0, at) && who == _lastWho;
+            if (who != null && !cont) Append(Ui.Caps(who, "caps chat-who"));
+            _lastWho = who;
             Label words = Words(ChatUi.Rich(text), true);
             VisualElement bubble = Ui.Box("chat-bubble-theirs", words);
             Copyable(bubble, () => words.text.Length > 0 ? Regex.Replace(words.text, "<.*?>", "") : "");
-            VisualElement face = _avatar != null ? _avatar() : Ui.Box("chat-face");
+            return TheirLine(bubble, cont, face, words);
+        }
+
+        Label TheirLine(VisualElement bubble, bool cont, Func<VisualElement> faceOf, Label words = null)
+        {
+            VisualElement face = faceOf != null ? faceOf() : _avatar != null ? _avatar() : Ui.Box("chat-face");
             face.AddToClassList("chat-face");
             if (cont) face.style.visibility = Visibility.Hidden;
             Append(Ui.Box(cont ? "chat-line chat-line-cont" : "chat-line", face, bubble));
             return words;
         }
 
+        /// <summary>A small centred line: something that happened in the thread (handed off, taken, solved).</summary>
+        public void Event(string text)
+        {
+            Append(Ui.Text(text, "chat-event", Ui.Medium));
+            _lastSide = -1; _lastWho = null;
+        }
+
+        /// <summary>A card the full width of the thread (a hand-off note, a request with its button, "Did that fix it?").</summary>
+        public void Card(VisualElement card)
+        {
+            card.AddToClassList("chat-card");
+            Append(card);
+            _lastSide = -1; _lastWho = null;
+        }
+
+        /// <summary>A picture in the thread, in a window with its name on a solid bar under it. A tap opens it full size.</summary>
+        public void Picture(bool mine, string url, string caption, DateTime at, string who = null, Func<VisualElement> face = null)
+        {
+            bool cont = Run(mine ? 1 : 0, at) && (mine || who == _lastWho);
+            if (!mine && who != null && !cont) Append(Ui.Caps(who, "caps chat-who"));
+            _lastWho = mine ? null : who;
+            VisualElement pic = Images.Cover(Ui.Box("chat-pic"));
+            Images.Into(pic, url);
+            VisualElement window = Ui.Box("window chat-pic-window", pic);
+            if (!string.IsNullOrEmpty(caption)) window.Add(Ui.Box("chat-pic-bar", Ui.Caps(caption)));
+            window.OnTap(() => Application.OpenURL(url));
+            if (mine) Append(Ui.Box(cont ? "chat-line chat-line-mine chat-line-cont" : "chat-line chat-line-mine", window));
+            else TheirLine(window, cont, face);
+            ToEnd();
+        }
+
         /// <summary>My message. quiet: from history, with no Sending / Sent line.</summary>
         public Sent Mine(string text, DateTime at, bool quiet = false)
         {
             bool cont = Run(1, at);
+            _lastWho = null;
             Label words = Words(text, false);
             VisualElement bubble = Ui.Box("chat-bubble-mine", words);
             Copyable(bubble, () => text);
@@ -737,7 +788,7 @@ namespace PuttrApp
         string _conversationId;
         bool _sending;
 
-        static VisualElement Face()
+        internal static VisualElement Face()
         {
             VisualElement face = Ui.Box("avatar chat-caddie-face", Ui.Icon("FillTarget", 16, Color.white));
             face.style.backgroundColor = Ui.Green;   // the avatar ground: brand green, a white mark
@@ -770,7 +821,9 @@ namespace PuttrApp
             _thread.Busy = true;
             sent.Sending();
             _thread.Typing(true);
-            var body = new Dictionary<string, object> { { "message", message }, { "user", _app.Profile } };
+            // supportsTickets: this app can show a person's reply (Support.cs), so the Caddie hands off into the app and
+            // not to an email. context is what the team is told without asking (the app, the phone, the Puttr now).
+            var body = new Dictionary<string, object> { { "message", message }, { "user", _app.Profile }, { "supportsTickets", true }, { "context", Support.Context() } };
             if (_conversationId != null) body["conversationId"] = _conversationId;
             App.Run(ChatUi.Post(ChatUi.Ai + "/v2/caddie/chat", body, (status, text) =>
             {
@@ -781,6 +834,16 @@ namespace PuttrApp
                     sent.Delivered();
                     _conversationId = J.Str(answer, "conversationId", _conversationId);
                     _thread.Theirs(J.Str(answer, "answer"), DateTime.Now);
+                    // Handed off: the same conversation carries on with a person, in its own thread (which already
+                    // holds everything said here). This screen gives its place to it.
+                    string ticket = J.Str(answer, "ticketId");
+                    if (ticket.Length > 0)
+                    {
+                        Analytics.Track("caddie_handed_off");
+                        Support.Load();
+                        _thread.Blur();
+                        Root.schedule.Execute(() => { if (_app.Front == this) _app.Replace(new SupportThreadScreen(_app, ticket)); }).ExecuteLater(1200);
+                    }
                 }
                 else { Perf.Note("caddie chat failed: " + status + " " + (text ?? "").Substring(0, Mathf.Min(200, (text ?? "").Length))); sent.Failed(() => Ask(message, sent)); }
                 _sending = false;

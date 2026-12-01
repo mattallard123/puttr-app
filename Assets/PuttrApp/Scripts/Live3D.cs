@@ -44,6 +44,9 @@ namespace PuttrApp
         /// <summary>Added to the scene's yaw by a horizontal drag (radians). Read it in Tick.</summary>
         public float Yaw;
         public bool Draggable;
+        /// <summary>Drawn while a game is being played too (a Versus match's clip card, over the game). Every other 3D
+        /// view rests then: its page is under the game.</summary>
+        public bool InGame;
 
         Action<Stage> _build;
         Stage _stage;
@@ -123,7 +126,7 @@ namespace PuttrApp
 
         bool Visible()
         {
-            if (panel == null || Perf.InGame) return false;
+            if (panel == null || (Perf.InGame && !InGame)) return false;
             for (VisualElement e = this; e != null; e = e.parent)
             {
                 IResolvedStyle s = e.resolvedStyle;

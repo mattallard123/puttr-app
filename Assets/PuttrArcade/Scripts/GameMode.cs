@@ -112,6 +112,10 @@ namespace PuttrArcade
         /// <summary>Left (-1) or right (+1) while the game waits for a putt: arrow keys, the remote, or a swipe.</summary>
         public virtual void Nudge(int direction) { }
 
+        /// <summary>puttr-app-2: the name of the camera in use, for a game that has more than one (Mini Golf: Broadcast, Tee,
+        /// Top). The HUD shows it on a pill; a tap on the pill is a Nudge to the right. Null: no pill.</summary>
+        public virtual string ViewName => null;
+
         /// <summary>What the place sounds like.</summary>
         public virtual GameAudio.Scene Sound => GameAudio.Scene.Table;
         // puttr-app-2: the game's own sounds for the arcade to play (each falls back to the place's, or the arcade's, until
@@ -201,8 +205,9 @@ namespace PuttrArcade
         {
             int level = Arcade != null ? Mathf.Clamp(Arcade.Level, Arcade.Easy, Arcade.Hard) : Arcade.Easy;
             DealRange(level, out int nearest, out int furthest);
-            DealtFeetNow = _teeDice.Next(nearest, furthest + 1);
-            DealtTee = _teeDice.Next(1, 4);
+            System.Random dice = PuttrArcade.Arcade.Deal(_teeDice);
+            DealtFeetNow = dice.Next(nearest, furthest + 1);
+            DealtTee = dice.Next(1, 4);
             ShowTeeSign();
             if (aloud && Arcade != null) Arcade.Audio.Voice(VoicePrefix + "_distance_" + DealtFeetNow + "_feet", VoicePrefix + "_tee_" + DealtTeeWord[DealtTee - 1]);
         }

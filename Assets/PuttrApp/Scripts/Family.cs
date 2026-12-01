@@ -415,8 +415,8 @@ namespace PuttrApp
                 _name.Face(Ui.Medium).Margin(12),
                 Ui.Caps("Putts", "caps caps-green").Margin(4), Pick(new[] { "Right-handed", "Left-handed" }, 0, i => _left = i == 1).Margin(8),
                 Ui.Caps("Who is this for?", "caps caps-green").Margin(16), Pick(new[] { "A kid, under 13", "Teen or adult" }, 1, PickWho).Margin(8),
-                _kidNote.Margin(8),
-                go.Margin(16)));
+                _kidNote.Margin(8)));
+            Page.Foot(app, body, go);
         }
 
         // The two-way choice, with the chosen side lit as it is tapped (FreePuttScreen.Choice draws it once and leaves it).
@@ -515,7 +515,7 @@ namespace PuttrApp
                 colours.Add(swatch);
             }
             _body.Add(Ui.Box("pad", Ui.Caps("Color", "caps caps-green").Margin(8), colours.Margin(8)));
-            _body.Add(Ui.Box("pad", Ui.Button(_setup ? "That's me!" : "Done", Done)).Margin(16));
+            Page.Foot(_app, _body, Ui.Button(_setup ? "That's me!" : "Done", Done));
         }
 
         void Save() => App.Run(Api.Post("/family/update/" + J.Str(_player, "userId"), new Dictionary<string, object> { { "animal", _animal }, { "color", _colour } }, null, _ => _app.Toast("Couldn't save that.")));

@@ -81,7 +81,8 @@ namespace PuttrApp
             RenderTexture _texture;
             VisualElement _spinner;
             int _seg = -1, _current;
-            float? _pending;
+            float? _pending, _want;
+            int _wantTries;
             bool _closed, _seeking, _ended, _shown;
             long _seekFrame;
             float _seekSince;
@@ -204,14 +205,22 @@ namespace PuttrApp
 
             void Seek(float seconds)
             {
-                if (_video.canSetTime && Mathf.Abs((float)_video.time - seconds) > 0.05f)
-                {
-                    _seeking = true;
-                    _seekFrame = _video.frame;
-                    _seekSince = Time.realtimeSinceStartup;
-                    _video.time = seconds;
-                }
+                // Where the video must be once it plays. A jump asked for the moment a video is prepared can be
+                // dropped (it then plays from its start, not from the putt), so Tick checks it landed and asks again.
+                _want = seconds;
+                _wantTries = 0;
+                _seekSince = Time.realtimeSinceStartup;
+                Jump(seconds);
                 _video.Play();
+            }
+
+            void Jump(float seconds)
+            {
+                if (!_video.canSetTime || Mathf.Abs((float)_video.time - seconds) <= 0.05f) return;
+                _seeking = true;
+                _seekFrame = _video.frame;
+                _seekSince = Time.realtimeSinceStartup;
+                _video.time = seconds;
             }
 
             void Prepared(VideoPlayer p)
@@ -244,6 +253,14 @@ namespace PuttrApp
                 if (_video.isPlaying) Perf.Wake(1f);
                 // A seek that never reports back (some streams) stops counting as one after 4 s.
                 if (_seeking && Time.realtimeSinceStartup - _seekSince > 4f) _seeking = false;
+                // Did the jump land? Playing from somewhere else (the start of the video, most often): ask again, a few times.
+                if (_want != null && !_seeking && _video.isPrepared && _video.isPlaying && Time.realtimeSinceStartup - _seekSince > 0.25f)
+                {
+                    float off = (float)_video.time - _want.Value;
+                    if ((off > -0.75f && off < 3f) || _wantTries >= 4) _want = null;
+                    else { _wantTries++; _seekSince = Time.realtimeSinceStartup; Jump(_want.Value); }
+                }
+                if (_want != null) return;
                 // The loader stays until a frame from the new place is drawn, so nothing stale or grey shows.
                 if (_spinner != null && _video.isPlaying && !_seeking && _video.frame >= 1 && _video.frame != _seekFrame)
                 {

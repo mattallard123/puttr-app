@@ -30,20 +30,21 @@ body.header h1{font-size:3.3vw}
 .tag{font-weight:700;font-size:1.05vw;letter-spacing:.3em;text-transform:uppercase;color:rgba(255,255,255,.88)}
 body.header .lock img{height:2.2vw} body.header .lock b{font-size:1.35vw}
 
-/* Search results: the games as a lit film strip through the middle, outer frames fading off. */
-body.search #strip{display:none}
-body.search #bg{position:absolute;inset:-5%;background-size:cover;background-position:center;filter:blur(2.4vw) brightness(.32) saturate(1.4)}
-body.search #shade{background:radial-gradient(70% 55% at 50% 52%,rgba(5,7,10,0),rgba(5,7,10,.7))}
-body.search #safe{left:21.77vw;top:29.88vh;width:56.46vw;height:40.23vh;gap:2.6vh}
-body.search h1{font-size:3.3vw}
-body.search .lock img{height:1.9vw} body.search .lock b{font-size:1.15vw}
-#reel{position:absolute;left:50%;top:var(--ry);transform:translateX(-50%);display:flex;gap:1.4vw;align-items:center}
-#reel div{width:var(--tw);aspect-ratio:16/9;border-radius:.9vw;background-size:cover;background-position:center;
-  border:.14vw solid rgba(255,255,255,.25);box-shadow:0 1.2vw 3vw rgba(0,0,0,.7)}
-#reel div.mid{width:calc(var(--tw)*1.18);border-color:rgba(122,212,70,.9);box-shadow:0 0 4vw rgba(122,212,70,.45),0 1.2vw 3vw rgba(0,0,0,.8)}
-#reel p{font-weight:700;font-size:1vw;letter-spacing:.28em;text-transform:uppercase;text-align:center;margin-top:1.1vh;color:rgba(255,255,255,.85)}
+/* Search results: the card is shown whole and small on a phone (about 390 pt wide). The real product photo fills the
+   right half, the headline sits large on solid black on the left, both inside the safe area. No blur, dimming or glow. */
+body.search #strip,body.search #shade,body.header #photo,body.header #wedge{display:none}
+#photo{position:absolute;left:50vw;top:0;width:50vw;height:100vh;background-size:cover;background-position:50% 67%}
+#wedge{position:absolute;left:-12vw;top:-2vh;width:71vw;height:104vh;background:#0a0c0d;transform:skewX(-9deg);border-right:.5vw solid #2d8c3c;overflow:hidden;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(5,1fr);gap:.35vw}
+#wedge span{overflow:hidden;display:flex}
+#wedge span div{flex:1;background-size:cover;background-position:center;transform:skewX(9deg) scale(1.24)}
+#slab{background:#0a0c0d;transform:skewX(-9deg);margin-left:-1.6vw;padding:2.6vh 1vw 3vh 2.2vw;display:flex;flex-direction:column;align-items:flex-start;gap:2.4vh}
+#slab .lock{transform:skewX(9deg)}
+body.search #safe{left:21.77vw;top:29.88vh;width:56.46vw;height:40.23vh;align-items:flex-start;text-align:left;gap:3vh}
+body.search h1{font-size:4.6vw;text-shadow:none;line-height:.92;transform:none}
+body.search h1 em{display:block;font-size:5.3vw;margin-top:.6vh}
+body.search .lock img{height:2.9vw}
 </style></head><body>
-<div id="bg"></div><div id="strip"></div><div id="shade"></div><div id="reel"></div>
+<div id="strip"></div><div id="shade"></div><div id="photo"></div><div id="wedge"></div>
 <div id="safe"></div>
 <script>
 const q=new URLSearchParams(location.search), c=q.get('c')||'header';
@@ -52,13 +53,10 @@ const imgs=(q.get('imgs')||'').split('|').filter(Boolean), names=(q.get('names')
 const lock='<div class="lock"><img src="../screenshots/LogoHeader.png"></div>';
 if(c==='header'){
   strip.innerHTML=imgs.map(u=>`<span><div style="background-image:url('${u}');${u.includes('/x-pqs')?'background-size:auto 66%;background-position:16% 46%;background-repeat:no-repeat;background-color:#101214':''}"></div></span>`).join('');
-  safe.innerHTML=lock+'<h1>The ultimate<br><em>putting experience</em></h1><div class="stripes"><i></i><i></i><i></i></div><p class="tag">AI coaching &nbsp;·&nbsp; Stats &nbsp;·&nbsp; 40+ games</p>';
+  safe.innerHTML=lock+'<h1>The ultimate<br><em>putting experience</em></h1><div class="stripes"><i></i><i></i><i></i></div><p class="tag">AI coaching &nbsp;·&nbsp; Stats &nbsp;·&nbsp; Games &nbsp;·&nbsp; Tracks</p>';
 }else{
-  bg.style.backgroundImage=`url('${imgs[Math.floor(imgs.length/2)]}')`;
-  // Five frames: the middle three sit inside the safe area, the outer two run off into the dark.
-  document.body.style.setProperty('--tw','15.6vw');document.body.style.setProperty('--ry','49vh');
-  reel.innerHTML=imgs.map((u,i)=>`<section style="opacity:${i===0||i===imgs.length-1?.35:1}"><div class="${i===Math.floor(imgs.length/2)?'mid':''}" style="background-image:url('${u}')"></div><p>${names[i]||''}</p></section>`).join('');
-  safe.style.justifyContent='flex-start';
-  safe.innerHTML=lock+'<h1>Coaching. Stats. <em>40+ games.</em></h1>';
+  photo.style.backgroundImage=`url('${imgs[0]}')`;
+  wedge.innerHTML=imgs.slice(1).map(u=>`<span><div style="background-image:url('${u}')"></div></span>`).join('');
+  safe.innerHTML='<div id="slab">'+lock+'<h1>The ultimate<em>putting<br>experience</em></h1></div>';
 }
 </script></body></html>

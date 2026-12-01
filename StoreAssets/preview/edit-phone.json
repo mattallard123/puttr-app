@@ -21,8 +21,8 @@
    "portrait_scale": 1.08
   },
   "games": {
-   "h": "40+ <em>games</em>",
-   "k": "On your mat",
+   "h": "Play <em>games</em>",
+   "k": "With your putter",
    "size": 12,
    "portrait_scale": 1.75
   },
@@ -43,9 +43,9 @@
    "portrait_scale": 1.0
   },
   "end": {
-   "c": "end",
+   "c": "end,endstore",
    "h": "The ultimate <em>putting experience</em>",
-   "sub": "AI coaching \u00b7 Stats \u00b7 40+ games",
+   "sub": "AI coaching \u00b7 Stats \u00b7 Games \u00b7 Tracks",
    "size": 9.5,
    "portrait_scale": 1.45
   },

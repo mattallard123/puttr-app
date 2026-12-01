@@ -184,7 +184,7 @@ namespace PuttrApp
         public static VisualElement SwitchRow()
         {
             VisualElement row = Rows.Row("Microphone", "Commentary", null, Rows.Switch(On, on => On = on));
-            row.style.borderBottomWidth = 0;
+            row.AddToClassList("set-row-last");   // a class, not an inline width: the TV focus ring is this border
             VisualElement card = Ui.Box("glass set-card", row);
             card.style.marginTop = 14;
             return card;
@@ -388,7 +388,7 @@ namespace PuttrApp
                         if (s.V.Made)
                         {
                             // Lab.js: the entry against the tee's own line, in whole degrees off its center.
-                            double perfect = AppPutt.JsRound(System.Math.Atan(AppPutt.TeeEntry(s.Feet, s.Tee) / (s.Feet * 12.0)) * (180 / System.Math.PI));
+                            double perfect = s.Feet > 0 ? AppPutt.TeeEntry(s.Feet, s.Tee) : 0;
                             double off = System.Math.Abs(perfect - s.V.Entry);
                             Sentence("pace was " + pace + " and entry was " + off.ToString("0.#", CultureInfo.InvariantCulture) + " degrees off center");
                         }
