@@ -365,7 +365,7 @@ namespace PuttrApp
             // stage:1-4: a Greenlands stage straight in, whether or not it is open yet.
             if (page.StartsWith("stage:")) { GreenStage stage = Greenlands.ByCode(page.Substring(6).ToUpperInvariant()); if (stage != null) { if (!Fixtures.On) yield return GreenProgress.Load(Greenlands.WorldOf(stage), null);   // the API's level ids, so the stars are saved as they are from the map
                     Games.PlayRule(Greenlands.Row, new StageGame(stage)); } yield break; }
-            if (page.StartsWith("play:") || page.StartsWith("start:") || page.StartsWith("vs:") || page.StartsWith("versus:"))
+            if (page.StartsWith("play:") || page.StartsWith("start:") || page.StartsWith("vs:") || page.StartsWith("versus:") || page.StartsWith("random:"))
             {
                 string type = page.Substring(page.IndexOf(':') + 1).ToUpperInvariant();
                 // start:TYPE:n: n Players (1 to 4), for an arcade game that needs more than one (Tug of War's two teams).
@@ -388,6 +388,8 @@ namespace PuttrApp
                 RuleGame rules = RuleCatalog.Make(row);
                 // versus:TYPE: the game straight in as the answer to the fixture's Versus match (the score bug, the shared deal).
                 if (page.StartsWith("versus:")) { Games.PlayVersusNow(row, rules, VersusTurn.From(Fixtures.For("/versus/502"), Auth.Uid)); yield break; }
+                // random:TYPE: the game straight in against the fixture's random opponent (RandomMatch.cs).
+                if (page.StartsWith("random:")) { Games.PlayRandom(row, RandomMatch.Turn(row, Fixtures.For("/random/draw/102"))); yield break; }
                 if (rules != null && page.StartsWith("start:")) { Games.PlayRule(row, rules); yield break; }
                 // An arcade game straight in, with made-up Players (store captures run these with -puttrDemo).
                 if (rules == null && page.StartsWith("start:") && GameBridge.ArcadeGames.ContainsValue(type))
@@ -470,7 +472,10 @@ namespace PuttrApp
                 case "tracksplay": App.Run(TracksDemo()); break;
                 case "onfire": Push(new GameScreen(this, J.Parse("{\"id\":101,\"title\":\"On Fire\",\"gameType\":\"ARCADESTREAK\",\"description\":\"How many putts can you make in a row?\",\"multiPlayer\":0}"))); break;
                 case "leaderboard": Push(new GameLeaderboardScreen(this, "102", "Center Cut")); break;
-                case "ghost": Push(new GhostOpponentScreen(this, J.Parse("{\"id\":102,\"title\":\"Center Cut\",\"gameType\":\"CENTERCUT\",\"isOnline\":1}"))); break;
+                case "random": Push(new RandomHomeScreen(this)); break;
+                case "randommatch": Push(new RandomMatchScreen(this, J.List(Fixtures.For("/games/ALL")).Find(g => J.Str(g, "id") == "102") ?? J.Parse("{\"id\":102,\"title\":\"Center Cut\",\"gameType\":\"CENTERCUT\",\"putts\":10}"))); break;
+                case "randomback": RandomMatch.OpenBack(this, "102", 9001, J.List(J.Get(Fixtures.For("/random/home"), "playBack"))[0]); break;
+                case "randomnone": Push(new RandomMatchScreen(this, J.Parse("{\"id\":0,\"title\":\"Putt-ball\",\"gameType\":\"PUTTBALL\",\"putts\":9}"))); break;
                 case "clubpay": Push(new ClubScreen(this, null)); break;
                 case "admin": for (float until = Time.realtimeSinceStartup + 8f; !Adm.IsAdmin(Profile) && Time.realtimeSinceStartup < until;) yield return null; ShowTabs("admin"); break;
                 case "adminuser": Push(new AdminUserScreen(this, "a")); break;

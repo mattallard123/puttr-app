@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Puttr 2: Random opponent</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,700;1,700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --base:rgb(10,12,13); --surface:rgb(21,24,27); --surface2:rgb(34,38,42); --surface3:rgb(48,53,58);
+    --line:rgb(38,42,46); --text:#fff; --soft:rgb(196,201,205); --t2:rgb(139,147,153);
+    --brand:rgb(45,140,60); --bright:rgb(122,212,70); --amber:rgb(255,179,0); --red:rgb(255,82,82); --blue:rgb(86,135,255); --gold:rgb(255,214,10);
+    --mat:rgb(24,74,40); --mat2:rgb(30,90,48);
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#050607;color:var(--text);font-family:'Montserrat',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;padding:32px 16px 80px}
+  svg{display:block}
+  .page{max-width:1240px;margin:0 auto}
+  .page>h1{font-size:28px;font-weight:700;font-style:italic;text-transform:uppercase}
+  .page>p{font-size:14px;color:var(--soft);line-height:1.65;max-width:780px;margin-top:10px}
+  .group{margin-top:56px}
+  .group>h2{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+  .group>h2::before{content:"/ ";color:var(--bright)}
+  .group>p{font-size:13px;color:var(--t2);line-height:1.6;max-width:760px;margin-top:8px}
+  .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:24px}
+  .fact{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:16px}
+  .fact h3{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--bright)}
+  .fact b{display:block;font-size:15px;font-weight:700;margin-top:8px;line-height:1.35}
+  .fact p{font-size:12.5px;color:var(--soft);line-height:1.6;margin-top:8px}
+  .flow{display:flex;flex-wrap:wrap;gap:40px 28px;margin-top:24px;align-items:flex-start}
+  .step{display:flex;flex-direction:column;align-items:flex-start}
+  .cap{width:300px;margin-top:14px}
+  .step.w .cap{width:460px;max-width:100%}
+  .cap b{display:block;font-size:13px;font-weight:700}
+  .cap b i{font-style:normal;color:var(--bright);margin-right:6px}
+  .cap span{display:block;font-size:12.5px;color:var(--t2);line-height:1.55;margin-top:5px}
+
+  .phone{width:300px;height:620px;background:var(--base);border:1px solid rgb(60,64,68);border-radius:30px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+  .land{width:460px;max-width:100%;aspect-ratio:460/212;background:var(--base);border:1px solid rgb(60,64,68);border-radius:24px;overflow:hidden;display:flex;position:relative}
+  .tv{width:460px;max-width:100%;aspect-ratio:16/9;background:var(--base);border:1px solid rgb(60,64,68);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+  .sb{flex:0 0 auto;display:flex;justify-content:space-between;padding:10px 22px 4px;font-size:11px;font-weight:700}
+  .hd{flex:0 0 auto;height:44px;display:flex;align-items:center;gap:10px;padding:0 16px}
+  .hd .ib{width:36px;height:36px;background:var(--surface);border-radius:4px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .hd .ib svg{width:20px;height:20px}
+  .hd .t{font-size:20px;font-weight:700;font-style:italic;text-transform:uppercase;flex:1;white-space:nowrap}
+  .body{flex:1;overflow:hidden;padding:8px 16px 0;display:flex;flex-direction:column}
+  .sec{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin:16px 0 8px;display:flex}
+  .sec:first-child{margin-top:0}
+  .sec::before{content:"/";color:var(--bright);margin-right:6px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:14px}
+  .rows{background:var(--surface);border:1px solid var(--line);border-radius:4px}
+  .row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .row .g{flex:1;min-width:0}
+  .row b{display:block;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row small{display:block;font-size:11px;color:var(--t2);font-weight:500;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .v{font-size:11px;color:var(--t2);font-weight:700;white-space:nowrap}
+  .av{width:32px;height:32px;border-radius:4px;background:var(--brand);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:0 0 auto}
+  .av.b{background:var(--blue)} .av.gr{background:var(--surface3)}
+  .av.xl{width:64px;height:64px;font-size:24px}
+  .pill{font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;border-radius:4px;padding:3px 6px;white-space:nowrap}
+  .pill.a{background:var(--amber);color:#000} .pill.w{background:#fff;color:#000} .pill.n{border:1px solid var(--line);color:var(--t2)}
+  .btn{height:46px;background:var(--brand);color:#fff;font-size:14px;font-weight:700;font-style:italic;text-transform:uppercase;display:flex;align-items:center;justify-content:center;clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);margin-top:12px}
+  .btn.s{background:var(--surface2);height:40px;font-size:12.5px;margin-top:8px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .p{font-size:12.5px;color:var(--soft);line-height:1.55;font-weight:500}
+  .caps{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--t2)}
+  .caps.g{color:var(--bright)} .caps.a{color:var(--amber)} .caps.bl{color:var(--blue)} .caps.w{color:#fff}
+  .foot{flex:0 0 auto;border-top:1px solid var(--line);padding:0 16px 18px}
+  .tabs{display:flex;gap:16px;padding:6px 16px 10px;font-size:12px;font-weight:700;font-style:italic;text-transform:uppercase;color:var(--t2);white-space:nowrap;overflow:hidden;flex:0 0 auto}
+  .tabs .on{color:#fff;border-bottom:2px solid var(--bright);padding-bottom:4px}
+  .choice{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:3px;gap:3px;flex:0 0 auto}
+  .choice div{height:32px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--t2);border-radius:4px}
+  .choice .on{background:#fff;color:#000}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{height:26px;padding:0 9px;border:1px solid var(--line);border-radius:4px;display:flex;align-items:center;font-size:9.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .tile{background:var(--surface);border:1px solid var(--line);border-radius:4px;overflow:hidden}
+  .tile .art{height:62px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--line)}
+  .tile .tx{padding:8px 9px 9px}
+  .tile b{display:block;font-size:12px;font-weight:700;font-style:italic;text-transform:uppercase}
+  .tile small{display:block;font-size:8.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--t2);margin-top:4px}
+  .vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:8px;text-align:center;padding:18px 10px 16px}
+  .vs .who{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .vs .who b{font-size:13px;font-weight:700}
+  .vs .mid{font-size:20px;font-weight:700;font-style:italic;color:var(--t2);padding-top:20px}
+  .strip{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-top:1px solid var(--line)}
+  .strip div{padding:10px 4px;text-align:center;border-right:1px solid var(--line)}
+  .strip div:last-child{border-right:0}
+  .strip b{display:block;font-size:15px;font-weight:700}
+  .strip span{display:block;font-size:8.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--t2);margin-top:4px}
+  .big{font-size:44px;font-weight:700;line-height:1}
+  .flag{outline:2px solid var(--amber);outline-offset:2px}
+  .tagline{font-size:10.5px;color:var(--amber);font-weight:700;margin-top:8px;line-height:1.4}
+  .lock{background:#101418;flex:1;display:flex;flex-direction:column;align-items:center;padding-top:60px}
+  .lock .clock{font-size:64px;font-weight:700;line-height:1}
+  .lock .date{font-size:13px;font-weight:500;color:var(--soft);margin-bottom:60px}
+  .push{width:272px;background:rgb(40,44,49);border-radius:16px;padding:11px 12px;display:flex;gap:10px}
+  .push .ic{width:34px;height:34px;border-radius:8px;background:#000;display:flex;align-items:center;justify-content:center;flex:0 0 auto;font-size:9px;font-weight:700;font-style:italic}
+  .push b{font-size:12.5px;font-weight:700;display:flex;justify-content:space-between}
+  .push b span{font-weight:500;color:var(--t2);font-size:11px}
+  .push p{font-size:12px;color:var(--soft);line-height:1.4;margin-top:2px;font-weight:500}
+  .bug{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--surface)}
+  .bug div{padding:5px 10px;display:flex;gap:8px;align-items:center;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+  .bug div+div{border-left:1px solid var(--line)}
+  .bug b{font-size:15px;letter-spacing:0}
+  .sw{width:38px;height:22px;border-radius:11px;background:var(--brand);position:relative;flex:0 0 auto}
+  .sw::after{content:"";position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff}
+  table{border-collapse:collapse;width:100%;margin-top:20px;font-size:12.5px;line-height:1.55}
+  th{text-align:left;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--t2);padding:10px 12px;border-bottom:1px solid var(--line)}
+  td{padding:12px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--soft)}
+  td:first-child{color:#fff;font-weight:700;white-space:nowrap}
+  td.new{color:#fff}
+  .tw{overflow-x:auto}
+  ol.plain{margin:16px 0 0 18px;font-size:13px;color:var(--soft);line-height:1.7;max-width:780px}
+  ol.plain b{color:#fff}
+</style>
+
+<div class="page">
+  <h1>Random opponent</h1>
+  <p>A Player asked where "play a random opponent" went. It was not removed: Puttr 2 has it, but only as a grey button low on some game pages, and nowhere on the Online tab where a Player looks for it. This page shows what the old app did, what Puttr 2 does today, and a proposal that puts it where Players expect it and fixes what was weak about it.</p>
+
+  <div class="facts">
+    <div class="fact"><h3>Old app</h3><b>Never a live match. A replay of someone's old round.</b><p>Compete &gt; Play online &gt; "Random" picked a Player who had finished the same game, spun through faces like a slot machine, then replayed one of their saved rounds against you putt by putt. Free for everyone. The other Player never knew.</p></div>
+    <div class="fact"><h3>Puttr 2 today</h3><b>Same thing, ported, then buried.</b><p>"Play a random player" is a secondary button on the game page, shown only for games flagged online. Play &gt; Online offers Versus and Live only, both friends only and Club only. A standalone "Random opponent" page exists in code but nothing links to it.</p></div>
+    <div class="fact"><h3>Proposal</h3><b>Give it a front door, be honest about what it is, and make it a loop.</b><p>A "Random" choice on Play &gt; Online. A matchup page that says whose round you are playing and when they played it. A fair opponent by handicap. And a push to the Player you beat, so they can play you back.</p></div>
+  </div>
+
+  <div class="group">
+    <h2>Where it is today</h2>
+    <p>Why the Player could not find it. The amber outline marks the only way in.</p>
+    <div class="flow" id="today"></div>
+  </div>
+
+  <div class="group">
+    <h2>Proposed flow</h2>
+    <p>Everything here reuses pieces that exist: the Online tab's switch, game tiles, the Versus matchup page and score bug, the other Player's blue ball on your mat, and the one game over page. Nothing is filmed, so it also works on a TV.</p>
+    <div class="flow" id="flow"></div>
+  </div>
+
+  <div class="group">
+    <h2>The Player who was played</h2>
+    <p>The old app never told them. Telling them is what turns a one-off replay into a reason to open the app.</p>
+    <div class="flow" id="loop"></div>
+  </div>
+
+  <div class="group">
+    <h2>Edges</h2>
+    <div class="flow" id="edges"></div>
+  </div>
+
+  <div class="group">
+    <h2>What changes underneath</h2>
+    <div class="tw"><table>
+      <tr><th></th><th>Old app and Puttr 2 today</th><th>Proposed</th></tr>
+      <tr><td>Way in</td><td>One grey button on the game page</td><td class="new">Play &gt; Online &gt; Random, the game page button (kept, same wording), and Home's "play back" card</td></tr>
+      <tr><td>Who you draw</td><td>The first 100 Players who ever finished the game, picked at random. Handicap is shown but not used. Can include Kid profiles and deleted accounts.</td><td class="new">Rounds from the last 90 days, nearest handicap first, widening until there are at least 10 to shuffle. Never yourself, a Kid or junior profile, a Player you blocked, or a Player who switched it off.</td></tr>
+      <tr><td>Which round</td><td>Any finished round of theirs, including copies from local multiplayer games where the putts can belong to someone else</td><td class="new">Only rounds they played alone with every putt saved</td></tr>
+      <tr><td>Which games</td><td>Games flagged <code>isOnline</code> in the database</td><td class="new">The same list Versus uses: any game that ends in a score made alone, higher wins. One rule instead of two.</td></tr>
+      <tr><td>What it says</td><td>"Finding opponents…", "we'll match you", as if someone is waiting</td><td class="new">"You play Sam's round from 28 Nov." Plain about being a saved round.</td></tr>
+      <tr><td>The other Player</td><td>Never told</td><td class="new">One push when they are beaten, at most one a day, with a switch in Settings. A lost-to result is not pushed.</td></tr>
+      <tr><td>The record</td><td>Nothing kept beyond your own game</td><td class="new">One small row per match (who, whose round, both scores) so play backs and a win/loss count are possible</td></tr>
+      <tr><td>API</td><td>Two endpoints with no sign-in check, SQL built from the URL, a crash when a Player has no round</td><td class="new">One signed-in endpoint that returns the opponent and their round together, so there is no second call to fail</td></tr>
+      <tr><td>Membership</td><td>Free for everyone</td><td class="new">Stays free. It is the one online mode a new owner can try, and the result page is where Versus (Club) gets offered.</td></tr>
+    </table></div>
+  </div>
+
+  <div class="group">
+    <h2>What I would not build: live matchmaking</h2>
+    <p>A real queue ("searching for a Player who is on their mat right now") needs enough Players online at the same minute, in the same game, to fill it. Most of the day it would show an empty waiting room, which is worse than no feature. A saved round always has an opponent and takes no waiting. If Live with strangers is wanted later, the better first step is an "open to anyone" switch on a Live game, which the API half supports already.</p>
+  </div>
+
+  <div class="group">
+    <h2>For Matt to decide</h2>
+    <ol class="plain">
+      <li><b>Free or Club?</b> I recommend free, as it was, with Versus as the upsell from the result page.</li>
+      <li><b>Push the Player who was beaten?</b> I recommend yes, one a day at most, switch in Settings, on by default.</li>
+      <li><b>Which games?</b> I recommend the Versus list. I could not see which games are flagged online in the live database, so today's list may be shorter than Players expect.</li>
+      <li><b>Show it on TV?</b> I recommend yes. The Online tab is hidden on TV only because Versus and Live need a camera. Random does not.</li>
+    </ol>
+  </div>
+
+  <div class="group">
+    <h2>Build order</h2>
+    <ol class="plain">
+      <li><b>Front door.</b> Random on Play &gt; Online with the game tiles, and the matchup page in place of the inline shuffle. App only, works against today's API. Small.</li>
+      <li><b>Fair draw.</b> The new signed-in endpoint: handicap, recent rounds, exclusions, solo rounds only.</li>
+      <li><b>The loop.</b> Match row, the push, play back, the Settings switch, the Home card.</li>
+    </ol>
+  </div>
+</div>
+
+<script>
+const P={back:'<path d="M15 5l-7 7 7 7"/>',trophy:'<path d="M7 4h10v5a5 5 0 01-10 0zM4 5h3M17 5h3M12 14v4M8 20h8"/>',bell:'<path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 20h4"/>'};
+const ic=(n,col='#fff')=>`<svg viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
+const hd=(t,right='')=>`<div class="hd"><div class="ib">${ic('back')}</div><div class="t">${t}</div>${right}</div>`;
+const tabhd=t=>`<div class="hd"><div class="t">${t}</div><div class="ib">${ic('bell')}</div></div>`;
+const phone=inner=>`<div class="phone"><div class="sb"><span>9:41</span><span>5G</span></div>${inner}</div>`;
+const step=(n,title,text,frame,wide)=>`<div class="step${wide?' w':''}">${frame}<div class="cap"><b><i>${n}</i>${title}</b><span>${text}</span></div></div>`;
+const playtabs=`<div class="tabs"><span>Local</span><span class="on">Online</span><span>Tracks</span><span>Quests</span><span>Tournaments</span></div>`;
+const art=(c)=>`<div class="art" style="background:${c}"><svg width="70" height="34" viewBox="0 0 70 34"><rect x="1" y="9" width="68" height="16" rx="2" fill="rgb(30,90,48)" stroke="rgb(60,64,68)"/><circle cx="58" cy="17" r="4" fill="#000"/><circle cx="14" cy="17" r="2.5" fill="#fff"/></svg></div>`;
+const tile=(t,n)=>`<div class="tile">${art('rgb(16,19,21)')}<div class="tx"><b>${t}</b><small>${n} Players</small></div></div>`;
+const mat=(h,extra='')=>`<svg width="100%" height="${h}" viewBox="0 0 400 ${h}" preserveAspectRatio="xMidYMid meet"><rect x="20" y="${h/2-34}" width="360" height="68" rx="3" fill="rgb(30,90,48)"/><circle cx="340" cy="${h/2}" r="11" fill="#000"/>${extra}</svg>`;
+
+document.getElementById('today').innerHTML=[
+step('A','Play > Online','Two choices, Versus and Live. Both start from the Players you follow and both need Puttr Club. A Player with no friends on Puttr has nothing to do here.',
+ phone(tabhd('Play')+playtabs+`<div class="body"><div class="choice"><div class="on">Versus</div><div>Live</div></div>
+  <div class="sec" style="margin-top:16px">Rivals</div><div class="rows"><div class="row"><div class="av gr">+</div><div class="g"><b>Challenge a Player</b><small>Pick a friend and a game</small></div></div></div>
+  <div class="sec">In play</div><div class="card"><div class="p" style="color:var(--t2)">No matches yet.</div></div></div>`)),
+step('B','The game page','The only way in: a secondary button under "Challenge a friend", and only on games flagged online. Tapping it opens the shuffle in place, under the fold.',
+ phone(hd('Center Cut',`<div class="ib">${ic('trophy')}</div>`)+`<div class="body"><div class="chips"><div class="chip">18 putts</div><div class="chip">3 to 11 ft</div><div class="chip">1 to 4 Players</div></div>
+  <div class="card" style="margin-top:12px"><div class="caps">Your best</div><div class="big" style="font-size:28px;margin-top:6px">31.20</div></div>
+  <div class="sec">Players</div><div class="rows"><div class="row"><div class="av">M</div><div class="g"><b>Matt</b><small>Level 3</small></div></div><div class="row"><div class="av gr">+</div><div class="g"><b>Add player</b></div></div></div>
+  <div class="btn s" style="margin-top:16px">Challenge a friend</div><div class="btn s flag">Play a random player</div><div class="tagline">The only way in today</div></div>
+  <div class="foot"><div class="btn">Play</div></div>`))
+].join('');
+
+document.getElementById('flow').innerHTML=[
+step('1','Play > Online > Random','A third choice on the switch, first in the row because it is the one anyone can use. Pick a game; each tile says how many Players have a round to play against. A "Play back" block sits on top when someone has beaten one of your rounds. No main button: the tiles are the action.',
+ phone(tabhd('Play')+playtabs+`<div class="body"><div class="choice"><div class="on">Random</div><div>Versus</div><div>Live</div></div>
+  <div class="sec" style="margin-top:16px">Play back</div>
+  <div class="rows"><div class="row"><div class="av b">D</div><div class="g"><b>Dana R. beat your round</b><small>Center Cut · 31.40 to 27.85</small></div><div class="v" style="color:var(--bright)">PLAY</div></div></div>
+  <div class="sec">Pick a game</div>
+  <div class="tiles">${tile('Center Cut','214')}${tile('Tour Juice','188')}${tile('On Fire','131')}${tile('Speed Demon','96')}</div></div>`)),
+step('2','The matchup','Opens after a short shuffle (the slot-machine spin stays, it is fun). The same layout as a Versus matchup. It says plainly whose round this is and when it was played. Their score stays hidden and counts up putt by putt as you play. "New opponent" spins again.',
+ phone(hd('Center Cut')+`<div class="body">
+  <div class="card" style="padding:0"><div class="vs"><div class="who"><div class="av xl">M</div><b>You</b><span class="caps">4.2 HCP</span></div><div class="mid">VS</div><div class="who"><div class="av xl b">S</div><b>Sam K.</b><span class="caps">Austin, TX · 5.0 HCP</span></div></div>
+  <div class="strip"><div><b>18</b><span>Putts</span></div><div><b>28 Nov</b><span>Sam played</span></div><div><b>?</b><span>Sam's score</span></div></div></div>
+  <div class="p" style="margin-top:14px">You play Sam's round putt for putt: the same distances and tees, in the same order. Sam's ball shows in blue on your mat after each of your putts.</div></div>
+  <div class="foot"><div class="btn">Play</div><div class="btn s">New opponent</div></div>`)),
+step('3','In the game','The match score bug from Versus, and Sam\'s putt drawn in blue on your own mat after yours. No film, no waiting on anyone. Works the same on a tablet and a TV.',
+ `<div class="land"><div style="flex:1;display:flex;flex-direction:column;padding:10px 14px">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start"><div><div class="caps">Tee</div><div style="font-size:15px;font-weight:700;margin-top:3px">CENTER · 8 FT</div></div>
+  <div class="bug"><div>You <b>14.20</b></div><div style="color:var(--blue)">Sam K. <b style="color:#fff">12.65</b></div></div>
+  <div style="text-align:right"><div class="caps">Putt</div><div style="font-size:15px;font-weight:700;margin-top:3px">9 OF 18</div></div></div>
+  <div style="flex:1;display:flex;align-items:center">${mat(110,`<path d="M40 55 C150 50 260 52 338 55" stroke="#fff" stroke-width="2" fill="none"/><circle cx="338" cy="55" r="5" fill="#fff"/><path d="M40 55 C160 62 270 70 362 78" stroke="rgb(86,135,255)" stroke-width="2" fill="none" stroke-dasharray="5 4"/><circle cx="362" cy="78" r="5" fill="rgb(86,135,255)"/>`)}</div>
+  <div style="display:flex;justify-content:space-between"><span class="caps g">You · made · 1.85</span><span class="caps bl">Sam · missed right · 0.90</span></div></div></div>`,true),
+step('4','Game over','The one game over page every game ends on, with the match result as its top line. Play again draws a new opponent. "Challenge Sam to Versus" is the Club offer: a real match, on film, that Sam answers. Follow makes Sam a friend for next time.',
+ phone(hd('Center Cut')+`<div class="body">
+  <div class="card" style="padding:0"><div style="padding:16px 14px;text-align:center"><div class="caps g">You beat Sam K.</div>
+  <div style="display:flex;justify-content:center;align-items:baseline;gap:14px;margin-top:10px"><span class="big">31.40</span><span style="font-size:20px;font-weight:700;color:var(--blue)">27.85</span></div></div>
+  <div class="strip"><div><b style="color:var(--gold)">31.40</b><span>New best</span></div><div><b>12 / 18</b><span>Made</span></div><div><b>3 – 1</b><span>Vs random</span></div></div></div>
+  <div class="sec">Putts</div>
+  <div class="rows"><div class="row"><div class="g"><b>1 · Center · 6 ft</b></div><div class="v" style="color:#fff">1.90</div><div class="v" style="color:var(--blue)">1.75</div></div>
+  <div class="row"><div class="g"><b>2 · Left · 9 ft</b></div><div class="v" style="color:#fff">0.00</div><div class="v" style="color:var(--blue)">1.60</div></div>
+  <div class="row"><div class="g"><b>3 · Right · 4 ft</b></div><div class="v" style="color:#fff">2.00</div><div class="v" style="color:var(--blue)">1.95</div></div></div></div>
+  <div class="foot"><div class="btn">Play again</div><div class="btn s">Challenge Sam to Versus</div><div class="two"><div class="btn s">Follow Sam</div><div class="btn s">Exit</div></div></div>`))
+].join('');
+
+document.getElementById('loop').innerHTML=[
+step('5','A push when they are beaten','Sent to Sam once the round is saved. At most one a day; later ones wait in the Play back list. Nothing is sent when Sam\'s round wins.',
+ phone(`<div class="lock"><div class="clock">7:12</div><div class="date">Wednesday 2 December</div>
+  <div class="push"><div class="ic">P</div><div style="flex:1"><b>Puttr <span>now</span></b><p>Matt A. beat your Center Cut round, 31.40 to 27.85. Play them back.</p></div></div></div>`)),
+step('6','Play back','The push, the Home card and the Play back row all open this: the same matchup page, now against the round that beat theirs. Each play back can be answered again, so two strangers can trade rounds for as long as they like, with a running series.',
+ phone(hd('Center Cut')+`<div class="body">
+  <div class="card" style="padding:0"><div class="vs"><div class="who"><div class="av xl b">S</div><b>You</b><span class="caps">5.0 HCP</span></div><div class="mid">VS</div><div class="who"><div class="av xl">M</div><b>Matt A.</b><span class="caps">Denver, CO · 4.2 HCP</span></div></div>
+  <div class="strip"><div><b>0 – 1</b><span>Series</span></div><div><b>Today</b><span>Matt played</span></div><div><b>31.40</b><span>To beat</span></div></div></div>
+  <div class="p" style="margin-top:14px">Matt beat your round from 28 Nov. Play the round Matt just played and take it back.</div></div>
+  <div class="foot"><div class="btn">Play back</div></div>`)),
+step('7','The switch','Settings > Notifications. Off means no push and your rounds are left out of the draw, so nobody plays you without you knowing. Kid and junior profiles are always left out.',
+ phone(hd('Notifications')+`<div class="body"><div class="sec">Online</div>
+  <div class="rows"><div class="row"><div class="g"><b>Random opponents</b><small>Other Players can play your saved rounds</small></div><div class="sw"></div></div>
+  <div class="row"><div class="g"><b>Versus</b><small>Challenges and results</small></div><div class="sw"></div></div>
+  <div class="row"><div class="g"><b>Live games</b><small>Invites from friends</small></div><div class="sw"></div></div></div></div>`))
+].join('');
+
+document.getElementById('edges').innerHTML=[
+step('8','Nobody to play yet','A new game has no saved rounds. Today that is a dead end ("Be the first to play this game online!"). Instead, offer the Puttr bot at your level, which already exists, and your round goes into the draw for the next Player.',
+ phone(hd('Putt-ball')+`<div class="body"><div class="card" style="text-align:center;padding:24px 16px"><div style="font-size:15px;font-weight:700">No rounds to play yet</div><div class="p" style="margin-top:8px;color:var(--t2)">Nobody has finished Putt-ball on their own. Play Puttr now, and your round will be here for the next Player.</div></div></div>
+  <div class="foot"><div class="btn">Play Puttr</div><div class="btn s">Pick another game</div></div>`)),
+step('9','On a TV','The Online tab is hidden on TV today because Versus and Live need a camera. Random needs none, so on a TV the tab shows with Random only, driven by the remote like the rest of the Play tab.',
+ `<div class="tv"><div style="display:flex;gap:18px;align-items:center;padding:12px 18px;font-size:10px;font-weight:700;font-style:italic;text-transform:uppercase;color:var(--t2)"><span style="color:#fff;font-size:13px">Puttr</span><span>Home</span><span style="color:#fff">Play</span><span>Improve</span><span>Profile</span></div>
+  <div style="display:flex;gap:16px;padding:0 18px 10px;font-size:10px;font-weight:700;font-style:italic;text-transform:uppercase;color:var(--t2)"><span>Local</span><span style="color:#fff;border-bottom:2px solid var(--bright);padding-bottom:3px">Online</span><span>Tracks</span><span>Quests</span><span>Tournaments</span><span>League</span></div>
+  <div style="padding:0 18px"><div class="sec">Random opponent · pick a game</div><div class="tiles" style="grid-template-columns:repeat(4,1fr)">
+  <div class="tile" style="outline:2px solid #fff">${art('rgb(16,19,21)')}<div class="tx"><b style="font-size:10px">Center Cut</b><small>214 Players</small></div></div>
+  <div class="tile">${art('rgb(16,19,21)')}<div class="tx"><b style="font-size:10px">Tour Juice</b><small>188 Players</small></div></div>
+  <div class="tile">${art('rgb(16,19,21)')}<div class="tx"><b style="font-size:10px">On Fire</b><small>131 Players</small></div></div>
+  <div class="tile">${art('rgb(16,19,21)')}<div class="tx"><b style="font-size:10px">Speed Demon</b><small>96 Players</small></div></div></div></div></div>`,true)
+].join('');
+</script>
+</html>

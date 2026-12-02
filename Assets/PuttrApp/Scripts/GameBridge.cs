@@ -156,6 +156,63 @@ namespace PuttrApp
             if (rules != null) PlayRule(game, rules); else PlayWith(J.Str(game, "title"), new List<string> { "You" });
         }
 
+        /// <summary>
+        /// A random opponent's round (RandomMatch.cs): the game starts straight from the matchup page, on the round's
+        /// own deal, level and options, and when its score is saved the match is recorded (POST /random/match).
+        /// </summary>
+        public void PlayRandom(object game, VersusTurn turn)
+        {
+            DropVersus();
+            _versusTurn = turn;
+            if (RuleFor(game) != null) { PlayCatalog(game, turn.Id); return; }   // a fixed list of putts: the same for both already
+            if (!ConnectGate.Clear(_app)) { DropVersus(); return; }
+            _versusNext = turn.Id;
+            if (turn.Seed != 0) PuttrArcade.Arcade.DealDice = new System.Random(turn.Seed);
+            GameLevels.Forced = turn.Level;
+            string arcade = ArcadeNameFor(game);
+            if (arcade != null && turn.Feet >= 0) PuttrArcade.OnFireMode.FixedFeet = turn.Feet;
+            RuleGame rules = arcade == null ? RuleCatalog.Make(game) : null;
+            string me = PlayerPicker.Short(_app.Profile);
+            if (arcade != null && WithPlayers.ContainsKey(arcade)) { Arcade.EmbeddedPuttr = false; Arcade.EmbeddedFirst = 0; PlayWith(arcade, new List<string> { me }, title: J.Str(game, "title")); }
+            else if (arcade != null) { _title = J.Str(game, "title"); Play(arcade); }
+            else if (rules != null) { rules.Names = new List<string> { me }; rules.UserIds = null; rules.First = 0; rules.Bot = -1; PlayRule(game, rules); }
+            if (!_playing && _rule == null) { DropVersus(); if (arcade == null && rules == null) _app.Toast("That game is not in this build yet."); }
+        }
+
+        // A round played alone is kept for the draw: it is dealt from a seed of its own, and its tape (the seed, the
+        // level, the running score) goes to the API when it is saved, so another Player can play the same putts.
+        // Not for a Kid profile, a host's screen, or made-up putts.
+        VersusTurn Keep()
+        {
+            if (_versusNext != null || _round != null || _live != null || _practice != null) return null;
+            if (HostMode.On || Fixtures.On || Kid.IsKid(_app.Profile) || string.IsNullOrEmpty(Auth.Uid)) return null;
+            var turn = new VersusTurn { Id = "keep-" + System.Guid.NewGuid().ToString("N"), Quiet = true, Seed = 1 + UnityEngine.Random.Range(0, 2000000000) };
+            _versusTurn = turn;
+            _versusNext = turn.Id;
+            return turn;
+        }
+
+        System.Collections.IEnumerator SendKept(VersusTurn turn, string round)
+        {
+            if (Api.IsLocal(round) || !int.TryParse(round, out int id) || id <= 0) yield break;
+            turn.Sample();
+            if (turn.Marks.Count == 0) yield break;
+            yield return Api.Post("/random/round", new Dictionary<string, object> { { "userGameId", id }, { "tape", J.Write(turn.TapeOut()) } }, _ => { }, why => Perf.Note("random: round not kept (" + why + ")"));
+        }
+
+        System.Collections.IEnumerator SendRandom(VersusTurn turn, string round)
+        {
+            if (Api.IsLocal(round)) { _app.Toast(Api.NotSaved + ": this match was not recorded."); yield break; }
+            turn.Sample();
+            yield return Api.Post("/random/match", RandomMatch.Body(turn, round), d => turn.Result = d, why => Perf.Note("random: match not recorded (" + why + ")"));
+        }
+
+        // A kept round has no bug to keep its marks: they are read here while the game is played.
+        System.Collections.IEnumerator SampleKept(VersusTurn turn, int run)
+        {
+            while (run == _arcadeRun && _playing && VersusTurn.Keeping == turn) { turn.Sample(); yield return new WaitForSecondsRealtime(0.3f); }
+        }
+
         System.Collections.IEnumerator SendVersus(VersusTurn turn, string round)
         {
             if (Api.IsLocal(round)) { _app.Toast(Api.NotSaved + ": your Versus score was not sent to your opponent."); yield break; }
@@ -178,7 +235,7 @@ namespace PuttrApp
         // that will not start, the round is simply played without a tape.
         System.Collections.IEnumerator FilmVersus(int run)
         {
-            if (!VersusFilm.CanFilm(_app.Profile)) yield break;
+            if (!VersusFilm.CanFilm(_app.Profile) || (_versusTurn != null && (_versusTurn.Random || _versusTurn.Quiet))) yield break;
             string id = null;
             // For as long as the game is up: the round opens at the start with a real Puttr (OnStarted), else on the first putt.
             while (true)
@@ -253,8 +310,12 @@ namespace PuttrApp
         {
             RoundRule rule = RuleFor(game) ?? RoundRule.Feet;
             string title = J.Str(game, "title", "Game");
-            var session = new RoundSession { Title = title, Detail = versusId != null ? "Versus" : "", Rule = rule, Putts = TournamentMath.Putts(game), StopOnMiss = J.Str(game, "gameType").ToUpperInvariant() == "STREAK" };
-            StartRound(new CompetitionRound(CompetitionRound.Kind.Game, session, J.Str(game, "id")) { VersusId = versusId, Round = game }, title, null);
+            // Played alone as itself, the round is kept for the draw (Keep): it names its quiet turn as a match names its own.
+            string keepId = null;
+            if (versusId == null && !_playing && _round == null) { DropVersus(); VersusTurn kept = Keep(); if (kept != null) { keepId = kept.Id; _versusNext = null; } }
+            bool random = versusId != null && _versusTurn != null && _versusTurn.Id == versusId && _versusTurn.Random;
+            var session = new RoundSession { Title = title, Detail = versusId == null ? "" : random ? "vs " + _versusTurn.TheirName : "Versus", Rule = rule, Putts = TournamentMath.Putts(game), StopOnMiss = J.Str(game, "gameType").ToUpperInvariant() == "STREAK" };
+            StartRound(new CompetitionRound(CompetitionRound.Kind.Game, session, J.Str(game, "id")) { VersusId = versusId, KeepId = keepId, Round = game }, title, null);
         }
 
         /// <summary>A quest level: its putts, one point a make (a Precision level only inside the angle window), a Streak level over at the first miss.</summary>
@@ -282,20 +343,6 @@ namespace PuttrApp
             // TEMPO: the metronome ticks through the drill (85 bpm unless the Player set another).
             if (type == "TEMPO") Metronome.Start(Metronome.Bpm);
             StartRound(round, "Drill", null);
-        }
-
-        /// <summary>ONLINE against a random opponent's ghost: their saved putts (GET /games/challenge/getGame) scored beside yours.</summary>
-        public void PlayGhost(object game, object opponent, object data)
-        {
-            RoundRule rule = RuleFor(game) ?? RoundRule.Feet;
-            string title = J.Str(game, "title", "Game");
-            var session = new RoundSession { Title = title, Detail = "vs " + J.Str(opponent, "displayName"), Rule = rule, Putts = TournamentMath.Putts(game) };
-            var ghost = new List<double>();
-            object row = J.First(J.Get(data, "game"));
-            object putts = J.Get(row, "playerPutts");
-            if (putts is string text) putts = J.Parse(text);
-            foreach (object v in J.List(J.First(putts))) ghost.Add(v is bool b ? (b ? 1 : 0) : Puttr.PuttrJson.Number(v, 0));
-            StartRound(new CompetitionRound(CompetitionRound.Kind.Game, session, J.Str(game, "id")) { Round = game, Ghost = ghost, GhostName = J.Str(opponent, "displayName", "Opponent"), GhostPhoto = J.Str(opponent, "photoURL") }, title, null);
         }
 
         /// <summary>The coach's first-run read: five putts at 6 ft, straight; done gets the round. Its putts are saved as
@@ -445,6 +492,7 @@ namespace PuttrApp
             if (!ConnectGate.Clear(_app)) return;   // no Puttr, no game (puttr-app BleGate)
             _rule = rules;
             _ruleGame = game;
+            if (_round == null && rules.Players == 1 && rules.Bot < 0) Keep();
             // A Versus turn: the game's rolls come from the match's seed, and the answer is played at the first round's level.
             if (_versusNext != null && _versusTurn != null && _round == null)
             {
@@ -474,9 +522,10 @@ namespace PuttrApp
                 PuttrArcade.RuleStageMode.StartView = RuleViews.State(rules);
                 PuttrArcade.RuleStageMode.Label = rules.Title;
                 PuttrArcade.RuleStageMode.Bed = rules.Bed;
+                _ruleBegun = null;
                 Play(PuttrArcade.RuleStageMode.Title);
             }
-            else Play(FreePuttMode.Title);
+            else { _ruleBegun = null; Play(FreePuttMode.Title); }
             // The game's own row, so its board and history are the game's (Play looks the row up by type otherwise).
             if (_round == null && J.Str(game, "id").Length > 0) _saver.UseGame(J.Str(game, "id"));
             if (scene == null) App.Run(StartBed(rules));
@@ -487,18 +536,35 @@ namespace PuttrApp
         // ── Puttr as a Player: a simulated putt on its turn, played like any other, never saved ──
 
         bool _botShot, _botAnswered;
+        int _botRun;   // a game started over leaves the turn Puttr was waiting on behind
+
+        // "Start over" on the pause card starts the arcade's mode again; the game itself is the app's, so it is put
+        // back to its first putt here (Matt, 2026-12-02: Start over went back into the game being played).
+        RuleGame _ruleBegun;
+        bool _begun;
+
+        void RestartRule(RuleGame g)
+        {
+            _botRun++;
+            _botShot = false;
+            g.Start();
+            g.Changed?.Invoke();   // the deal, the panel, the 3D scene, the voice
+            GameVoice.RuleStart(g);
+            if (g.P == g.Bot) App.Run(BotTurn(g, 3f));
+        }
         readonly System.Random _botDice = new System.Random();
 
         System.Collections.IEnumerator BotTurn(RuleGame g, float wait)
         {
+            int run = _botRun;
             while (_arcade == null || !_arcade.IsReady || _starting) yield return null;
             yield return new WaitForSecondsRealtime(wait);
-            if (_rule != g || g.Over || g.P != g.Bot || !_playing) yield break;
+            if (run != _botRun || _rule != g || g.Over || g.P != g.Bot || !_playing) yield break;
             g.BotPrepare(_botDice);
             DealRule();
             if (_rulePanel != null) _rulePanel.Show();
             yield return new WaitForSecondsRealtime(1.2f);
-            if (_rule != g || g.Over || g.P != g.Bot || !_playing) yield break;
+            if (run != _botRun || _rule != g || g.Over || g.P != g.Bot || !_playing) yield break;
             // More short ones holed than long ones, by the level on Puttr's row, a centred line when it goes in.
             double make = GameLevels.PuttrMakes(g.BotLevel, g.Feet);
             bool good = _botDice.NextDouble() < make;
@@ -511,7 +577,7 @@ namespace PuttrApp
             _botAnswered = false;
             console.Inject(PuttrSamples.Synthesize(line, speed, heading + (float)(_botDice.NextDouble() * 2 - 1), hole), true);
             yield return new WaitForSecondsRealtime(2f);
-            if (_botAnswered) yield break;
+            if (_botAnswered || run != _botRun) yield break;
             _botShot = false;   // turned away (no hole yet): try again
             if (_rule == g && !g.Over && g.P == g.Bot) App.Run(BotTurn(g, 1f));
         }
@@ -669,7 +735,7 @@ namespace PuttrApp
         {
             if (_playing || _round != null) return;
             _versusNext = null;   // a round sends its own Versus turn (CompetitionRound.VersusId)
-            if (string.IsNullOrEmpty(round.VersusId)) DropVersus();
+            if (string.IsNullOrEmpty(round.VersusId) && string.IsNullOrEmpty(round.KeepId)) DropVersus();
             if (!ConnectGate.Clear(_app)) return;   // no Puttr, no game (puttr-app BleGate)
             if (round.Session.Putts.Count == 0) { _app.Toast("This round has no putts set yet."); return; }
             string kicker = round.Session.Detail.Length > 0 ? round.Session.Detail : round.Session.Title;
@@ -1063,12 +1129,19 @@ namespace PuttrApp
             if (_playing) return;
             if (!ConnectGate.Clear(_app)) return;   // no Puttr, no game (puttr-app BleGate)
             if (!withPlayers) { Arcade.EmbeddedPuttr = false; Arcade.EmbeddedPlayers = 1; Arcade.EmbeddedNames = null; Arcade.EmbeddedFirst = 0; _me = 0; _userIds = null; }
+            // An arcade game played alone as itself is kept for the draw, dealt from a seed of its own.
+            if (_rule == null && _round == null && _live == null && ArcadeGames.ContainsKey(arcadeName) && Arcade.EmbeddedPlayers == 1 && !Arcade.EmbeddedPuttr)
+            {
+                VersusTurn kept = Keep();
+                if (kept != null) PuttrArcade.Arcade.DealDice = new System.Random(kept.Seed);
+            }
             _playing = true;
             _finishedScore = null;
             _playingName = arcadeName;
             // For the game over page: the putts as they are played, and how to play the same game again.
             _arcadePutts.Clear();
             _endScores = null;
+            _begun = false;
             {
                 string[] names = Arcade.EmbeddedNames != null ? (string[])Arcade.EmbeddedNames.Clone() : null;
                 int me = _me, first = Arcade.EmbeddedFirst;
@@ -1117,10 +1190,14 @@ namespace PuttrApp
         {
             // A rule game plays on a one-Player arcade mode: its own count of Players is the round's.
             _arcadeRun++;
+            // The second start of the same game is "Start over": the game over page counts from here, and a rule game
+            // goes back to its first putt.
+            if (_playing) { if (_begun) { _arcadePutts.Clear(); _endScores = null; _finishedScore = null; } _begun = true; }
+            if (_playing && _rule != null && _round == null) { if (_ruleBegun == _rule) RestartRule(_rule); _ruleBegun = _rule; }
             // A Versus turn that will be filmed opens its saved round now, not on the first putt: the film is recorded
             // against the round's id, so waiting for a putt left the first putt (or, after 15 seconds, the whole game)
             // off the tape (Matt, 2026-11-30).
-            if (_playing) _saver.Begin(_rule != null ? _rule.Players : players, openNow: _versusNext != null && VersusFilm.CanFilm(_app.Profile));
+            if (_playing) _saver.Begin(_rule != null ? _rule.Players : players, openNow: _versusNext != null && _versusTurn != null && !_versusTurn.Random && !_versusTurn.Quiet && VersusFilm.CanFilm(_app.Profile));
             // A Versus turn rides on a game played alone: its score goes to the opponent once the round is saved.
             _versusNow = null;
             _saver.Over = null;
@@ -1132,14 +1209,15 @@ namespace PuttrApp
                 _versusNext = null;
                 if ((_rule != null ? _rule.Players : players) == 1 && _versusTurn != null && _versusTurn.Id == versus)
                 {
-                    _versusNow = versus;
                     turn = _versusTurn;
-                    _saver.Over = round => App.Run(SendVersus(turn, round));
+                    if (!turn.Quiet) _versusNow = versus;   // a kept round is the Player's own game: it can be started over
+                    _saver.Over = turn.Quiet ? (System.Action<string>)(round => App.Run(SendKept(turn, round))) : turn.Random ? round => App.Run(SendRandom(turn, round)) : round => App.Run(SendVersus(turn, round));
                 }
-                else _app.Toast("A Versus turn is played on your own: this game will not be sent.");
+                else if (_versusTurn == null || !_versusTurn.Quiet) _app.Toast("A Versus turn is played on your own: this game will not be sent.");
             }
             // A catalogue game played as a round sends its own turn (CompetitionRound.VersusId): it still gets the bug.
-            else if (_playing && _round != null && _versusTurn != null && _round.VersusId == _versusTurn.Id) turn = _versusTurn;
+            else if (_playing && _round != null && _versusTurn != null && (_round.VersusId == _versusTurn.Id || _round.KeepId == _versusTurn.Id)) turn = _versusTurn;
+            VersusTurn.Keeping = null;
             if (turn == null) { DropVersus(); VersusTurn.Live = null; }
             else
             {
@@ -1157,10 +1235,19 @@ namespace PuttrApp
                 turn.Shown = false;
                 turn.Score = () => rule != null ? (rule.Score.Length > 0 ? rule.Score[0] : 0) : round != null ? round.Session.Total : _versusGame != null ? _versusGame.Score(me) : 0;
                 turn.Taken = () => rule != null ? rule.Shots.Count : round != null ? round.Session.Index : _arcadePutts.Count;
-                VersusTurn.Live = turn;
                 GameLevels.Forced = -1;   // the level is set: the next game is its own
-                ShowVersusHud(turn);
-                App.Run(FilmVersus(_arcadeRun));
+                if (turn.Quiet)
+                {
+                    VersusTurn.Live = null;
+                    VersusTurn.Keeping = turn;
+                    App.Run(SampleKept(turn, _arcadeRun));
+                }
+                else
+                {
+                    VersusTurn.Live = turn;
+                    ShowVersusHud(turn);
+                    App.Run(FilmVersus(_arcadeRun));
+                }
             }
             // The announcer's recordings, ahead of the first putt: On Fire calls through GameAudio.Say, Beer Pong opens here.
             if (_playing && (_playingName == "On Fire" || _playingName == "Beer Pong")) GameVoice.Warm(GameVoice.English);
@@ -1360,7 +1447,7 @@ namespace PuttrApp
         public static string HeldNote(CompetitionRound round, bool holdsPlay)
         {
             if (round == null || !holdsPlay || round.Live || round.How == CompetitionRound.Mode.Local || round.What == CompetitionRound.Kind.Drill) return null;
-            if (!string.IsNullOrEmpty(round.VersusId)) return Api.NotSaved + ": your Versus score was not sent to your opponent.";
+            if (!string.IsNullOrEmpty(round.VersusId)) return Api.NotSaved + (round.VersusId.StartsWith(RandomMatch.IdPrefix) ? ": this match was not recorded." : ": your Versus score was not sent to your opponent.");
             if (round.What == CompetitionRound.Kind.Quest) return Api.NotSaved + ": this level's putts and stars.";
             return Api.NotSaved + ": this round.";
         }

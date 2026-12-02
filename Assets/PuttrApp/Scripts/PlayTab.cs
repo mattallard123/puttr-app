@@ -153,11 +153,20 @@ namespace PuttrApp
             // -app2Open playquests: straight to a top tab by name, for checking it from a script.
             if (OpenAt != null) { _tab = System.Math.Max(0, System.Array.IndexOf(Tabs, OpenAt)); OpenAt = null; }
             if (!Shows(_tab)) _tab = 0;
+            // -app2PlayTab Online: the Play tab opens on that tab (screen checks).
+            string[] args = System.Environment.GetCommandLineArgs();
+            int flag = System.Array.IndexOf(args, "-app2PlayTab");
+            if (flag >= 0 && flag + 1 < args.Length) { int named = System.Array.IndexOf(Tabs, args[flag + 1]); if (named > 0 && Shows(named)) _tab = named; else if (named > 0) _wanted = named; }
             ShowTab(_tab);
             if (Tv.On)
             {
                 // The profile arrived (or changed): the tabs are drawn for it.
-                System.Action read = () => { if (!Shows(_tab)) ShowTab(0); else DrawTabs(); };
+                System.Action read = () =>
+                {
+                    // A TV knows its profile late: the tab the flag named is opened once the profile allows it.
+                    if (_wanted > 0 && Shows(_wanted)) { int to = _wanted; _wanted = 0; ShowTab(to); return; }
+                    if (!Shows(_tab)) ShowTab(0); else DrawTabs();
+                };
                 Root.RegisterCallback<AttachToPanelEvent>(_ => { app.TvProfileRead -= read; app.TvProfileRead += read; read(); });
                 Root.RegisterCallback<DetachFromPanelEvent>(_ => app.TvProfileRead -= read);
             }
@@ -166,9 +175,11 @@ namespace PuttrApp
         // Kids play the games, Tracks, Quests and Tournaments; Online and League are not for a Kid profile.
         // A TV reads the profile itself, a moment after this screen is up (App.ShowTabs): until it is known those two
         // are left out, so a Kid's TV never shows Online and then takes it away (Matt, 2026-11-26).
-        // Online is Versus and Live, both on camera: neither is played on a TV (Matt, 2026-11-27).
+        // Online on a TV is Random only: Versus and Live are on camera, and a TV has none (Matt, 2026-11-27; Random
+        // on TV, 2026-12-02).
         // Mini Golf is a tester preview: its tab is there only for a profile with isTester (Matt, 2026-11-28).
-        bool Shows(int tab) => (Tabs[tab] != MiniGolf.Tab || MiniGolf.Offered(_app.Profile)) && (!(Kid.IsKid(_app.Profile) || (Tv.On && _app.Profile == null)) || (Tabs[tab] != "Online" && Tabs[tab] != "League")) && !(Tv.On && Tabs[tab] == "Online");
+        int _wanted;   // -app2PlayTab on a TV, until the profile is read
+        bool Shows(int tab) => (Tabs[tab] != MiniGolf.Tab || MiniGolf.Offered(_app.Profile)) && (!(Kid.IsKid(_app.Profile) || (Tv.On && _app.Profile == null)) || (Tabs[tab] != "Online" && Tabs[tab] != "League"));
 
         /// <summary>Back on a TV remote with nothing on top: from another tab back to Local.</summary>
         public void TvBack() { if (_tab != 0) ShowTab(0); }
@@ -265,14 +276,15 @@ namespace PuttrApp
             screen.Shown();
         }
 
-        // Online: Versus (your turn, then theirs) and Live (real-time 1v1), one under the other's switch.
+        // Online: Random (another Player's saved round, free for all, first because anyone can play it), Versus
+        // (your turn, then theirs) and Live (real-time 1v1), under one switch.
         void ShowOnline()
         {
-            if (Tv.On) _onlineMode = 0;   // Live is a video call: a TV has no camera
-            VisualElement modes = Tv.On ? null : FreePuttScreen.Choice(new[] { "Versus", "Live" }, _onlineMode, i => { _onlineMode = i; _online = null; ShowOnline(); });
+            if (Tv.On) _onlineMode = 0;   // Versus is filmed and Live is a video call: a TV has no camera, so Random only
+            VisualElement modes = Tv.On ? null : FreePuttScreen.Choice(new[] { "Random", "Versus", "Live" }, _onlineMode, i => { _onlineMode = i; _online = null; ShowOnline(); });
             if (_online == null)
             {
-                _online = _onlineMode == 0 ? (AppScreen)new VersusInboxScreen(_app) : new LiveLobbyScreen(_app);
+                _online = _onlineMode == 0 ? new RandomHomeScreen(_app) : _onlineMode == 1 ? (AppScreen)new VersusInboxScreen(_app) : new LiveLobbyScreen(_app);
                 Embed(_online);
             }
             _body.Clear();

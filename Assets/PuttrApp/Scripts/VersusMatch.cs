@@ -41,6 +41,20 @@ namespace PuttrApp
         /// <summary>This round's running score after each putt.</summary>
         public readonly List<double> Marks = new List<double>();
         public string TimeLeft = "";
+        /// <summary>A random opponent's saved round, not a Versus match (RandomMatch.cs): nothing is filmed, nobody is
+        /// waiting, and the result goes to POST /random/match. Their round is RoundId (0: a round from before the
+        /// draw kept rounds, known by TheirGameId).</summary>
+        public bool Random;
+        public int RoundId, TheirGameId;
+        public string TheirId = "";
+        public object Game;
+        /// <summary>A round played alone, kept for the draw (POST /random/round): no bug, no block, no opponent.</summary>
+        public bool Quiet;
+        /// <summary>The quiet turn of the game now being played, or null.</summary>
+        public static VersusTurn Keeping;
+
+        /// <summary>The turn a round names by its VersusId: the match being played, or the round being kept.</summary>
+        public static VersusTurn Of(string id) => Live != null && Live.Id == id ? Live : Keeping != null && Keeping.Id == id ? Keeping : null;
 
         /// <summary>The turn in the game now being played, or the one just finished (until another game starts).</summary>
         public static VersusTurn Live;
@@ -142,7 +156,9 @@ namespace PuttrApp
             var marks = new List<object>();
             foreach (double m in Marks) marks.Add(Math.Round(m, 2));
             var tape = new Dictionary<string, object> { { "marks", marks } };
-            if (!Answering) { tape["level"] = Level; tape["feet"] = Feet; if (Options != null) tape["options"] = Options; }
+            // A round in the draw is played against as a first round is: what it was played at goes with it.
+            if (!Answering || Random) { tape["level"] = Level; tape["feet"] = Feet; if (Options != null) tape["options"] = Options; }
+            if (Random || Quiet) tape["seed"] = Seed;
             if (Watched.Count > 0) { var seen = new List<object>(); foreach (string at in Watched) seen.Add(at); tape["watched"] = seen; }
             return tape;
         }
@@ -172,6 +188,7 @@ namespace PuttrApp
             Shown = true;
             if (Marks.Count > 0) Marks[Marks.Count - 1] = mine;   // the saved score is the last word
             VisualElement card = Ui.Box("card vs-over");
+            if (Random) return RandomMatch.OverBlock(app, this, mine, card);
             if (!Answering)
             {
                 card.Add(Ui.Box("row vs-over-head", Ui.Avatar(TheirName, TheirPhoto), Ui.Box("grow",

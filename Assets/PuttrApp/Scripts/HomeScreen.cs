@@ -19,7 +19,7 @@ namespace PuttrApp
     {
         readonly App _app;
         readonly Label _greeting, _statusText;
-        readonly VisualElement _lead, _track, _compete, _challenges, _live, _versus, _greetRow;
+        readonly VisualElement _lead, _track, _compete, _challenges, _live, _versus, _random, _greetRow;
         readonly VisualElement _recent, _recentSection, _picks, _picksSection, _feed, _feedHead, _feedSection, _status;
         /// <summary>Home shows this many of the feed; See all opens the rest (FriendActivity MAX_ITEMS).</summary>
         public const int FeedShown = 5;
@@ -62,6 +62,7 @@ namespace PuttrApp
             _challenges = new VisualElement();
             _live = new VisualElement();
             _versus = new VisualElement();
+            _random = new VisualElement();
             // The greeting gives way (it wraps); the profile switch beside it keeps its size, so the two never overlap.
             _greetRow = Ui.Box("row home-greet-row", Ui.Box("home-greet-words", _greeting));
 
@@ -86,6 +87,7 @@ namespace PuttrApp
             scroll.Add(Ui.Box("pad", _greetRow, _lead));
             scroll.Add(_live);
             scroll.Add(_versus);
+            scroll.Add(_random);
             // The app's order: today, jump back in, what you compete in, challenges, something new, your people.
             scroll.Add(_recentSection);
             scroll.Add(_track);
@@ -220,6 +222,7 @@ namespace PuttrApp
             ShowWho();
             LiveCard.Fill(_app, _live);
             VersusCard.Fill(_app, _versus);
+            RandomCard.Fill(_app, _random);
             // A Kid profile: no coach on the lead card, and no League Night or prize tournaments on Home.
             if (Kid.IsKid(_app.Profile)) _compete.Clear();
             Lead();

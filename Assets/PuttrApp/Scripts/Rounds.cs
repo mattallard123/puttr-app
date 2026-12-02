@@ -236,10 +236,8 @@ namespace PuttrApp
         public int Stars { get; private set; }
         // Versus
         public string VersusId;
-        /// <summary>A random opponent's ghost (ONLINE): their saved game's result for each putt, played back beside yours.</summary>
-        public List<double> Ghost;
-        public string GhostName, GhostPhoto;
-        public double GhostTotal(int upTo) { double t = 0; if (Ghost != null) for (int i = 0; i < Math.Min(upTo, Ghost.Count); i++) t += Ghost[i]; return t; }
+        /// <summary>Played alone as itself: the quiet turn (VersusTurn.Keeping) whose tape keeps this round for the random draw.</summary>
+        public string KeepId;
         public object VersusResult;         // {status, winnerId, challengerScore, challengedScore}
 
         // A round played by a rule game
@@ -324,8 +322,7 @@ namespace PuttrApp
                 var body = new Dictionary<string, object>
                 {
                     { "userId", Auth.Uid }, { "gameId", _gameId }, { "clubId", HostMode.ClubId }, { "locationId", 0 }, { "laneId", 0 },
-                    // A ghost game is a game for two (the app's totalPlayers with the ghost seated).
-                    { "tournamentId", 0 }, { "players", Ghost != null ? 2 : 1 }, { "puttData", Session.DealtJson() },
+                    { "tournamentId", 0 }, { "players", 1 }, { "puttData", Session.DealtJson() },
                 };
                 yield return Api.Post("/game/new/", body, data => row = data, why => failed = why, auth: false, live: Live);
             }
@@ -484,13 +481,33 @@ namespace PuttrApp
                 yield break;
             }
             bool over = false;
-            // Against a ghost the game closes as a two-player game: the ghost is player 0 (no account).
-            if (Ghost != null)
-                App.Run(Api.Post("/game/multiplayer/over", new Dictionary<string, object> { { "gameId", UserGameId }, { "scoreArray", new List<object> { score, GhostTotal(Ghost.Count) } }, { "playerArray", new List<object> { Auth.Uid, 0 } } }, _ => over = true, _ => over = true, auth: false));
-            else
             App.Run(Api.Post("/game/over/", new Dictionary<string, object> { { "gameId", UserGameId }, { "score", score } }, _ => over = true, _ => over = true, auth: false, live: Live));
             // A Versus turn: the API scores it from the game just closed, so it goes once that game is over.
-            if (!string.IsNullOrEmpty(VersusId))
+            // A round played alone is kept for the random draw (POST /random/round), once its score is in.
+            if (!string.IsNullOrEmpty(KeepId) && string.IsNullOrEmpty(VersusId) && !Api.IsLocal(UserGameId) && int.TryParse(UserGameId, out int keptGame) && keptGame > 0)
+            {
+                VersusTurn kept = VersusTurn.Keeping;
+                if (kept != null && kept.Id == KeepId)
+                {
+                    float wait = Time.realtimeSinceStartup + 8f;
+                    while (!over && Time.realtimeSinceStartup < wait) yield return null;
+                    kept.Sample();
+                    if (kept.Marks.Count > 0) App.Run(Api.Post("/random/round", new Dictionary<string, object> { { "userGameId", keptGame }, { "tape", J.Write(kept.TapeOut()) } }, null, why => Perf.Note("random: round not kept (" + why + ")")));
+                }
+            }
+            // A random opponent's round: the match is recorded from the game just closed (POST /random/match).
+            if (!string.IsNullOrEmpty(VersusId) && VersusId.StartsWith(RandomMatch.IdPrefix))
+            {
+                float until = Time.realtimeSinceStartup + 8f;
+                while (!over && Time.realtimeSinceStartup < until) yield return null;
+                VersusTurn live = VersusTurn.Live;
+                if (live != null && live.Id == VersusId)
+                {
+                    live.Sample();
+                    yield return Api.Post("/random/match", RandomMatch.Body(live, UserGameId), data => { VersusResult = data; live.Result = data; }, why => Problem = why);
+                }
+            }
+            else if (!string.IsNullOrEmpty(VersusId))
             {
                 float until = Time.realtimeSinceStartup + 8f;
                 while (!over && Time.realtimeSinceStartup < until) yield return null;
@@ -542,6 +559,7 @@ namespace PuttrApp
             if (What == Kind.Game && !string.IsNullOrEmpty(VersusId))
             {
                 // The game over page's Versus block says how it went (VersusTurn.OverBlock): only a failure is said here.
+                if (VersusId.StartsWith(RandomMatch.IdPrefix)) return VersusResult == null && Problem != null ? "This match could not be recorded. Check your connection." : null;
                 return VersusResult == null && Problem != null ? "Your score could not be sent to your opponent. Check your connection." : null;
             }
             if (What == Kind.Game) return "Saved to your stats.";

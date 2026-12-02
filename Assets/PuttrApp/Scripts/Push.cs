@@ -177,6 +177,11 @@ namespace PuttrApp
                     return;
                 case "FISTBUMP": case "FOLLOW": if (J.Str(data, "userId").Length > 0) ProfileScreen.Open(app, J.Str(data, "userId")); return;
                 case "GAME": if (J.Str(data, "gameId").Length > 0) app.Push(new GameViewScreen(app, J.Str(data, "gameId"))); return;
+                // A round of this Player's was beaten by a random opponent: the round that beat it, to play back.
+                case "RANDOM":
+                    if (int.TryParse(J.Str(data, "roundId"), out int beaten) && beaten > 0 && J.Str(data, "gameId").Length > 0) RandomMatch.OpenBack(app, J.Str(data, "gameId"), beaten);
+                    else app.Push(new RandomHomeScreen(app));
+                    return;
                 case "VERSUS":
                     string id = J.Str(data, "versusId");
                     if (id.Length == 0) return;

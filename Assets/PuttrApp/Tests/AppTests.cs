@@ -556,6 +556,61 @@ namespace PuttrApp.Tests
         }
 
         [Test]
+        public void RandomOpponent()
+        {
+            // A drawn round (GET /random/draw/:gameId) is played as a Versus answer: its seed, level, marks and putts.
+            object game = J.Parse("{\"id\":102,\"title\":\"Center Cut\"}");
+            object draw = J.Parse("{\"round\":{\"id\":9001,\"userGameId\":8802,\"score\":525,\"seed\":4242,\"tape\":{\"seed\":4242,\"level\":2,\"feet\":0,\"marks\":[225,375,525]}},\"opponent\":{\"userId\":\"s\",\"displayName\":\"Sam Keller\"},\"putts\":[{\"distance\":5,\"tee\":2,\"made\":1}]}");
+            VersusTurn turn = RandomMatch.Turn(game, draw);
+            Assert.IsTrue(turn.Random);
+            Assert.IsTrue(turn.Answering);
+            Assert.AreEqual("random-9001", turn.Id);
+            Assert.IsTrue(turn.Id.StartsWith(RandomMatch.IdPrefix));
+            Assert.AreEqual(4242, turn.Seed);
+            Assert.AreEqual(2, turn.Level);
+            Assert.AreEqual("Sam", turn.TheirName);
+            Assert.AreEqual("s", turn.TheirId);
+            Assert.AreEqual(525, turn.TheirScore);
+            Assert.AreEqual(225, turn.TheirsAfter(1));
+            Assert.AreEqual(1, turn.TheirPutts.Count);
+            // What is recorded: this Player's game against that round, and a tape that carries the deal so the
+            // round can be played back on the same putts at the same level.
+            int taken = 1; double score = 150;
+            turn.Taken = () => taken; turn.Score = () => score;
+            turn.Sample();
+            Dictionary<string, object> body = RandomMatch.Body(turn, "731");
+            Assert.AreEqual(731, body["userGameId"]);
+            Assert.AreEqual(9001, body["roundId"]);
+            Assert.IsFalse(body.ContainsKey("theirUserGameId"));
+            object tape = J.Parse((string)body["tape"]);
+            Assert.AreEqual(4242, J.Int(tape, "seed"));
+            Assert.AreEqual(2, J.Int(tape, "level"));
+            Assert.AreEqual(1, J.List(J.Get(tape, "marks")).Count);
+
+            // A round from before rounds were kept: no seed, known by its saved game, nothing to show putt by putt.
+            object old = J.Parse("{\"round\":{\"id\":0,\"userGameId\":555,\"score\":12,\"seed\":0,\"tape\":{\"marks\":[]}},\"opponent\":{\"userId\":\"d\",\"displayName\":\"Dana\"},\"putts\":[]}");
+            VersusTurn legacy = RandomMatch.Turn(game, old);
+            Assert.AreEqual("random-g555", legacy.Id);
+            Assert.AreEqual(0, legacy.Seed);
+            Assert.AreEqual(-1, legacy.Level);
+            Assert.AreEqual(12, legacy.TheirsAfter(3));   // no marks: only the final score is known
+            Dictionary<string, object> legacyBody = RandomMatch.Body(legacy, "732");
+            Assert.AreEqual(555, legacyBody["theirUserGameId"]);
+            Assert.IsFalse(legacyBody.ContainsKey("roundId"));
+
+            // A round played alone, kept for the draw: its tape carries its own seed, and it is no match.
+            var kept = new VersusTurn { Id = "keep-1", Quiet = true, Seed = 77, Level = 1 };
+            kept.Taken = () => 2; kept.Score = () => 300;
+            kept.Sample();
+            object keptTape = J.Parse(J.Write(kept.TapeOut()));
+            Assert.AreEqual(77, J.Int(keptTape, "seed"));
+            Assert.AreEqual(1, J.Int(keptTape, "level"));
+            Assert.AreEqual(2, J.List(J.Get(keptTape, "marks")).Count);
+            // A Versus match's tape is as it was: no seed in it (the match's row has the seed).
+            Assert.IsNull(J.Get(J.Parse(J.Write(new VersusTurn { Id = "7" }.TapeOut())), "seed"));
+        }
+
+        [Test]
         public void VersusMatch()
         {
             // The first round, as the answering Player reads it off GET /versus/:id: its level, its marks, its putts.

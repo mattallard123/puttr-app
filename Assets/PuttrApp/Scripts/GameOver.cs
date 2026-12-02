@@ -95,6 +95,8 @@ namespace PuttrApp
             if (s.Extra != null) { s.Extra.AddToClassList("go-gap"); result.Add(s.Extra); }
             // A Versus turn's game ends here like any other, with the match's own block: sent, or the result.
             VersusTurn versus = VersusTurn.Live;
+            // Against a random opponent, Play again is another opponent (the matchup page), not the game on its own.
+            if (versus != null && versus.Random && versus.JustPlayed && versus.Game != null && s.Actions == null) { object again = versus.Game; s.Again = () => RandomMatch.Open(app, again); }
             double? versusScore = versus == null ? null : s.ScoreValue ?? (versus.Marks.Count > 0 ? versus.Marks[versus.Marks.Count - 1] : (double?)null);
             if (versus != null && versus.JustPlayed && versusScore.HasValue) { VisualElement block = versus.OverBlock(app, versusScore.Value); block.AddToClassList("go-gap"); result.Add(block); }
             if (s.Stats != null && s.Stats.Count > 0) result.Add(Stats(s.Stats));

@@ -733,6 +733,16 @@ namespace PuttrApp
                 rows.Add(row);
             }
             _list.Add(Rows.Card(rows.ToArray()));
+            // Random opponents (RandomMatch.cs): off, nobody is dealt this Player's rounds and no push says one was
+            // beaten. Kept on the profile, not with the pushes above: it is who can play you as much as what you hear.
+            if (!RandomMatch.Offered(_app)) return;
+            bool random = J.Get(_app.Profile, "randomOpponents") == null || J.Flag(_app.Profile, "randomOpponents");
+            _list.Add(Ui.Section("Online"));
+            _list.Add(Rows.Card(Ui.Box("set-row",
+                Ui.Box("grow set-words", Ui.Text("Random opponents", "set-title", Ui.Bold), Ui.Text("Other Players can play your saved rounds, and you hear when one beats you", "set-sub", Ui.Regular)),
+                Rows.Switch(random, value => App.Run(Api.Post("/random/setting", new Dictionary<string, object> { { "on", value } },
+                    _ => { if (_app.Profile is Dictionary<string, object> me) me["randomOpponents"] = value ? 1 : 0; },
+                    _ => { _app.Toast("Could not save that. Try again."); Draw(); }))))));
         }
     }
 }

@@ -450,25 +450,13 @@ namespace PuttrApp
             }
             else if (hasBoard) ShowBoard();
 
-            // Versus: challenge a friend to the same putts (members send; GameIntro pressVersus). Random player (ONLINE).
+            // Versus: challenge a friend to the same putts (members send; GameIntro pressVersus).
             // Not on a TV: a Versus round is filmed, and a TV has no camera (the Play tab's Online tab is not there either).
             if (!HostMode.On && !Tv.On && VersusMath.Eligible(game) && GameBridge.RuleFor(game) != null && !Kid.IsKid(app.Profile) && !J.Flag(app.Profile, "isCoach"))
                 column.Add(Ui.Button("Challenge a friend", () => Club.Require(app, "Versus", () => app.Push(new VersusSetupScreen(app, game))), "btn btn-ghost"));
-            // Play a random player opens in place: the shuffle and Accept sit where the button was.
-            if (!HostMode.On && J.Int(game, "isOnline") == 1 && GameBridge.RuleFor(game) != null && !Kid.IsKid(app.Profile))
-            {
-                VisualElement ghost = Ui.Box("");
-                VisualElement open = null;
-                open = Ui.Button("Play a random player", () =>
-                {
-                    open.style.display = DisplayStyle.None;
-                    ghost.Clear();
-                    ghost.Add(new GhostPicker(app, game, () => { ghost.Clear(); open.style.display = DisplayStyle.Flex; }).Root);
-                    ghost.schedule.Execute(() => (ghost.GetFirstAncestorOfType<ScrollView>())?.ScrollTo(ghost)).StartingIn(60);
-                }, "btn btn-ghost");
-                column.Add(open);
-                column.Add(ghost);
-            }
+            // Play a random Player: another Player's saved round of this game (RandomMatch.cs). Free, and on a TV too.
+            if (RandomMatch.Offered(app) && RandomMatch.Eligible(game))
+                column.Add(Ui.Button("Play a random Player", () => RandomMatch.Open(app, game), "btn btn-ghost"));
 
             ScrollView scroll = Ui.Scroll();
             scroll.AddToClassList("game-scroll");

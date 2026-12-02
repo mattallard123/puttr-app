@@ -128,15 +128,6 @@ namespace PuttrApp
                 Frame.PuttProgress(session.Scores, session.Putts.Count));
             _scroll.Add(head);
 
-            // A ghost opponent: their total through the same putts.
-            if (_round.Ghost != null)
-            {
-                double mine = session.Total, theirs = _round.GhostTotal(session.Index);
-                string lead = session.Index == 0 ? "Your putt first" : mine > theirs ? "You lead" : mine < theirs ? _round.GhostName + " leads" : "All square";
-                if (session.Done) lead = mine > theirs ? "You won!" : mine < theirs ? _round.GhostName + " won" : "A tie";
-                _scroll.Add(Ui.Box("sheet-card row", Ui.Avatar(_round.GhostName, _round.GhostPhoto), Ui.Box("grow", Ui.Text("vs " + _round.GhostName, "body", Ui.Bold), Ui.Text(lead, "body-2", Ui.Medium)),
-                    Ui.Num(RoundSession.Points(theirs), "num")));
-            }
 
             // Anything that stops a putt counting comes first.
             if (!session.Done)
