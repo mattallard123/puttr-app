@@ -330,7 +330,7 @@ namespace PuttrApp
             Draw();
             // Asked for every time, not once a launch: a profile added since (on another device, or in the Puttr app)
             // has to be in the Add a Player sheet. What is already known shows meanwhile.
-            if (!putters && !HostMode.On) Profiles.Load(family => { if (family != null) Draw(); });
+            if (!putters && !HostMode.On) { Profiles.Load(family => { if (family != null) Draw(); }); Profiles.LoadLinked(Draw); }
         }
 
         public int Count => _seats.Count;
@@ -413,6 +413,8 @@ namespace PuttrApp
             var list = new List<object>();
             if (HostMode.On) return list;   // the profiles on the host's account are not offered to the room
             foreach (object pl in J.List(J.Get(Profiles.Family, "players"))) list.Add(pl);
+            // Then the accounts linked to this one (the Puttr app's Household): each has its own sign-in and its own stats.
+            foreach (object linked in Profiles.LinkedNow) if (!list.Any(x => J.Str(x, "userId") == J.Str(linked, "userId"))) list.Add(linked);
             return list.Where(x => J.Str(x, "userId") != J.Str(_app.Profile, "userId") && !_seats.Any(q => q.Profile != null && J.Str(q.Profile, "userId") == J.Str(x, "userId"))).ToList();
         }
 
@@ -534,11 +536,18 @@ namespace PuttrApp
                 mark.style.width = mark.style.height = 22;
                 card.Add(Ui.Box("set-row", Ui.Box("avatar picker-puttr", mark), Ui.Box("grow", Ui.Text("Puttr", "g-name", Ui.Bold), Ui.Text("Play against Puttr", "muted", Ui.Regular))).OnTap(() => Pick(new Seat { Puttr = true })));
             }
-            card.Add(Ui.Box("set-row", Ui.Icon("UserPlus", 22, Ui.Bright), FreePuttScreen.Space(10).Width(10), Ui.Text("Guest", "g-name grow", Ui.Bold)).OnTap(() => Pick(new Seat())));
+            card.Add(Ui.Box("set-row", Ui.Icon("UserPlus", 22, Ui.Bright), FreePuttScreen.Space(10).Width(10), Ui.Box("grow", Ui.Text("Guest", "g-name", Ui.Bold), Ui.Text("Type a name. Putts are not saved to an account", "muted", Ui.Regular))).OnTap(() => Pick(new Seat())));
+            // Someone with their own Puttr account who is not in the list yet: link them (they accept in their app).
+            if (!HostMode.On && !Kid.Managed(_app.Profile))
+                card.Add(Ui.Box("set-row", Ui.Icon("MagnifyingGlass", 22, Ui.Bright), FreePuttScreen.Space(10).Width(10), Ui.Box("grow", Ui.Text("Someone with a Puttr account", "g-name", Ui.Bold), Ui.Text("Link their account so their putts are saved to it", "muted", Ui.Regular)))
+                    .OnTap(() => { dim.RemoveFromHierarchy(); _app.Push(new LinkAccountScreen(_app)); }));
             card.Add(Ui.Button("Cancel", () => dim.RemoveFromHierarchy(), "btn btn-ghost"));
             card.RegisterCallback<ClickEvent>(e => e.StopPropagation());
             dim = Ui.Box("modal-dim", card).OnBackdropTap(() => dim.RemoveFromHierarchy());
             App.Layer(Root).Add(dim);
+            // A request accepted since the page opened: the sheet is drawn again with them in it.
+            int known = Profiles.LinkedNow.Count;
+            if (!HostMode.On) Profiles.LoadLinked(() => { if (Profiles.LinkedNow.Count != known && dim.parent != null) { dim.RemoveFromHierarchy(); Add(); } });
         }
     }
 

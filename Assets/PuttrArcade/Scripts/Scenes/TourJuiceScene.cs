@@ -178,7 +178,6 @@ namespace PuttrArcade
             if (!scored)
             {
                 // A fizzle: the nozzle coughs, a few drops, a grey puff, the neon stutters.
-                Sound("tourjuice_fizzle", "sizzle", 0.6f);   // puttr-app-2: the game's own sound, the shared one until recorded
                 Tint(new Color(1f, 0.45f, 0.3f).linear);
                 for (int k = 0; k < 3; k++)
                 {
@@ -203,8 +202,6 @@ namespace PuttrArcade
 
             // The pour: the stream runs, the bottle fills to the score, the number counts with it.
             _stream.gameObject.SetActive(true);
-            Sound("tourjuice_pour", "water_plop", 0.5f);   // puttr-app-2: the game's own sound, the shared one until recorded
-            Sound("riser", 0.35f, 0.85f + ratio * 0.35f);
             float seconds = Mathf.Lerp(0.8f, 1.6f, ratio);
             for (float t = 0f; t < 1f; t += Time.deltaTime / seconds)
             {
@@ -221,7 +218,6 @@ namespace PuttrArcade
             _stream.gameObject.SetActive(false);
             _wobble = 1f;
             _fizz = ratio;
-            if (!Has("tourjuice_pour")) Sound("splash", 0.35f, 1.1f);   // puttr-app-2: the pour says it once recorded
             Readout(Num(v.Points), "OF " + v.Feet, v.Title, (ratio > 0.9f ? Make.Bright : ratio > 0.7f ? new Color(0.86f, 0.92f, 0.3f) : new Color(1f, 0.7f, 0.3f)).linear);
             _pop = 0f;
             SetTube(slot, ratio, c);
@@ -236,7 +232,6 @@ namespace PuttrArcade
                 Burst(1.5f);
                 Arcade?.Celebrate(70, _bottle.TransformPoint(new Vector3(0, NeckTop + 2f, 0)));
                 Arcade?.Sparks(_bottle.TransformPoint(new Vector3(0, NeckTop + 4f, 0)), 40);
-                if (!Has("tourjuice_tour_quality")) Sound("cheer", 0.6f);   // puttr-app-2: the game's TOUR QUALITY sting (SoundFor) says it once recorded
             }
             else if (ratio > 0.9f)
             {
@@ -244,7 +239,6 @@ namespace PuttrArcade
                 _flash = 1f;
                 Burst(1f);
                 Arcade?.Celebrate(30, _bottle.TransformPoint(new Vector3(0, NeckTop + 1f, 0)));
-                if (!Has("tourjuice_make")) Sound("golf_clap", 0.5f);   // puttr-app-2: the game's own make (SoundFor) says it once recorded
             }
             yield return new WaitForSeconds(0.8f);
         }

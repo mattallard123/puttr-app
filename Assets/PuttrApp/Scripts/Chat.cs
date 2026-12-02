@@ -790,7 +790,10 @@ namespace PuttrApp
 
         internal static VisualElement Face()
         {
-            VisualElement face = Ui.Box("avatar chat-caddie-face", Ui.Icon("FillTarget", 16, Color.white));
+            // The Caddie's face is the Puttr mark in white on brand green (Matt, 2026-12-01), here and in a Support thread.
+            var mark = new Image { image = Resources.Load<Texture2D>("PuttrArcade/LogoMarkWhite"), tintColor = Color.white, scaleMode = ScaleMode.ScaleToFit };
+            mark.style.width = 18; mark.style.height = 18;
+            VisualElement face = Ui.Box("avatar chat-caddie-face", mark);
             face.style.backgroundColor = Ui.Green;   // the avatar ground: brand green, a white mark
             return face;
         }

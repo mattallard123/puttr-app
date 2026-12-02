@@ -8,6 +8,9 @@
 .lg-row { flex-direction: row; align-items: center; min-height: 64px; padding: 12px; border-top-width: 1px; border-top-color: rgb(38, 42, 46); }
 .lg-first { border-top-width: 0; }
 .lg-row:active { background-color: rgb(34, 38, 42); }
+/* On a TV the focused row keeps its size and its ring sits inside it (App.uss, "A row of a list on a TV"). */
+.tv .lg-row.tv-focus:focus { scale: 1 1; padding: 10px 9px 9px 9px; background-color: rgb(48, 53, 58); }
+.tv .lg-first.tv-focus:focus { padding-top: 9px; }
 /* The Player's own row, or their team's: a step lighter. No coloured outline. */
 .lg-mine { background-color: rgb(34, 38, 42); }
 .lg-mine:active { background-color: rgb(48, 53, 58); }

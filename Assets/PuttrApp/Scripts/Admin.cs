@@ -108,13 +108,17 @@ namespace PuttrApp
         public static VisualElement Mini(string text, Action onTap) => Ui.Button(text, onTap, "btn btn-ghost adm-mini");
 
         /// <summary>A row of filter chips, one on. The caller draws the row again when one is picked.</summary>
-        public static VisualElement Scopes(string[] names, int chosen, Action<int> pick)
+        /// <param name="count">count(i) > 0 puts that number on chip i (how many tickets are in a Support view).</param>
+        public static VisualElement Scopes(string[] names, int chosen, Action<int> pick, Func<int, int> count = null)
         {
             VisualElement row = Ui.Box("adm-scopes");
             for (int i = 0; i < names.Length; i++)
             {
                 int index = i;
-                row.Add(Ui.Box(i == chosen ? "scope scope-on" : "scope", Ui.Text(names[i].ToUpperInvariant(), "scope-text", Ui.Bold)).OnTap(() => pick(index)));
+                VisualElement chip = Ui.Box(i == chosen ? "scope scope-on adm-chip" : "scope adm-chip", Ui.Text(names[i].ToUpperInvariant(), "scope-text", Ui.Bold)).OnTap(() => pick(index));
+                int n = count != null ? count(i) : 0;
+                if (n > 0) chip.Add(Ui.Text(n > 99 ? "99+" : n.ToString(), "adm-chip-count", Ui.Bold));
+                row.Add(chip);
             }
             return row;
         }
@@ -156,12 +160,16 @@ namespace PuttrApp
     public sealed class AdminScreen : AppScreen
     {
         // Support leads (Matt, 2026-12-01): it is what an admin opens Admin for. The row scrolls sideways.
-        static readonly (string key, string name)[] Tabs = { ("support", "Support"), ("games", "Games"), ("sessions", "Sessions"), ("applications", "Coaches"), ("juniors", "Juniors") };
-        string _view = "open";   // the Support tab's view: open | mine | waiting | solved
+        static readonly (string key, string name)[] Tabs = { ("support", "Support"), ("analytics", "Analytics"), ("games", "Games"), ("sessions", "Sessions"), ("applications", "Coaches"), ("juniors", "Juniors") };
+        /// <summary>The Support view Admin opens on next (-app2Open adminfeedback); Needs reply otherwise.</summary>
+        public static string OpenView;
+        string _view = OpenView ?? "open";   // the Support tab's view: open | mine | waiting | solved
         readonly App _app;
         readonly VisualElement _tabs, _list;
         readonly TextField _search;
-        string _tab = "support";
+        /// <summary>The tab Admin opens on next (-app2Open analytics); Support otherwise.</summary>
+        public static string OpenOn;
+        string _tab = OpenOn ?? "support";
         bool _juniorsAll;
         List<object> _users;
 
@@ -238,6 +246,7 @@ namespace PuttrApp
                         if (AdminSupport.Open != before) { _tabs.Clear(); Draw(); AdminSupport.Queue(_app, _list, view, v => { _view = v; Load(); }, d); }   // the tab's own count
                     }, _ => Failed()));
                     break;
+                case "analytics": AdminAnalytics.Show(_list, () => _tab == "analytics" && _users == null); break;
                 case "games": App.Run(Api.Get("/club/analytics/games/", d => { if (asked == _tab) Games(J.List(d)); }, _ => Failed())); break;
                 case "sessions": App.Run(Api.Get("/admin/lab/sessions", d => { if (asked == _tab) Sessions(J.List(d)); }, _ => Failed())); break;
                 case "applications":
@@ -416,9 +425,9 @@ namespace PuttrApp
             _who = new VisualElement(); _devices = new VisualElement(); _overview = new VisualElement(); _lab = new VisualElement(); _putts = new VisualElement(); _support = new VisualElement(); _health = new VisualElement(); _orders = new VisualElement();
             // The last 20 putts come before the overview's Snapshot (Matt, 2026-11-30): they are what a support look starts with.
             // Their conversations with Puttr Support come straight after who they are (AdminSupport.ForPlayer).
-            // Then Puttr health (AdminSupport.Health): what their Puttr has been doing, with the rest of the overview's answer.
+            // Puttr health (AdminSupport.Health) sits under the overview's Snapshot (Matt, 2026-12-02): it comes with the overview's answer.
             // And their Shopify orders (AdminSupport.Orders), read live.
-            foreach (VisualElement part in new[] { _who, _support, _health, _orders, _devices, _putts, _overview, _lab }) body.Add(part);
+            foreach (VisualElement part in new[] { _who, _support, _orders, _devices, _putts, _overview, _lab }) body.Add(part);
             AdminSupport.Orders(app, _orders, userId);
             _who.Add(Page.Loading());
             LoadUser();
@@ -440,7 +449,7 @@ namespace PuttrApp
         {
             _overview.Clear();
             _overview.Add(Page.Note("Loading overview..."));
-            App.Run(Api.Get("/admin/user/overview/" + _userId, d => { _overview.Clear(); AdminSupport.Health(_health, J.Get(d, "health")); AdminOverview.Build(_app, _overview, d); }, why =>
+            App.Run(Api.Get("/admin/user/overview/" + _userId, d => { _overview.Clear(); AdminSupport.Health(_health, J.Get(d, "health")); AdminOverview.Build(_app, _overview, d, _health); }, why =>
             {
                 _overview.Clear();
                 Label retry = Ui.Text("Overview failed (" + why + "). Tap to retry.", "body-2", Ui.Bold);
@@ -463,8 +472,6 @@ namespace PuttrApp
             card.Add(Ui.Box("adm-head", Ui.Avatar(name, J.Str(u, "photoURL"), true), words).OnTap(() => ProfileScreen.Open(_app, _userId, u)));
             card.Add(Ui.Box("chips", J.Str(u, "persona").Length > 0 ? Ui.Text(J.Str(u, "persona"), "chip", Ui.Medium) : null, Ui.Text("Joined " + Adm.Day(u, "created_at"), "chip", Ui.Medium)));
             card.Add(Membership(u).Margin(12));
-            card.Add(Rows.Row("GraduationCap", "Coach (video library)", null, Rows.Switch(J.Int(u, "isCoach") == 1, on =>
-                App.Run(Api.Post("/admin/members/setCoach", new Dictionary<string, object> { { "userId", _userId }, { "isCoach", on ? 1 : 0 } }, _ => _app.Toast(on ? "Coach on." : "Coach off."), _ => { _app.Toast("Couldn't change it."); LoadUser(); })))));
             _who.Add(Ui.Box("pad", card));
         }
 
@@ -472,22 +479,25 @@ namespace PuttrApp
         {
             if (J.Flag(u, "isMember"))
             {
+                // Which membership (Puttr Club or Puttr Pro), when it began and when it runs out (Matt, 2026-12-02). A store
+                // subscription and a granted year (website order, comp, junior) can both be on the profile: the one that runs
+                // longer is the membership they have.
                 DateTime? sub = ProfileMath.Date(u, "subscriptionExpiration"), trial = ProfileMath.Date(u, "trialExpiration");
-                string label, detail = "";
-                DateTime? until;
-                if (sub != null && (trial == null || sub >= trial))
-                {
-                    string type = J.Str(u, "subscriptionType");
-                    label = type == "membership_1year" ? "Annual" : type == "membership_1month" ? "Monthly" : type.Length > 0 ? type : "Subscription";
-                    until = sub;
-                    detail = J.Str(u, "subscriptionPlatform");
-                }
-                else if (trial != null) { label = "Trial"; until = trial; }
-                else { label = "Active Member"; until = null; }
+                string type = J.Str(u, "subscriptionType"), source = J.Str(u, "membershipSource");
+                bool store = sub != null && (trial == null || sub >= trial);
+                bool pro = store ? type.StartsWith("pro_membership") : source == "shopify_pro";
+                string how = store
+                    ? (type.EndsWith("1year") ? "Annual" : type.EndsWith("1month") ? "Monthly" : type.Length > 0 ? type : "Subscription") + (J.Str(u, "subscriptionPlatform").Length > 0 ? ", " + J.Str(u, "subscriptionPlatform") : "")
+                    : source == "shopify" || source == "shopify_pro" ? "Website order" : source == "comp" ? "Comp" : source == "junior" ? "Junior" : source.Length > 0 ? source : "Granted";
+                DateTime? began = ProfileMath.Date(u, store ? "subscriptionPurchase" : "membershipStart"), until = store ? sub : trial;
                 bool expired = until != null && until.Value.Date < DateTime.UtcNow.Date;
-                Label date = Ui.Text(until == null ? "" : (expired ? "expired " : "until ") + until.Value.ToString("MMM d, yyyy", CultureInfo.InvariantCulture), "body-2", Ui.Bold);
-                if (expired) date.style.color = Ui.Red;
-                return Ui.Box("adm-member", Ui.Icon("Trophy", 20, Ui.Bright), Ui.Text("  " + label + "  ", "adm-name", Ui.Bold), date, Ui.Text(detail.Length > 0 ? "   ·   " + detail : "", "body-2", Ui.Regular));
+                string Day(DateTime? d) => d == null ? null : d.Value.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+                VisualElement rows = Ui.Box("",
+                    Adm.Row("Membership", (pro ? "Puttr Pro" : "Puttr Club") + "   ·   " + how, Ui.Bright),
+                    Adm.Row("Signed up", Day(began)),
+                    Adm.Row(expired ? "Expired" : "Expires", until == null ? "No end date" : Day(until), expired ? Ui.Red : (Color?)null));
+                rows[rows.childCount - 1].AddToClassList("adm-last");
+                return rows;
             }
             return Ui.Box("adm-actions", Ui.Button("Activate year", ActivateYear, "btn adm-first"), Ui.Button("Activate to date", ActivateDate, "btn btn-ghost"));
         }
@@ -572,7 +582,7 @@ namespace PuttrApp
         static string Pct(double made, double total) => total > 0 ? Mathf.RoundToInt((float)(made / total * 100)) + "%" : "–";
         static string R1(object row, string key) => J.Get(row, key) == null ? "–" : J.Num(row, key).ToString("0.0", CultureInfo.InvariantCulture);
 
-        public static void Build(App app, VisualElement into, object d)
+        public static void Build(App app, VisualElement into, object d, VisualElement underSnapshot = null)
         {
             object profile = J.Get(d, "profile"), auth = J.Get(d, "auth"), activity = J.Get(d, "activity"), games = J.Get(d, "games");
             object putts = J.Get(activity, "putts"), stats = J.Get(activity, "stats"), streak = J.Get(activity, "streak");
@@ -586,6 +596,7 @@ namespace PuttrApp
                 (J.Int(streak, "current_streak", J.Int(stats, "current_streak")) + "d", "Streak", "best " + J.Int(streak, "longest_streak", J.Int(stats, "longest_streak")) + "d"),
                 (Adm.Ago(putts, "lastPutt"), "Last putt", "first " + Adm.Day(putts, "firstPutt")),
                 (Adm.Ago(auth, "lastSignInTime"), "Last sign-in", string.Join(", ", J.List(J.Get(auth, "providers")).ConvertAll(p => p as string ?? J.Str(p, "providerId")))))));
+            if (underSnapshot != null) into.Add(underSnapshot);
 
             // Account
             VisualElement flags = Ui.Box("chips");
@@ -597,22 +608,17 @@ namespace PuttrApp
             if (J.Flag(auth, "disabled")) flags.Add(Adm.Pill("AUTH DISABLED", Ui.Red));
             if (J.Get(auth, "emailVerified") != null && !J.Flag(auth, "emailVerified")) flags.Add(Adm.Pill("Email unverified", Ui.Amber));
             object social = J.Get(d, "social");
-            var greens = J.List(J.Get(social, "greens")).ConvertAll(g => J.Str(g, "greenMac") + " (" + J.Int(g, "connects") + " connects, " + Adm.Ago(g, "lastConnect") + ")");
-            List<object> tokens = J.List(J.Get(social, "pushTokens"));
             object prefs = J.Get(social, "notifPrefs");
             object follow = J.Get(social, "follow");
             List<object> putters = J.List(J.Get(social, "putters"));
             object putter = putters.Find(p => J.Int(p, "isPrimary") == 1) ?? (putters.Count > 0 ? putters[0] : null);
             into.Add(Adm.Card("Account", null, flags,
-                Adm.Row("User ID", J.Str(profile, "userId")),
                 Adm.Row("Last sign-in", J.Get(auth, "lastSignInTime") != null ? Adm.Ago(auth, "lastSignInTime") + "   ·   " + Adm.Day(auth, "lastSignInTime") : "–"),
                 Adm.Row("Account created", Adm.Day(profile, "created_at")),
                 Adm.Row("Source", J.Str(profile, "membershipSource", J.Str(profile, "source"))),
                 Adm.Row("Persona / hand", Adm.Pair(J.Str(profile, "persona"), J.Str(profile, "handedness"))),
                 Adm.Row("Hometown / timezone", Adm.Pair(J.Str(profile, "homeTown"), J.Str(profile, "timezone"))),
                 Adm.Row("Handicap", J.Str(profile, "realHandicap", J.Str(profile, "handicap"))),
-                Adm.Row("Greens paired", greens.Count > 0 ? string.Join("\n", greens) : "none", greens.Count > 0 ? (Color?)null : Ui.Amber),
-                Adm.Row("Push tokens", tokens.Count > 0 ? tokens.Count + "   ·   last " + Adm.Ago(tokens[0], "updated_at") : "none", tokens.Count > 0 ? (Color?)null : Ui.Amber),
                 Adm.Row("Notifications", prefs == null ? "defaults" : "practice " + (J.Flag(prefs, "practice") ? "on" : "off") + "   ·   competition " + (J.Flag(prefs, "competition") ? "on" : "off") + "   ·   offers " + (J.Flag(prefs, "offers") ? "on" : "off")),
                 Adm.Row("Primary putter", putter == null ? "none" : (J.Str(putter, "brand") + " " + PuttersScreen.Clean(J.Str(putter, "model"))).Trim()),
                 Adm.Row("Followers / following", J.Int(follow, "followers", J.Int(profile, "followers")) + " / " + J.Int(follow, "following", J.Int(profile, "following")))));

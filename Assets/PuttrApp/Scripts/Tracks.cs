@@ -1416,7 +1416,11 @@ namespace PuttrApp
                 facts.Add(Ui.Text(TracksEngine.Hint(_club, _tee), "tracks-shot-hint", Ui.Medium));
                 // The putt to hit is the games' one tee marker (the feet large, the three tees, the ball on the one to putt
                 // from), at the device's size: a phone 46, a tablet 72, a TV 100.
-                plate.Add(Ui.Box("tracks-shot-main", Frame.TeeMarker(_club.Ft, _tee), facts));
+                VisualElement marker = Frame.TeeMarker(_club.Ft, _tee);
+                // On its side the marker is one row, the distance then the tees (Matt, 2026-12-02): stacked, the plate
+                // stood tall enough on a TV to cover the entry picture above it.
+                if (_wide) marker.AddToClassList("tee-marker-row");
+                plate.Add(Ui.Box("tracks-shot-main", marker, facts));
             }
             _shotBar.Add(plate);
             // On its side the bar keeps clear of the club list down the right.

@@ -13,9 +13,32 @@ namespace PuttrApp.Tests
             Assert.AreEqual("Nothing needs a reply", AdminSupportMath.Title("open", 0));
             Assert.AreEqual("1 needs a reply", AdminSupportMath.Title("open", 1));
             Assert.AreEqual("3 need a reply", AdminSupportMath.Title("open", 3));
-            Assert.AreEqual("2 with you", AdminSupportMath.Title("mine", 2));
+            // Three views, and no "Mine": a row says who has the ticket.
+            Assert.AreEqual(4, AdminSupportMath.Views.Length);
+            Assert.AreEqual("Nothing new", AdminSupportMath.Title("feedback", 0));
+            Assert.AreEqual("2 to look at", AdminSupportMath.Title("feedback", 2));
+            Assert.AreEqual("2 OF 5", AdminSupportMath.Rating(2));
+            Assert.AreEqual("NO RATING", AdminSupportMath.Rating(0));
+            Assert.AreEqual(0, AdminSupportMath.RatingLevel(1));
+            Assert.AreEqual(1, AdminSupportMath.RatingLevel(3));
+            Assert.AreEqual(2, AdminSupportMath.RatingLevel(5));
+            Assert.AreEqual(2, AdminSupportMath.RatingLevel(0));
+            Assert.AreEqual("REPLIED", AdminSupportMath.FeedbackState(J.Parse("{\"ticketId\":7,\"handled\":true}")));
+            Assert.AreEqual("DONE", AdminSupportMath.FeedbackState(J.Parse("{\"ticketId\":null,\"handled\":true}")));
+            Assert.AreEqual("", AdminSupportMath.FeedbackState(J.Parse("{\"handled\":false}")));
+            Assert.IsFalse(System.Array.Exists(AdminSupportMath.Views, v => v.key == "mine"));
             Assert.AreEqual("4 waiting on the Player", AdminSupportMath.Title("waiting", 4));
             Assert.AreEqual("9 solved", AdminSupportMath.Title("solved", 9));
+        }
+
+        [Test]
+        public void NeedsReplyAndWaitingSayHowManyAreInThem()
+        {
+            object counts = J.Parse("{\"open\":3,\"waiting\":1,\"mine\":1}");
+            Assert.AreEqual(3, AdminSupportMath.ViewCount("open", counts));
+            Assert.AreEqual(1, AdminSupportMath.ViewCount("waiting", counts));
+            Assert.AreEqual(0, AdminSupportMath.ViewCount("solved", counts));
+            Assert.AreEqual(0, AdminSupportMath.ViewCount("open", null));
         }
 
         [Test]

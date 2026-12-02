@@ -239,6 +239,26 @@ namespace PuttrApp
             Analytics.Track("connect_gate_shown");
             VisualElement dim = null;
             void Close() { _open = false; dim.RemoveFromHierarchy(); }
+            // A paired station: it waits for its own Puttr and says so. It is never offered another one.
+            if (Station.Locked)
+            {
+                string bay = Station.Name;
+                Label eyebrow = Ui.Caps(bay, "caps");
+                eyebrow.style.color = Ui.Amber;
+                VisualElement locked = Ui.Box("modal gate-card",
+                    eyebrow,
+                    Ui.Title("Can't find this station's Puttr", "title-20 fb-title"),
+                    Ui.Text("Check it is plugged in and switched on. This " + Station.Device + " only plays on " + bay + "'s Puttr, so it will not connect to another one.", "body-2 center", Ui.Regular).Margin(8),
+                    Ui.Button("Look again", () => { Close(); Green.Console.Bluetooth.Rescan(); app.Toast("Looking for " + bay + "'s Puttr."); }).Margin(16),
+                    Ui.Button("Staff: pair a different Puttr", () => { Close(); StaffPad.Ask(app); }, "btn btn-ghost").Margin(4),
+                    TestPutts.Available(app.Profile) ? Ui.Button("Use test putts", () => { _usingTestPutts = true; Close(); app.Toast("Test putts on. Tap start again."); }, "btn btn-ghost").Margin(4) : null,
+                    Ui.Button("Dismiss", Close, "btn btn-ghost").Margin(4));
+                locked.RegisterCallback<ClickEvent>(e => e.StopPropagation());
+                dim = Ui.Box("modal-dim", locked).OnBackdropTap(Close);
+                App.Layer(app.Toasts).Add(dim);
+                Perf.Wake(2f);
+                return;
+            }
             string words = !Tv.On ? "Connect to your Puttr console before starting a game. Make sure it is powered on and within range."
                 : PuttrBluetooth.Supported
                 ? "Turn your Puttr on near this TV. If it is too far for Bluetooth, put it on the same Wi-Fi as this TV: Puttr app, Settings, Connect Puttr to Wi-Fi."

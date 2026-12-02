@@ -45,6 +45,9 @@ namespace PuttrApp
             // An arcade game the app ends on its own game over page (the same test as LeaveArcadeAfter): no end card first.
             Arcade.AppOwnsGameOver = () => !HostMode.On && _playing && _rule == null && _round == null && _practice == null && _live == null;
             Arcade.AppExitConfirmed = () => _postOnExit = true;
+            // Start over (the pause card): a game played as itself goes back to its first putt (OnStarted, RestartRule).
+            // A round, a practice session, a live match and a Versus turn are not the arcade's to start again.
+            Arcade.AppCanStartOver = () => _round == null && _practice == null && _live == null && _versusNow == null;
             // The games' announcer (On Fire's calls, every game's distance and tee) speaks through the app's commentary,
             // which fetches the Puttr app's recordings and minds the Commentary switch.
             GameAudio.Speaker = GameVoice.Say;

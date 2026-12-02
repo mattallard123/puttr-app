@@ -136,6 +136,8 @@ namespace PuttrApp
             _body.Add(Ui.Section("Staff"));
             _body.Add(Ui.Box("pad", PinField(), Ui.Text("Four digits. Staff hold the logo and enter it to leave host mode, remove a score or start a new event.", "muted wrap", Ui.Regular)));
 
+            // Several Puttrs in one room: this device is paired to its own (kept on the device, not in the kit).
+            _body.Add(Rows.Card(Rows.Row("Target", Station.RowLabel, () => _app.Push(new StationScreen(_app)))).Margin(12));
             Page.Foot(_app, _body, Ui.Button("Start " + Host.ModeName(BrandKit.Mode) + " Mode", () => HostMode.Start(_app)));
             _body.Add(Form.Bottom(
                 Ui.Text(BrandKit.LocalOnly ? "A kit from a file: nothing here is saved." : "Changes save to your profile as you make them.", "muted center", Ui.Regular).Margin(12)));
@@ -641,6 +643,7 @@ namespace PuttrApp
             if (BrandKit.Str("hostId").Length == 0) BrandKit.Set("hostId", ClubIdFor(app.Profile, BrandKit.Kit));
             PlayerPrefs.SetInt(OnKey, 1);
             PlayerPrefs.Save();
+            Station.Apply();
             app.ShowHost(true);
         }
 
@@ -650,6 +653,7 @@ namespace PuttrApp
             EndSession();
             PlayerPrefs.SetInt(OnKey, 0);
             PlayerPrefs.Save();
+            Station.Apply();   // out of host mode the device connects as any other
             BrandKit.Dressing = false;
             app.ShowTabs("home");
         }
@@ -759,6 +763,7 @@ namespace PuttrApp
             Action close = () => dim.RemoveFromHierarchy();
             // No main button here: nothing on the staff pad is the usual next step. Clearing is the destructive one.
             VisualElement card = Ui.Box("modal", Ui.Title("Staff", "title-20"),
+                Ui.Button(Station.RowLabel, () => { close(); app.Push(new StationScreen(app)); }, "btn btn-ghost"),
                 Ui.Button("Clear the leaderboard", () =>
                 {
                     close();
@@ -929,6 +934,8 @@ namespace PuttrApp
                 if (line.Length > 0) plate.Add(Ui.Text(line, "sub wrap", Ui.Medium).Margin(title.Length > 0 ? 4 : 0));
                 _brand.Add(plate);
             }
+            // A paired station: its name and whether its own Puttr is connected, for staff looking down a row of them.
+            if (Station.Paired) _brand.Add(Station.Pill());
             _brand.style.maxWidth = 520;
             Root.Add(_brand);
 

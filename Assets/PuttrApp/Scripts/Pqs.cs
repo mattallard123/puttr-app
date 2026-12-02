@@ -26,7 +26,7 @@ namespace PuttrApp
             {
                 horizontalScrollerVisibility = ScrollerVisibility.Hidden,
                 verticalScrollerVisibility = ScrollerVisibility.Hidden,
-                touchScrollBehavior = ScrollView.TouchScrollBehavior.Elastic,
+                touchScrollBehavior = App.Desktop ? ScrollView.TouchScrollBehavior.Clamped : ScrollView.TouchScrollBehavior.Elastic,   // see Ui.Scroll
             };
             scroll.style.flexShrink = 1;
             scroll.Add(Para(Hi("PQS (Putting Quality Score)") + " is a simple score that shows how well you're putting overall. " + Hi("100 = PGA Tour average") + "; great putters score above 100.", 0));

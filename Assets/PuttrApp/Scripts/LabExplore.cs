@@ -132,13 +132,14 @@ namespace PuttrApp
             _putt = -1; // read the current putt again with what arrived
         }
 
-        // The portrait replay covering the screen, centred (resizeMode cover).
+        // The whole portrait replay at its own shape, centred, as large as the screen takes without cropping (Matt,
+        // 2026-12-02: covering a wide Mac window showed a zoomed-in slice of it). The pose shares the frame, so it stays on the Player.
         void Fit()
         {
             float W = _stageBox.layout.width, H = _stageBox.layout.height;
             if (float.IsNaN(W) || W <= 0 || H <= 0) return;
             float h = H, w = h * 9f / 16f;
-            if (w < W) { w = W; h = w * 16f / 9f; }
+            if (w > W) { w = W; h = w * 16f / 9f; }
             _frame.style.width = w;
             _frame.style.height = h;
             _frame.style.left = (W - w) / 2;

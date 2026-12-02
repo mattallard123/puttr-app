@@ -123,6 +123,13 @@ namespace PuttrApp
             // In a game that is only waiting for the next putt: 30 a second. A putt playing out, a touch, or anything
             // that wakes the app puts it straight back to 60 (the console's putt arrives through the socket regardless).
             if (InGame && LowPower && !PuttrArcade.Arcade.Busy && Time.unscaledTime > _awakeUntil) fps = 30;
+#if UNITY_TVOS
+            // An Apple TV never slows down. The Siri Remote's touch surface is read once a frame (RemoteSwipe), and
+            // a touch says nothing until the thumb has moved, so nothing can wake the loop in time: at 15 a second
+            // a quick swipe is one or two readings, or none, and the step was lost (Matt, 2026-12-01: swipes up
+            // did not always move the highlight). It is on mains power; the phone's heat is not its problem.
+            fps = 60;
+#endif
             if (OnDemandRendering.renderFrameInterval != 1) OnDemandRendering.renderFrameInterval = 1;
             if (Application.targetFrameRate != fps) Application.targetFrameRate = fps;
 

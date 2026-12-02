@@ -477,6 +477,8 @@ namespace PuttrApp
                 case "randomback": RandomMatch.OpenBack(this, "102", 9001, J.List(J.Get(Fixtures.For("/random/home"), "playBack"))[0]); break;
                 case "randomnone": Push(new RandomMatchScreen(this, J.Parse("{\"id\":0,\"title\":\"Putt-ball\",\"gameType\":\"PUTTBALL\",\"putts\":9}"))); break;
                 case "clubpay": Push(new ClubScreen(this, null)); break;
+                case "analytics": AdminScreen.OpenOn = "analytics"; goto case "admin";
+                case "adminfeedback": AdminScreen.OpenView = "feedback"; goto case "admin";
                 case "admin": for (float until = Time.realtimeSinceStartup + 8f; !Adm.IsAdmin(Profile) && Time.realtimeSinceStartup < until;) yield return null; ShowTabs("admin"); break;
                 case "adminuser": Push(new AdminUserScreen(this, "a")); break;
                 case "adminapp": Push(new AdminApplicationScreen(this, "31")); break;
@@ -497,6 +499,13 @@ namespace PuttrApp
                 case "livesetup": Push(new LiveSetupScreen(this)); break;
                 case "profiles": Push(new ProfilesScreen(this)); break;
                 case "addplayer": Push(new AddPlayerScreen(this)); break;
+                case "linkaccount": Push(new LinkAccountScreen(this)); break;
+                case "station": Push(new StationScreen(this, "find")); break;
+                case "stationprove": Push(new StationScreen(this, "prove")); break;
+                case "stationname": Push(new StationScreen(this, "name")); break;
+                case "stationpaired": Station.Preview("Bay 3"); Push(new StationScreen(this, "paired")); break;
+                case "stationgate": Station.Preview("Bay 3"); ConnectGate.Preview(this); break;
+                case "stationhome": Station.Preview("Bay 3"); ShowHost(true); break;
                 case "character": Push(new CharacterScreen(this, J.Parse("{\"userId\":\"k1\",\"name\":\"Mia\",\"avatar\":{\"animal\":\"fox\",\"color\":4}}"), true)); break;
                 case "gameview": Push(new GameViewScreen(this, "9001")); break;
                 case "challenges": Push(new ChallengesScreen(this)); break;

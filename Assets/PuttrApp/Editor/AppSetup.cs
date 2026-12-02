@@ -110,6 +110,9 @@ namespace PuttrApp.EditorTools
         /// One package for phones, tablets and TVs: Play sends it to TVs only once the Android TV form factor is
         /// added in Play Console, so a phone release does not reach TVs.
         /// </summary>
+        /// <summary>The Google Play version name, set for the Play build only; every other build keeps bundleVersion.</summary>
+        const string PlayVersion = "3.0.1";
+
         [MenuItem("Puttr 2/Build for Google Play")]
         public static void BuildAndroidPlay()
         {
@@ -131,13 +134,21 @@ namespace PuttrApp.EditorTools
             }
             bool bundle = EditorUserBuildSettings.buildAppBundle;
             var symbols = EditorUserBuildSettings.androidCreateSymbols;
+            var symbolLevel = UnityEditor.Android.UserBuildSettings.DebugSymbols.level;
+            var symbolFormat = UnityEditor.Android.UserBuildSettings.DebugSymbols.format;
             string name = PlayerSettings.Android.keystoreName, alias = PlayerSettings.Android.keyaliasName;
+            string version = PlayerSettings.bundleVersion;
             try
             {
+                // Play's version name runs ahead of the other platforms (Matt, 2026-12-02: 3.0.0 is live on Play).
+                PlayerSettings.bundleVersion = PlayVersion;
                 EditorUserBuildSettings.buildAppBundle = true;
-                // Native debug symbols (function names and lines, no code) zipped next to the bundle, for Play
-                // Console's crash and ANR reports: upload it under the release's App bundle explorer.
+                // Native debug symbols (function names and lines, no code) for Play Console's crash and ANR reports:
+                // inside the bundle (BUNDLE-METADATA), so Play takes them with the upload and stops warning that none
+                // were uploaded (2026-12-02), plus the zip next to the bundle as before.
                 EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Public;
+                UnityEditor.Android.UserBuildSettings.DebugSymbols.level = Unity.Android.Types.DebugSymbolLevel.SymbolTable;
+                UnityEditor.Android.UserBuildSettings.DebugSymbols.format = Unity.Android.Types.DebugSymbolFormat.Zip | Unity.Android.Types.DebugSymbolFormat.IncludeInBundle;
                 PlayerSettings.Android.useCustomKeystore = true;
                 PlayerSettings.Android.keystoreName = storePath;
                 PlayerSettings.Android.keystorePass = props["MYAPP_UPLOAD_STORE_PASSWORD"];
@@ -148,8 +159,11 @@ namespace PuttrApp.EditorTools
             finally
             {
                 // Back to the test build's settings: no upload key or password is left in ProjectSettings.
+                PlayerSettings.bundleVersion = version;
                 EditorUserBuildSettings.buildAppBundle = bundle;
                 EditorUserBuildSettings.androidCreateSymbols = symbols;
+                UnityEditor.Android.UserBuildSettings.DebugSymbols.level = symbolLevel;
+                UnityEditor.Android.UserBuildSettings.DebugSymbols.format = symbolFormat;
                 PlayerSettings.Android.keystoreName = name;
                 PlayerSettings.Android.keyaliasName = alias;
                 PlayerSettings.Android.keystorePass = "android";

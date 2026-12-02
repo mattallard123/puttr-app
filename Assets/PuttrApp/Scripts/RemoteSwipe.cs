@@ -1,7 +1,7 @@
 // A touch-surface remote (the Siri Remote) read as single d-pad steps: one swipe is one step, one way.
 //
-// The surface arrives twice, as a stick that follows the thumb and as a d-pad that snaps to eight ways (and lands on
-// diagonals). The stick decides while it moves. A swipe steps once, on the axis that is further out when it crosses
+// The surface arrives twice, as a stick that follows the thumb and as a d-pad that is both ways at once through every
+// touch. The stick decides; the d-pad is only ever a ring click. A swipe steps once, on the axis that is further out when it crosses
 // the step point; then the whole surface is locked (both axes, not each on its own) until the thumb has been at rest
 // for a moment, so a swipe that curves or settles on a diagonal never adds a second step to the side.
 //
@@ -21,12 +21,15 @@ namespace PuttrApp
     public sealed class RemoteSwipe
     {
         const float StepAt = 0.5f, RestBelow = 0.2f, RestFor = 0.22f, NoReverseFor = 0.35f, BusyFor = 0.4f;
-        const float FlickAt = 0.28f, FlickWithin = 0.3f, HoldAfter = 0.5f, HoldEvery = 0.13f, HoldStickBelow = 0.3f;
+        // A lifted thumb reads as nothing at all on both: that long with nothing and the next touch is a new swipe.
+        const float LiftFor = 0.05f, RingAfter = 0.04f;
+        float _ringAt = -1f;
+        const float FlickAt = 0.22f, FlickWithin = 0.45f, HoldAfter = 0.5f, HoldEvery = 0.13f, HoldStickBelow = 0.3f;
 
         bool _locked;
         // The touch under way: when it began, the furthest it has been, and whether it has stepped.
         bool _touching, _stepped;
-        float _touchAt;
+        float _touchAt, _liftAt;
         Vector2 _peak;
         // A held ring click: which way, since when, and when it last repeated.
         Vector2Int _hold;
@@ -58,11 +61,21 @@ namespace PuttrApp
             return Word(way);
         }
 
+        /// <summary>The surface was clicked (OK): the touch under way is a press, and its lift is no flick.</summary>
+        public void Clicked() { if (_touching) _stepped = true; }
+
         static string Word(Vector2Int dir) => dir.x < 0 ? "left" : dir.x > 0 ? "right" : dir.y > 0 ? "up" : "down";
 
         string Swipe(Vector2 stick, Vector2 dpad, float now)
         {
-            Vector2 d = stick.sqrMagnitude > 0.09f ? stick : dpad;
+            // The stick is the thumb. The d-pad is not: on the Siri Remote it is both ways at once from the first
+            // frame of every touch ((-1,1), then (-0.71,0.71)), often a frame before the stick has moved at all, and
+            // read as a full push it stepped sideways at once (recorded 2026-12-01: up swipes that went left, down
+            // swipes that went right). So the d-pad counts only as a click on a ring: one way only, with no travel
+            // on the stick, for longer than that one frame.
+            bool ring = stick == Vector2.zero && (Mathf.Abs(dpad.x) >= 0.99f) != (Mathf.Abs(dpad.y) >= 0.99f);
+            if (!ring) _ringAt = -1f; else if (_ringAt < 0f) _ringAt = now;
+            Vector2 d = ring && now - _ringAt >= RingAfter ? dpad : stick;
             float ax = Mathf.Abs(d.x), ay = Mathf.Abs(d.y), push = Mathf.Max(ax, ay);
             if (push > RestBelow) _activeAt = now;
             // The touch: from the first frame off rest to the first frame back at it.
@@ -73,6 +86,7 @@ namespace PuttrApp
             if (!down && _touching)
             {
                 _touching = false;
+                _liftAt = now;
                 // Lifted before the step point, having gone far enough fast enough: a flick, one step.
                 float px = Mathf.Abs(_peak.x), py = Mathf.Abs(_peak.y);
                 if (!_stepped && !_locked && Mathf.Max(px, py) >= FlickAt && now - _touchAt <= FlickWithin && !Mathf.Approximately(px, py))
@@ -83,14 +97,15 @@ namespace PuttrApp
             }
             if (_locked)
             {
-                if (push <= RestBelow && now - _activeAt > RestFor) _locked = false;
+                // The thumb has lifted, or has sat near where it landed for a moment. Waiting the longer rest after a
+                // lift too swallowed the next swipe whole when it came quickly (and each one swallowed held the lock
+                // for the one after).
+                if ((!down && now - _liftAt >= LiftFor) || (push <= RestBelow && now - _activeAt > RestFor)) _locked = false;
                 return null;
             }
             if (push < StepAt) return flick;
             _locked = true;
             _stepped = true;
-            // A d-pad diagonal says nothing about which way: whatever the stick shows breaks the tie.
-            if (Mathf.Approximately(ax, ay) && stick != Vector2.zero) { ax = Mathf.Abs(stick.x); ay = Mathf.Abs(stick.y); if (!Mathf.Approximately(ax, ay)) d = stick; }
             Vector2Int dir = ax >= ay ? new Vector2Int(d.x > 0f ? 1 : -1, 0) : new Vector2Int(0, d.y > 0f ? 1 : -1);
             // A swipe that swings back past the middle is not a step back.
             if (dir == -_lastDir && now - _lastAt < NoReverseFor) return null;

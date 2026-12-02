@@ -33,6 +33,8 @@ namespace PuttrApp
                     _console.useBluetooth = false;
                     _console.host = WifiHost;
                 }
+                // A paired station in Event or Venue mode: this device's own Puttr and no other (Station.cs).
+                if (Station.Locked) _console.LockBluetooth(Station.Id);
                 go.SetActive(true);
                 PuttrArcade.Arcade.SharedConsole = _console;
                 return _console;

@@ -183,6 +183,7 @@ namespace PuttrApp
                 if (step != null && keysJustActed) step = null;
                 if (Tv.Trace) Trace(now, stick, d, step);
                 if (step != null) { _padAt = now; Tv.Press(step); }
+                if (pad.buttonSouth.wasPressedThisFrame) _swipe.Clicked();
                 if (keysJustActed) return;
                 if (pad.buttonSouth.wasPressedThisFrame) { _padAt = now; Tv.Press("ok"); }
                 else if (pad.buttonEast.wasPressedThisFrame || pad.startButton.wasPressedThisFrame || pad.selectButton.wasPressedThisFrame) { _padAt = now; Tv.Press("back"); }

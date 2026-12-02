@@ -50,7 +50,7 @@ namespace Puttr
         /// has had BluetoothFirstSeconds without connecting, or cannot be used at all (no radio in this build, switched
         /// off, not allowed, or useBluetooth false). A host that was asked for by name is looked for straight away.
         /// </summary>
-        public bool WifiTurn => WifiFallback(useWifi, useBluetooth && PuttrBluetooth.Supported, Bluetooth.State, Bluetooth.Connected,
+        public bool WifiTurn => OnlyBluetooth.Length == 0 && WifiFallback(useWifi, useBluetooth && PuttrBluetooth.Supported, Bluetooth.State, Bluetooth.Connected,
             !string.IsNullOrEmpty(host), Time.realtimeSinceStartup - _bluetoothSince);
 
         /// <summary>The rule behind WifiTurn, on its own so it can be tested.</summary>
@@ -201,16 +201,57 @@ namespace Puttr
             if (logConnection && Bluetooth.Connected && _bluetoothLogged != Bluetooth.ConnectedId)
                 Debug.Log("Puttr: connected to " + Bluetooth.ConnectedName + " over Bluetooth");
             _bluetoothLogged = Bluetooth.Connected ? Bluetooth.ConnectedId : null;
-            if (!useBluetooth || Bluetooth.State != BluetoothState.Scanning || Bluetooth.Devices.Count == 0) return;
+            // Locked to one console and holding another (it was connected before the lock): let it go.
+            if (OnlyBluetooth.Length > 0 && Bluetooth.Connected && Bluetooth.ConnectedId != OnlyBluetooth) { Bluetooth.Disconnect(); return; }
+            if (!useBluetooth || HoldBluetooth || Bluetooth.State != BluetoothState.Scanning || Bluetooth.Devices.Count == 0) return;
             if (Time.realtimeSinceStartup < _bluetoothRetry) return;
+            string pick = PickBluetooth(Bluetooth.Devices, OnlyBluetooth, PlayerPrefs.GetString(PrefBluetooth, ""), consoleName);
+            if (pick == null) return;   // locked, and that console is not in range: wait for it
             _bluetoothRetry = Time.realtimeSinceStartup + 4f;
-            string last = PlayerPrefs.GetString(PrefBluetooth, "");
-            string pick = null;
-            foreach (PuttrBluetooth.Device d in Bluetooth.Devices) if (d.Id == last) pick = d.Id;
-            if (pick == null)
-                foreach (PuttrBluetooth.Device d in Bluetooth.Devices)
-                    if (string.Equals(d.Name.Trim(), consoleName, StringComparison.OrdinalIgnoreCase)) { pick = d.Id; break; }
-            Bluetooth.Connect(pick ?? Bluetooth.Devices[0].Id);
+            Bluetooth.Connect(pick);
+        }
+
+        /// <summary>
+        /// Which console in range to connect to, on its own so it can be tested. Locked to one (only): that one or
+        /// nothing, never another. Else the one used last time, else the one with this console's name, else the nearest
+        /// (the list is nearest first).
+        /// </summary>
+        public static string PickBluetooth(IReadOnlyList<PuttrBluetooth.Device> devices, string only, string last, string name)
+        {
+            if (devices == null || devices.Count == 0) return null;
+            if (!string.IsNullOrEmpty(only))
+            {
+                foreach (PuttrBluetooth.Device d in devices) if (d.Id == only) return d.Id;
+                return null;
+            }
+            if (!string.IsNullOrEmpty(last))
+                foreach (PuttrBluetooth.Device d in devices) if (d.Id == last) return d.Id;
+            foreach (PuttrBluetooth.Device d in devices)
+                if (string.Equals((d.Name ?? "").Trim(), name, StringComparison.OrdinalIgnoreCase)) return d.Id;
+            return devices[0].Id;
+        }
+
+        /// <summary>The one Bluetooth console this app may connect to, or empty for any (LockBluetooth).</summary>
+        public string OnlyBluetooth { get; private set; } = "";
+
+        /// <summary>While true nothing is connected to by itself: a page is listing what is in range for someone to choose from.</summary>
+        public bool HoldBluetooth;
+
+        /// <summary>
+        /// Several consoles in one room, one device each: connect to this console and no other, even when it is out
+        /// of range (the app waits for it). The WiFi search is off while locked, because it finds a console by its
+        /// name and every console has the same one. Empty unlocks.
+        /// </summary>
+        public void LockBluetooth(string id)
+        {
+            id = id ?? "";
+            if (id == OnlyBluetooth) return;
+            OnlyBluetooth = id;
+            _bluetoothRetry = 0f;
+            if (id.Length == 0) return;
+            _restart = true;   // drops a console held over WiFi: it may be someone else's
+            if (Bluetooth.Connected && Bluetooth.ConnectedId != id) Bluetooth.Disconnect();
+            else OnBluetoothChanged();
         }
         string _bluetoothLogged;
         float _bluetoothRetry;

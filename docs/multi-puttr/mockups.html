@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Several Puttrs in one room: mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,700;1,700&display=swap" rel="stylesheet">
+<style>
+  :root { --base:#0a0c0d; --surface:#15181b; --s2:#22262a; --line:#262a2e; --soft:#c4c9cd; --t2:#8b9399; --brand:#2d8c3c; --bright:#7ad446; --amber:#ffb300; --red:#ff5252; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#050606; color:#fff; font-family: Montserrat, system-ui, sans-serif; font-size:15px; line-height:1.45; }
+  main { max-width:1240px; margin:0 auto; padding:32px 24px 64px; }
+  h1 { font:italic 700 28px Montserrat; text-transform:uppercase; margin:0 0 8px; }
+  h2 { font:700 11px Montserrat; letter-spacing:.14em; text-transform:uppercase; margin:40px 0 12px; }
+  h2::before { content:"/ "; color:var(--bright); }
+  p { color:var(--soft); margin:0 0 12px; max-width:820px; }
+  .facts { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:16px; }
+  .fact { background:var(--surface); border:1px solid var(--line); border-radius:4px; padding:16px; }
+  .fact b { display:block; margin-bottom:4px; }
+  .fact span { color:var(--t2); font-size:13px; }
+  .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:32px 24px; }
+  figure { margin:0; }
+  figcaption { margin-top:12px; }
+  figcaption b { display:block; font:700 15px Montserrat; }
+  figcaption span { color:var(--t2); font-size:13px; }
+  .n { display:inline-block; width:22px; height:22px; line-height:22px; text-align:center; background:#fff; color:#000; border-radius:4px; font:700 11px Montserrat; margin-right:8px; }
+
+  /* An iPad on its side */
+  .pad { aspect-ratio:4/3; background:var(--base); border:1px solid #3a3f44; border-radius:14px; padding:20px 24px; position:relative; overflow:hidden; display:flex; flex-direction:column; }
+  .head { display:flex; align-items:center; height:36px; margin-bottom:12px; }
+  .back { color:var(--bright); font-weight:700; width:28px; }
+  .title { font:700 15px Montserrat; flex:1; text-align:center; margin-right:28px; }
+  .cols { display:flex; gap:20px; flex:1; min-height:0; }
+  .col { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .caps { font:700 10px Montserrat; letter-spacing:.14em; text-transform:uppercase; color:var(--t2); }
+  .green { color:var(--bright); }
+  .amberc { color:var(--amber); }
+  .h20 { font:italic 700 20px Montserrat; text-transform:uppercase; margin:4px 0 8px; }
+  .body2 { color:var(--soft); font-size:13px; }
+  .mut { color:var(--t2); font-size:12px; }
+  .block { background:var(--surface); border:1px solid var(--line); border-radius:4px; }
+  .row { display:flex; align-items:center; gap:12px; padding:11px 14px; border-bottom:1px solid var(--line); min-height:52px; }
+  .row:last-child { border-bottom:0; }
+  .row .grow { flex:1; min-width:0; }
+  .row b { display:block; font-size:14px; }
+  .row small { color:var(--t2); font-size:12px; }
+  .row.on { box-shadow: inset 3px 0 0 #fff; }
+  .chev { color:var(--t2); }
+  .bars { display:flex; align-items:flex-end; gap:3px; height:20px; width:26px; }
+  .bars i { width:5px; background:var(--s2); }
+  .bars i.f { background:var(--bright); }
+  .bars i:nth-child(1){height:6px}.bars i:nth-child(2){height:11px}.bars i:nth-child(3){height:15px}.bars i:nth-child(4){height:20px}
+  .btn { display:flex; align-items:center; justify-content:center; height:46px; background:var(--brand); color:#fff; font:italic 700 15px Montserrat; text-transform:uppercase; clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%); }
+  .btn.sec { background:var(--s2); height:40px; font-size:13px; }
+  .btn.red { background:var(--red); height:40px; font-size:13px; }
+  .btn.off { opacity:.4; }
+  .gap8 { margin-top:8px; } .gap12 { margin-top:12px; } .gap16 { margin-top:16px; } .push { margin-top:auto; }
+  .chip { display:inline-block; border:1px solid var(--line); border-radius:4px; padding:7px 12px; font:700 10px Montserrat; letter-spacing:.14em; text-transform:uppercase; margin:0 6px 6px 0; }
+  .chip.on { background:#fff; color:#000; border-color:#fff; }
+  .field { background:var(--surface); border:1px solid var(--line); border-radius:4px; padding:12px 14px; font-weight:500; }
+  .dot { width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:8px; }
+  .pill { display:inline-flex; align-items:center; background:var(--surface); border-radius:4px; padding:9px 12px; font:700 10px Montserrat; letter-spacing:.14em; text-transform:uppercase; }
+  /* The mat seen from above, as a flat diagram (not 3D) */
+  .mat { flex:1; background:var(--surface); border:1px solid var(--line); border-radius:4px; position:relative; min-height:120px; }
+  .mat .strip { position:absolute; left:12%; right:12%; top:38%; height:24%; background:var(--s2); border-radius:4px; }
+  .mat .hole { position:absolute; right:16%; top:50%; width:18px; height:18px; margin-top:-9px; border-radius:50%; background:#000; border:2px solid #fff; }
+  .mat .ball { position:absolute; left:40%; top:50%; width:12px; height:12px; margin-top:-6px; border-radius:50%; background:#fff; }
+  .mat .path { position:absolute; left:calc(40% + 14px); right:calc(16% + 22px); top:50%; border-top:2px dashed var(--bright); }
+  .bar { padding:9px 12px; border-top:1px solid var(--line); position:absolute; left:0; right:0; bottom:0; }
+  /* The host home behind a card */
+  .arena { position:absolute; inset:0; background:#0e1113; }
+  .arena .brand { position:absolute; left:24px; top:20px; font:italic 700 20px Montserrat; }
+  .arena .tiles { position:absolute; left:24px; right:24px; bottom:20px; display:flex; gap:12px; }
+  .arena .tile { flex:1; height:86px; background:var(--surface); border:1px solid var(--line); border-radius:4px; padding:10px; display:flex; align-items:flex-end; font:italic 700 13px Montserrat; text-transform:uppercase; }
+  .arena .top { position:absolute; right:24px; top:20px; }
+  .dim { position:absolute; inset:0; background:#000; opacity:.72; }
+  .modal { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:58%; background:var(--surface); border:1px solid var(--line); border-radius:4px; padding:20px; }
+  table { border-collapse:collapse; width:100%; max-width:980px; }
+  td, th { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; font-size:13px; }
+  th { font:700 10px Montserrat; letter-spacing:.14em; text-transform:uppercase; color:var(--t2); }
+  td { color:var(--soft); } td b { color:#fff; }
+  @media (max-width:900px) { .grid, .facts { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Several Puttrs in one room</h1>
+  <p>Mockups for Event Mode and Venue Mode, one iPad per Puttr. Nothing is built. The idea: each iPad is paired to one Puttr once, by staff, and from then on it connects to that Puttr and no other.</p>
+
+  <div class="facts">
+    <div class="fact"><b>Why it goes wrong today</b><span>The app connects to the last Puttr it was told to use, else one named like this device, else the nearest. Nothing tells it which one is "its" Puttr, so in a room of them it takes whichever is free.</span></div>
+    <div class="fact"><b>Every Puttr looks the same</b><span>They all advertise under the same name and have no light or number the app can use. The only sure way to tell which one an iPad is talking to is to roll a ball into it.</span></div>
+    <div class="fact"><b>The fix needs no new firmware</b><span>The app already sees every free Puttr in range with its signal strength, and each has an identity the iPad can remember. Pairing, the lock and the station name all live in the app.</span></div>
+  </div>
+
+  <h2>Staff pair the iPad once</h2>
+  <div class="grid">
+
+    <figure>
+      <div class="pad">
+        <div class="arena"><div class="brand">FOUR SEASONS</div><div class="tiles"><div class="tile">Ten Pin</div><div class="tile">On Fire</div><div class="tile">Derby</div><div class="tile">Horse</div></div></div>
+        <div class="dim"></div>
+        <div class="modal">
+          <div class="h20">Staff</div>
+          <div class="block gap8">
+            <div class="row on"><div class="grow"><b>This iPad's Puttr</b><small>Not paired. Connects to any Puttr nearby</small></div><span class="chev">›</span></div>
+            <div class="row"><div class="grow"><b>Remove a score</b></div><span class="chev">›</span></div>
+            <div class="row"><div class="grow"><b>Start a new event</b></div><span class="chev">›</span></div>
+          </div>
+          <div class="btn sec gap12">Leave host mode</div>
+        </div>
+      </div>
+      <figcaption><b><span class="n">1</span>A new row on the staff pad</b><span>Behind the staff PIN that already exists, so guests cannot change it. The row always says what this iPad is paired to.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="pad">
+        <div class="head"><span class="back">‹</span><span class="title">This iPad's Puttr</span></div>
+        <div class="cols">
+          <div class="col">
+            <div class="caps green">Step 1 of 3</div>
+            <div class="h20">Stand at the Puttr</div>
+            <div class="body2">Hold this iPad beside the Puttr it belongs to. The nearest one is listed first.</div>
+            <div class="mut gap12">A Puttr already connected to another iPad is not listed. Pair the stations one at a time.</div>
+            <div class="btn push">Use the nearest</div>
+          </div>
+          <div class="col">
+            <div class="caps">Puttrs in range</div>
+            <div class="block gap8">
+              <div class="row on"><div class="bars"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i></div><div class="grow"><b>Puttr</b><small>Nearest</small></div><span class="chev">›</span></div>
+              <div class="row"><div class="bars"><i class="f"></i><i class="f"></i><i></i><i></i></div><div class="grow"><b>Puttr</b><small>Further away</small></div><span class="chev">›</span></div>
+              <div class="row"><div class="bars"><i class="f"></i><i></i><i></i><i></i></div><div class="grow"><b>Puttr</b><small>Further away</small></div><span class="chev">›</span></div>
+            </div>
+            <div class="mut gap8">Looking… the list updates as you move.</div>
+          </div>
+        </div>
+      </div>
+      <figcaption><b><span class="n">2</span>Pick by standing next to it</b><span>Signal strength orders the list. It is a good first guess but not proof, which is what the next step is for.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="pad">
+        <div class="head"><span class="back">‹</span><span class="title">This iPad's Puttr</span></div>
+        <div class="cols">
+          <div class="col">
+            <div class="caps green">Step 2 of 3</div>
+            <div class="h20">Roll a ball into it</div>
+            <div class="body2">Putt one ball on the Puttr in front of you. If this iPad sees it, you have the right one.</div>
+            <div class="pill gap16" style="align-self:flex-start"><span class="dot" style="background:var(--amber)"></span>Waiting for a putt</div>
+            <div class="btn sec push">Try the next Puttr</div>
+          </div>
+          <div class="col">
+            <div class="mat"><div class="strip"></div><div class="ball"></div><div class="path"></div><div class="hole"></div><div class="bar caps">Connected · Waiting for a putt</div></div>
+          </div>
+        </div>
+      </div>
+      <figcaption><b><span class="n">3</span>Prove it with one putt</b><span>The iPad connects and waits. A putt arriving is the proof. If the ball rolls and nothing shows here, the iPad is on a neighbour's Puttr: one tap moves to the next in the list.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="pad">
+        <div class="head"><span class="back">‹</span><span class="title">This iPad's Puttr</span></div>
+        <div class="cols">
+          <div class="col">
+            <div class="caps green">Step 3 of 3</div>
+            <div class="h20">Name this station</div>
+            <div class="body2">Guests and staff see this name on the screen, so everyone knows which iPad goes with which Puttr.</div>
+            <div class="field gap12">Bay 3</div>
+            <div class="gap12"><span class="chip">Bay 1</span><span class="chip">Bay 2</span><span class="chip on">Bay 3</span><span class="chip">Bay 4</span><span class="chip">Bay 5</span><span class="chip">Bay 6</span></div>
+            <div class="btn push">Lock to this Puttr</div>
+          </div>
+          <div class="col">
+            <div class="mat"><div class="strip"></div><div class="hole" style="background:var(--brand)"></div><div class="bar caps green">Putt seen · 6 ft · Holed</div></div>
+          </div>
+        </div>
+      </div>
+      <figcaption><b><span class="n">4</span>Name it and lock it</b><span>The name is kept on the iPad with the Puttr's identity. Locked means this iPad never connects to a different Puttr, even if its own is switched off.</span></figcaption>
+    </figure>
+  </div>
+
+  <h2>What guests and staff see afterwards</h2>
+  <div class="grid">
+
+    <figure>
+      <div class="pad">
+        <div class="arena">
+          <div class="brand">FOUR SEASONS</div>
+          <div class="top"><span class="pill"><span class="dot" style="background:var(--bright)"></span>Bay 3 · Connected</span></div>
+          <div class="tiles"><div class="tile">Ten Pin</div><div class="tile">On Fire</div><div class="tile">Derby</div><div class="tile">Horse</div></div>
+        </div>
+      </div>
+      <figcaption><b><span class="n">5</span>The station name on the host home</b><span>One pill, top right: the station and its connection. Staff can glance down a row of iPads and see every bay is on its own Puttr.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="pad">
+        <div class="arena">
+          <div class="brand">FOUR SEASONS</div>
+          <div class="top"><span class="pill"><span class="dot" style="background:var(--amber)"></span>Bay 3 · Looking</span></div>
+          <div class="tiles"><div class="tile">Ten Pin</div><div class="tile">On Fire</div><div class="tile">Derby</div><div class="tile">Horse</div></div>
+        </div>
+        <div class="dim"></div>
+        <div class="modal">
+          <div class="caps amberc">Bay 3</div>
+          <div class="h20">Can't find this bay's Puttr</div>
+          <div class="body2">Check it is plugged in and switched on. This iPad only plays on Bay 3's Puttr, so it will not connect to another one.</div>
+          <div class="btn gap16">Look again</div>
+          <div class="btn sec gap8">Staff: pair a different Puttr</div>
+        </div>
+      </div>
+      <figcaption><b><span class="n">6</span>When its Puttr is missing, it waits</b><span>Today the app would quietly take a neighbour's Puttr. Locked, it says so and keeps looking. Swapping in a replacement Puttr needs the staff PIN and runs the same three steps.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="pad">
+        <div class="head"><span class="back">‹</span><span class="title">This iPad's Puttr</span></div>
+        <div class="cols">
+          <div class="col">
+            <div class="caps green">Paired</div>
+            <div class="h20">Bay 3</div>
+            <div class="block">
+              <div class="row"><div class="grow"><b>Connected</b><small>Over Bluetooth · Firmware 2.4.1</small></div><span class="dot" style="background:var(--bright)"></span></div>
+              <div class="row"><div class="grow"><b>Station name</b><small>Bay 3</small></div><span class="chev">›</span></div>
+              <div class="row"><div class="grow"><b>Check with a putt</b><small>Roll a ball to confirm it is still the right one</small></div><span class="chev">›</span></div>
+            </div>
+            <div class="btn sec push">Pair a different Puttr</div>
+            <div class="btn red gap8">Unpair</div>
+          </div>
+          <div class="col">
+            <div class="mat"><div class="strip"></div><div class="hole"></div><div class="bar caps">Bay 3 · Last putt 2 min ago</div></div>
+          </div>
+        </div>
+      </div>
+      <figcaption><b><span class="n">7</span>The same row once paired</b><span>Staff can rename the station, re-check with a putt after moving furniture, swap the Puttr or unpair. Unpair returns the iPad to today's behaviour.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="pad">
+        <div class="head"><span class="title" style="margin:0">Connect card, outside host mode</span></div>
+        <div class="cols">
+          <div class="col">
+            <div class="block">
+              <div class="row"><div class="grow"><b>Connected to Puttr</b><small>Over Bluetooth</small></div><span class="dot" style="background:var(--bright)"></span></div>
+            </div>
+            <div class="caps gap16">Other Puttrs nearby</div>
+            <div class="block gap8">
+              <div class="row"><div class="bars"><i class="f"></i><i class="f"></i><i class="f"></i><i></i></div><div class="grow"><b>Puttr</b><small>Tap to use this one instead</small></div><span class="chev">›</span></div>
+            </div>
+            <div class="mut gap8">Shown only when more than one Puttr is in range. The one you choose is remembered.</div>
+          </div>
+        </div>
+      </div>
+      <figcaption><b><span class="n">8</span>Optional: the same choice for everyone</b><span>A household, shop or coach with two Puttrs has the same problem and no host mode. The connect card could list the others and remember the choice.</span></figcaption>
+    </figure>
+  </div>
+
+  <h2>How it behaves</h2>
+  <table>
+    <tr><th>Situation</th><th>Today</th><th>Paired and locked</th></tr>
+    <tr><td><b>iPad opens the app</b></td><td>Takes the last Puttr used, else the nearest free one</td><td>Connects to its own Puttr only</td></tr>
+    <tr><td><b>Its Puttr is off or unplugged</b></td><td>Connects to a neighbour's Puttr</td><td>Shows screen 6 and waits</td></tr>
+    <tr><td><b>Bluetooth fails, Wi-Fi fallback</b></td><td>Finds any Puttr on the network by name</td><td>Wi-Fi fallback is off while locked, since it cannot tell Puttrs apart</td></tr>
+    <tr><td><b>A Puttr is replaced</b></td><td>Whatever happens to be nearest</td><td>Staff PIN, then the three pairing steps</td></tr>
+    <tr><td><b>An iPad is replaced</b></td><td>Same</td><td>The pairing lives on the iPad, so the new one is paired from scratch</td></tr>
+  </table>
+
+  <h2>For you to decide</h2>
+  <table>
+    <tr><th>Question</th><th>What I would do</th></tr>
+    <tr><td><b>Is screen 8 in scope?</b></td><td>Yes, as a second step. It reuses the same list and fixes the two-Puttr household.</td></tr>
+    <tr><td><b>Wi-Fi fallback while locked</b></td><td>Off. The alternative is pinning the Puttr's network address during pairing, which breaks when the venue's router hands out a new one.</td></tr>
+    <tr><td><b>Station names</b></td><td>Free text with Bay 1 to 6 as quick picks. Venues may want "Table", "Lane" or a sponsor name.</td></tr>
+    <tr><td><b>Later, in firmware</b></td><td>Give each Puttr its own name (for example Puttr 4F2A) and a light that flashes on request. That would make step 2 a tap on a name, but it needs an update on every unit, so it should not hold this up.</td></tr>
+  </table>
+</main>
+</body>
+</html>

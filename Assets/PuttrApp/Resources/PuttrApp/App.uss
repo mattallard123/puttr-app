@@ -1041,6 +1041,11 @@
 .tracks-shot-main { flex-direction: row; align-items: center; margin-top: 2px; }
 /* The tee marker sits in the shot plate here, so it gives up its own plate. */
 .tracks-shot-main > .tee-marker { background-color: rgb(10, 12, 13); border-width: 0; padding: 0 0 4px 0; }
+/* On its side: the distance, then the tees beside it, so the plate is low and stays under the entry picture. */
+.tracks-shot-main > .tee-marker-row { padding: 0; }
+.tracks-shot-main > .tee-marker-row .tee-marker-top { margin-left: 0; }
+.tracks-shot-main > .tee-marker-row .tee-spots { margin-left: 16px; }
+.tracks-shot-main > .tee-marker-row.tee-marker-tv .tee-spots { margin-left: 24px; }
 .tracks-ft { flex-direction: row; align-items: flex-end; flex-shrink: 0; }
 .tracks-ft-n { color: rgb(255, 255, 255); margin: 0; padding: 0; }
 .tracks-ft-u { color: rgb(196, 201, 205); margin-left: 4px; margin-right: 0; margin-top: 0; padding: 0; }
@@ -1240,12 +1245,14 @@
 /* Support for admins (AdminSupport.cs). Admin's tabs: one row that scrolls sideways. */
 .adm-strip { flex-grow: 0; flex-shrink: 0; }
 .adm-strip .scope.adm-chip { flex-direction: row; align-items: center; flex-shrink: 0; }
+.adm-scopes > .scope.adm-chip { flex-direction: row; align-items: center; }
 .adm-chip-count { min-width: 18px; height: 18px; border-radius: 4px; background-color: rgb(45, 140, 60); font-size: 11px; color: rgb(255, 255, 255); -unity-text-align: middle-center; padding: 0 4px; margin: 0 0 0 8px; }
 .scope-on .adm-chip-count { color: rgb(255, 255, 255); }
 .sup-right { align-items: flex-end; flex-shrink: 0; }
 .sup-right > .adm-line { margin-top: 0; }
 .sup-right > .sup-who { color: rgb(255, 255, 255); margin-top: 4px; }
 .sup-right > .sup-second { margin-top: 4px; }
+.sup-right > .sup-rating { margin-top: 4px; }
 .sup-dot.sup-dot-row { margin-left: 0; margin-right: 8px; }
 .sup-facts { flex-shrink: 0; padding: 0 16px 8px 16px; }
 .sup-strip { flex-direction: row; align-items: center; padding: 12px; }
@@ -1263,7 +1270,7 @@
 .caps.sup-flag { margin-top: 4px; }
 .caps.sup-flag-top { margin-bottom: 8px; }
 .sup-hole { margin: 4px 0 8px 0; background-color: rgb(10, 12, 13); }
-.sup-hole-view { height: 96px; }
+.sup-hole-view { width: 100%; max-width: 320px; height: 236px; align-self: center; overflow: hidden; }
 .sup-hole-bar { align-items: center; padding: 8px 12px; background-color: rgb(21, 24, 27); border-top-width: 1px; border-top-color: rgb(38, 42, 46); }
 .sup-area .unity-base-text-field__input { min-height: 88px; -unity-text-align: upper-left; white-space: normal; }
 /* Tracks course cards: the whole course from overhead (TracksArt), 2:1, the hole numbers laid over it. */
@@ -1397,6 +1404,11 @@
 /* A text field for the remote (Tv.TextEntry): looks like .field, takes the focus ring, OK opens the TV's keyboard. */
 .tv-putt-hint { font-size: 13px; margin-top: 10px; }
 /* A settings row on a TV (a switch row is one target): the whole ring, also on the last row of a card, which has no rule under it. */
+/* A row of a list on a TV (a leaderboard row): the ring sits inside the row and nothing grows. A row is as wide as
+   its card, so a row that grew (scale) was cut off at both ends, the place and the score with it, and the ring's 3px
+   pushed what the row holds inward. The padding gives up what the ring takes, so nothing in the row moves. (League's
+   rows: League.uss.) */
+.tv .tourn-leader-head.tv-focus:focus { scale: 1 1; padding: 5px 9px; background-color: rgb(48, 53, 58); }
 .tv .set-row.tv-focus { border-radius: 4px; }
 .tv .set-row.tv-focus:focus { border-width: 3px; border-color: rgb(255, 255, 255); scale: 1.02 1.02; }
 /* Every text field on a TV is one remote target (Tv.AdoptFields): the ring goes on the box that is seen, the input. */
@@ -1945,6 +1957,22 @@
 .game-column .spot-row-way { margin-top: 2px; }
 .game-column .set-card .set-row { min-height: 44px; padding: 4px 0; }
 .game-column .choice-item { padding: 8px 4px; }
+
+/* Admin > Analytics (AdminAnalytics.cs): cards of one chart each, two to a row when the page is wide. */
+.ana-card { padding: 12px; }
+.ana-trend { height: 220px; }
+.ana-read { position: absolute; right: 10px; top: 0; font-size: 11px; letter-spacing: 1.2px; color: rgb(255, 255, 255); }
+.ana-bar { flex-direction: row; align-items: center; min-height: 26px; }
+.ana-bar-name { width: 36%; font-size: 13px; color: rgb(196, 201, 205); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 8px; }
+.ana-bar-track { flex-grow: 1; flex-basis: 0; height: 10px; }
+.ana-bar-fill { height: 10px; min-width: 2px; background-color: rgb(45, 140, 60); }
+.ana-bar-n { width: 56px; font-size: 15px; -unity-text-align: middle-right; }
+.ana-months { flex-direction: row; height: 220px; }
+.ana-month { flex-grow: 1; flex-basis: 0; align-items: center; padding: 0 2px; }
+.ana-month-n { font-size: 11px; color: rgb(196, 201, 205); height: 16px; -unity-text-align: middle-center; }
+.ana-month-track { flex-grow: 1; align-self: stretch; justify-content: flex-end; }
+.ana-month-bar { background-color: rgb(45, 140, 60); }
+.ana-month-name { font-size: 11px; letter-spacing: 0.4px; color: rgb(139, 147, 153); margin-top: 6px; -unity-text-align: middle-center; }
 
 /* ── Random opponent (RandomMatch.cs; docs/random-opponent): the matchup card ── */
 .rm-card { padding-bottom: 0; }

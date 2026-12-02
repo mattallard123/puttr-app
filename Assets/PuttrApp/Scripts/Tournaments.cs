@@ -503,7 +503,7 @@ namespace PuttrApp
                 prizeRow = Ui.Box("row tourn-prize",
                     Ui.Icon("Trophy", 24, Ui.Gold),
                     Ui.Box("grow tourn-prize-words", Ui.Text("Prize details", "body", Ui.Bold), Ui.Text(prize, "body-2 tourn-prize-text", Ui.Medium)));
-                if (link.StartsWith("http")) { prizeRow.Add(Ui.Icon("CaretRight", 14, Ui.Faint)); prizeRow.OnTap(() => Application.OpenURL(link)); }
+                if (link.StartsWith("http") && !Tv.On) { prizeRow.Add(Ui.Icon("CaretRight", 14, Ui.Faint)); prizeRow.OnTap(() => Application.OpenURL(link)); }
             }
 
             // The same words in both shapes: the status, the name, the dates and Players, what it is, who hosts it.

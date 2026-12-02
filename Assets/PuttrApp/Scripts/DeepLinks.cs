@@ -49,7 +49,9 @@ namespace PuttrApp
         {
             if (string.IsNullOrEmpty(url)) return null;
             Match m = Regex.Match(url, @"^https?://[^/]+/w/(.+)$", RegexOptions.IgnoreCase);
-            if (!m.Success) m = Regex.Match(url, @"^https?://app\.puttr\.co/((?:game|tournament|play|improve|league|versus)(?:/.*)?)$", RegexOptions.IgnoreCase);
+            // The query is allowed after a bare route word too: Klaviyo adds ?_kx=... to where its link goes, and
+            // /play?_kx=... must open the app's page, not fall to the browser.
+            if (!m.Success) m = Regex.Match(url, @"^https?://app\.puttr\.co/((?:game|tournament|play|improve|league|versus)(?:/[^?#]*)?)(?:[?#].*)?$", RegexOptions.IgnoreCase);
             if (!m.Success) m = Regex.Match(url, @"^puttr://(.+)$", RegexOptions.IgnoreCase);
             if (!m.Success) return null;
             string path = Regex.Replace(m.Groups[1].Value, @"[?#].*$", "");
@@ -88,12 +90,7 @@ namespace PuttrApp
                 case "game": if (id.Length > 0) app.Push(new GameViewScreen(app, id)); break;
                 case "tournament":
                     if (id.Length == 0) { app.Push(new TournamentsScreen(app)); break; }
-                    App.Run(Api.Get("/tournaments/details/" + id, d =>
-                    {
-                        object row = J.First(d) ?? d;
-                        if (J.Get(row, "id") == null && row is Dictionary<string, object> r) r["id"] = id;
-                        app.Push(new TournamentScreen(app, row));
-                    }, _ => app.Push(new TournamentsScreen(app))));
+                    App.Run(Tournament(app, id));
                     break;
                 case "play":
                     if (id.Length == 0) { app.ShowTabs("play"); break; }
@@ -110,6 +107,21 @@ namespace PuttrApp
                 case "checkin": if (id.Length > 0) App.Run(Checkin(app, id)); break;
                 case "tv": if (id.Length > 0) App.Run(TvClaim(app, id)); break;
             }
+        }
+
+        // A tournament's page. The page is drawn from the tournament's own row (title, dates, art, prize, host,
+        // whether the Player is in), which only the lists carry: /tournaments/details answers with the rounds
+        // alone, and a page opened from that had a leaderboard under an empty card. So the row is looked for
+        // where the Tournaments page gets it: open ones, then invitations, then the ones that have ended.
+        static IEnumerator Tournament(App app, string id)
+        {
+            foreach (string path in new[] { "/tournaments/upcoming", "/tournaments/PRIVATE", "/tournaments/past" })
+            {
+                object row = null;
+                yield return Api.Get(path, d => row = J.List(d).Find(t => J.Str(t, "id") == id), _ => { });
+                if (row != null) { app.Push(new TournamentScreen(app, row)); yield break; }
+            }
+            app.Push(new TournamentsScreen(app));
         }
 
         // A coach's invite: who it is from, then follow them.

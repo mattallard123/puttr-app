@@ -78,6 +78,27 @@ namespace PuttrApp.Tests
         }
 
         [Test]
+        public void DeepLinksParseEveryShape()
+        {
+            CollectionAssert.AreEqual(new[] { "tournament", "165" }, DeepLinks.Parse("https://app.puttr.co/tournament/165"));
+            CollectionAssert.AreEqual(new[] { "tournament", "165" }, DeepLinks.Parse("https://app.puttr.co/tournament/165?_kx=abc.XyZ"));
+            CollectionAssert.AreEqual(new[] { "tournament" }, DeepLinks.Parse("https://app.puttr.co/tournament/"));
+            // Klaviyo's query after a bare route word: these used to fall to the browser.
+            CollectionAssert.AreEqual(new[] { "play" }, DeepLinks.Parse("https://app.puttr.co/play?_kx=abc.XyZ"));
+            CollectionAssert.AreEqual(new[] { "improve" }, DeepLinks.Parse("https://app.puttr.co/improve?_kx=abc"));
+            CollectionAssert.AreEqual(new[] { "league" }, DeepLinks.Parse("https://app.puttr.co/league#top"));
+            CollectionAssert.AreEqual(new[] { "versus" }, DeepLinks.Parse("https://app.puttr.co/versus"));
+            CollectionAssert.AreEqual(new[] { "play", "1620" }, DeepLinks.Parse("puttr://play/1620"));
+            CollectionAssert.AreEqual(new[] { "coach", "AB 12" }, DeepLinks.Parse("https://api.puttr.co/w/coach/AB%2012?x=1"));
+            // Not the app's: the web app's other pages, a route word that only starts the same, other hosts.
+            Assert.IsNull(DeepLinks.Parse("https://app.puttr.co/"));
+            Assert.IsNull(DeepLinks.Parse("https://app.puttr.co/leaderboard/12"));
+            Assert.IsNull(DeepLinks.Parse("https://app.puttr.co/players"));
+            Assert.IsNull(DeepLinks.Parse("https://puttr.co/play"));
+            Assert.IsNull(DeepLinks.Parse(""));
+        }
+
+        [Test]
         public void GreetingUsesTheFirstName()
         {
             Assert.AreEqual("Good morning, Sam", HomeScreen.Greeting(8, "Sam"));

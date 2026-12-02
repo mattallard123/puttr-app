@@ -245,3 +245,14 @@ Steps 1 to 3 are the replacement and ship together. 4 and 5 stand alone and can 
 ## Open questions
 
 None. Ready to build from step 1.
+
+## After step 6: app feedback in admin (2026-12-01)
+
+Matt: star ratings and feedback should come into admin, so we can answer somebody or follow up.
+
+- Support's queue has a fourth chip, **Feedback**: every answer to the app's feedback card from the last 90 days (Mongo `app_feedback`), newest first, with the rating, the words, what it was about, and the phone and app version.
+- One **needs a look** when it has words or three stars or fewer. Those carry the dot and make the chip's count. The Support badge is still Needs reply only.
+- A tap opens it. **Reply** starts a conversation in the Player's app (a ticket, source `admin`, subject "Your feedback") that opens with "Rated Puttr 2 of 5 after On Fire" and their own words, then the reply; they get the usual push. **Mark done** takes it off the count. Feedback sent signed out, or from a Kid profile, cannot be answered.
+- The email to info@puttr.co for every answer is unchanged. No push to admins for feedback.
+- API: `GET /admin/support/tickets?view=feedback`, `POST /admin/support/feedback/:id/reply`, `POST /admin/support/feedback/:id/done`; `counts.feedback` on every queue read. No migration.
+- Built and tested; Mac build has it. API not deployed, so the chip is empty against production until it is.

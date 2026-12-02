@@ -11,6 +11,7 @@
 //   POST /family/pin {pin | pin:null, current}
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -99,6 +100,34 @@ namespace PuttrApp
         public static object Family;
 
         public static void Load(Action<object> done) => App.Run(Api.Get("/family/", data => { Family = data; done?.Invoke(data); }, _ => done?.Invoke(null)));
+
+        /// <summary>Accounts linked to this one in the Puttr app's Household (GET /profile/household/, accepted rows that
+        /// are not profiles on this account): Players with their own sign-in who can be seated in a game on this
+        /// device, their putts saved to their own account. Linking is not built here yet; the links made there still count.</summary>
+        public static List<object> Linked = new List<object>();
+        static string _linkedFor;
+
+        public static void LoadLinked(Action done) => App.Run(Api.Get("/profile/household/", data =>
+        {
+            Linked = J.List(data).Where(x => J.Int(x, "status") == 1 && !J.Flag(x, "family") && J.Str(x, "userId").Length > 0).ToList();
+            _linkedFor = Auth.Uid;
+            done?.Invoke();
+        }, _ => { }));
+
+        /// <summary>Every account this one has asked to link, in the API's words: status 1 accepted, else still waiting.</summary>
+        public static void LoadLinks(Action<List<object>> done) => App.Run(Api.Get("/profile/household/", data =>
+        {
+            List<object> rows = J.List(data).Where(x => !J.Flag(x, "family") && J.Str(x, "userId").Length > 0).ToList();
+            Linked = rows.Where(x => J.Int(x, "status") == 1).ToList();
+            _linkedFor = Auth.Uid;
+            done?.Invoke(rows);
+        }, _ => done?.Invoke(null)));
+
+        /// <summary>Requests from other accounts to seat this Player in their games (GET /profile/householdInvites/), not yet answered.</summary>
+        public static void LoadRequests(Action<List<object>> done) => App.Run(Api.Get("/profile/householdInvites/", data => done?.Invoke(J.List(data)), _ => done?.Invoke(new List<object>())));
+
+        /// <summary>The linked accounts of whoever is signed in now (none until they load, or after a switch).</summary>
+        public static List<object> LinkedNow => _linkedFor == Auth.Uid ? Linked : new List<object>();
 
         /// <summary>Shown when there is anyone to switch to: a managed player, or an owner with players.</summary>
         public static bool HasSwitch(object profile) => Kid.Managed(profile) || J.Int(profile, "familyCount") > 0;
@@ -286,6 +315,7 @@ namespace PuttrApp
     {
         readonly App _app;
         readonly VisualElement _body;
+        readonly VisualElement _requests = new VisualElement(), _links = new VisualElement();
 
         public ProfilesScreen(App app)
         {
@@ -328,6 +358,14 @@ namespace PuttrApp
                 add.SetEnabled(!full);
                 _body.Add(Ui.Box("pad", add, full ? Ui.Text("You have all " + max + " players. Remove one to add another.", "body-2 center profiles-full", Ui.Regular) : null));
             }
+            // Players with their own account: the requests waiting on this Player, then the accounts this one has linked.
+            if (owner)
+            {
+                _body.Add(_requests);
+                _body.Add(_links);
+                Profiles.LoadRequests(DrawRequests);
+                Profiles.LoadLinks(DrawLinks);
+            }
             if (players.Count > 1)
             {
                 var ranked = new List<object>(players);
@@ -355,6 +393,68 @@ namespace PuttrApp
                 }))));
                 _body.Add(Ui.Box("pad", Ui.Text("Keeps other players out of purchases and settings.", "body-2", Ui.Regular)).Margin(8));
             }
+        }
+
+        // "Ava wants to add you": accepting lets that account seat this Player in games on their device.
+        void DrawRequests(List<object> requests)
+        {
+            _requests.Clear();
+            if (requests == null || requests.Count == 0) return;
+            _requests.Add(Ui.Section("Requests"));
+            VisualElement list = Ui.Box("glass set-card");
+            foreach (object r in requests)
+            {
+                object request = r;
+                string name = J.Str(r, "displayName", "A Player");
+                list.Add(Ui.Box("set-row", Ui.Avatar(name, J.Str(r, "photoURL")), Ui.Box("grow set-words", Ui.Text(name, "set-title", Ui.Bold), Ui.Text("Wants to add you to their games", "set-sub", Ui.Regular)), Ui.Icon("CaretRight", 16, Ui.Faint))
+                    .OnTap(() => Answer(request, name)));
+            }
+            list[list.childCount - 1].AddToClassList("set-row-last");
+            _requests.Add(Ui.Box("pad", list));
+        }
+
+        void Answer(object request, string name)
+        {
+            VisualElement dim = null;
+            void Send(int answer)
+            {
+                dim.RemoveFromHierarchy();
+                App.Run(Api.Post("/profile/household/inviteResponse", new Dictionary<string, object> { { "inviteId", J.Str(request, "id") }, { "inviteResponse", answer } },
+                    _ => { _app.Toast(answer == 1 ? "You can now play on " + name + "'s Puttr under your own account." : "Request declined."); Profiles.LoadRequests(DrawRequests); },
+                    _ => _app.Toast("Couldn't answer. Check your connection and try again.")));
+            }
+            VisualElement card = Ui.Box("modal", Ui.Title(name + " wants to add you", "title-20"),
+                Ui.Text("When you play a game on " + name + "'s Puttr, they can pick you as a Player and your putts are saved to your own account. Nothing else is shared, and either of you can remove the link.", "body-2", Ui.Regular).Margin(8),
+                Ui.Button("Accept", () => Send(1)), Ui.Secondary("Decline", () => Send(2)), Ui.Secondary("Not now", () => dim.RemoveFromHierarchy()));
+            card.RegisterCallback<ClickEvent>(e => e.StopPropagation());
+            dim = Ui.Box("modal-dim", card).OnBackdropTap(() => dim.RemoveFromHierarchy());
+            App.Layer(Root).Add(dim);
+        }
+
+        // Linked accounts: people with their own sign-in who can be picked in a game here. Waiting ones say so.
+        void DrawLinks(List<object> links)
+        {
+            _links.Clear();
+            _links.Add(Ui.Section("Linked accounts"));
+            if (links == null) { _links.Add(Page.Note("Couldn't load linked accounts. Check your connection and try again.")); return; }
+            if (links.Count > 0)
+            {
+                VisualElement list = Ui.Box("glass set-card");
+                foreach (object l in links)
+                {
+                    string id = J.Str(l, "userId"), name = J.Str(l, "displayName", "Player");
+                    bool accepted = J.Int(l, "status") == 1;
+                    list.Add(Ui.Box("set-row", Ui.Avatar(name, J.Str(l, "photoURL")), Ui.Box("grow set-words", Ui.Text(name, "set-title", Ui.Bold), Ui.Text(accepted ? "Their own account" : "Request sent. Waiting for them to accept", "set-sub", Ui.Regular)), Ui.Icon("CaretRight", 16, Ui.Faint))
+                        .OnTap(() => Dialog.Ask(_app.Toasts, accepted ? "Remove " + name + "?" : "Cancel the request?",
+                            accepted ? name + " will no longer be offered when you add Players to a game. Their account and stats are not changed." : name + " will no longer be able to accept it.",
+                            accepted ? "Remove" : "Cancel request",
+                            () => App.Run(Api.Get("/profile/householdRemove/" + id, _ => Profiles.LoadLinks(DrawLinks), _ => _app.Toast("Couldn't remove. Check your connection and try again."))), true)));
+                }
+                list[list.childCount - 1].AddToClassList("set-row-last");
+                _links.Add(Ui.Box("pad", list));
+            }
+            _links.Add(Ui.Box("pad", Ui.Secondary("Add someone with an account", () => _app.Push(new LinkAccountScreen(_app))),
+                Ui.Text("For a Player who signs in to Puttr on their own. Pick them in any game here and their putts are saved to their account.", "body-2", Ui.Regular).Margin(8)));
         }
 
         // Setting the PIN: choose it, then enter it again; a mismatch starts over with "Those did not match".
@@ -389,6 +489,76 @@ namespace PuttrApp
             Dialog.Ask(_app.Toasts, "Forgot your PIN?", "The PIN can only be turned off with the PIN. Your caddie can reset it for you: message them and say which account it is for.", "Message your caddie", () => _app.Push(new CaddieScreen(_app)));
     }
 
+    /// <summary>Add someone with an account: find a Player by name and ask to link them (GET /profile/householdInvite/:id).
+    /// Once they accept in their own app they are offered in every game's Add a Player sheet here, under their own account.</summary>
+    public sealed class LinkAccountScreen : AppScreen
+    {
+        readonly App _app;
+        readonly VisualElement _list = new VisualElement();
+        readonly Label _context;
+        readonly Dictionary<string, int> _status = new Dictionary<string, int>();   // who is asked already: 1 accepted, 0 waiting
+        List<object> _found = new List<object>();
+        string _asked = "";
+        const string Prompt = "Type two or more letters of their Puttr name.";
+
+        public LinkAccountScreen(App app)
+        {
+            _app = app;
+            Root = Page.Make(app, "Add an account", out VisualElement body);
+            if (Kid.Blocked(app, Kid.Owner, body)) return;
+            var field = new TextField();
+            field.textEdition.placeholder = "Search by name...";
+            field.textEdition.hidePlaceholderOnFocus = false;
+            field.AddToClassList("field");
+            field.RegisterValueChangedCallback(change => Search(change.newValue.Trim()));
+            _context = Ui.Text(Prompt, "body-2", Ui.Medium);
+            body.Add(Ui.Box("pad",
+                Ui.Text("They get a request in their Puttr app. Once they accept, pick them in any game here and their putts are saved to their own account.", "body-2", Ui.Regular),
+                field.Face(Ui.Medium).Margin(12), _context.Margin(8), _list));
+            Profiles.LoadLinks(links => { foreach (object l in links ?? new List<object>()) _status[J.Str(l, "userId")] = J.Int(l, "status") == 1 ? 1 : 0; Show(); });
+            field.schedule.Execute(() => field.Focus()).StartingIn(250);
+        }
+
+        void Search(string name)
+        {
+            _asked = name;
+            if (name.Length < 2) { _found = new List<object>(); _context.text = Prompt; Show(); return; }
+            App.Run(Api.Get("/members/search/" + UnityEngine.Networking.UnityWebRequest.EscapeURL(name).Replace("+", "%20") + "/", data =>
+            {
+                if (_asked != name) return;   // an answer to letters since typed over
+                _found = J.List(data);
+                _context.text = _found.Count == 0 ? "No Players found" : "Results for \"" + name + "\"";
+                Show();
+            }));
+        }
+
+        void Show()
+        {
+            _list.Clear();
+            if (_found.Count == 0) return;
+            VisualElement card = Ui.Box("glass set-card");
+            foreach (object m in _found)
+            {
+                string id = J.Str(m, "userId"), name = J.Str(m, "displayName", "Player");
+                bool asked = _status.TryGetValue(id, out int status);
+                VisualElement right = asked ? (VisualElement)Ui.Caps(status == 1 ? "Linked" : "Request sent", "caps") : Ui.Icon("Plus", 20, Ui.Bright);
+                VisualElement row = Ui.Box("set-row", Ui.Avatar(name, J.Str(m, "photoURL")), Ui.Box("grow set-words", Ui.Text(name, "set-title", Ui.Bold), Ui.Text(J.Str(m, "homeTown"), "set-sub", Ui.Regular)), right);
+                if (!asked) row.OnTap(() => Dialog.Ask(_app.Toasts, "Add " + name + "?", name + " gets a request in their Puttr app. Once they accept, you can pick them in any game on this Puttr.", "Send request", () => Send(id, name)));
+                card.Add(row);
+            }
+            card[card.childCount - 1].AddToClassList("set-row-last");
+            _list.Add(card.Margin(12));
+        }
+
+        void Send(string id, string name) => App.Run(Api.Get("/profile/householdInvite/" + id, _ =>
+        {
+            _status[id] = 0;
+            _app.Toast("Request sent to " + name + ".");
+            Show();
+        }, why => Dialog.Ask(_app.Toasts, why == "http_403" ? "That profile can't be linked" : "Couldn't send the request",
+            why == "http_403" ? name + " is a profile on someone else's account, with no sign-in of its own." : "Check your connection and try again.", "OK", () => { })));
+    }
+
     /// <summary>AddPlayer: a first name, which hand, and kid or not. A kid picks a character next.</summary>
     public sealed class AddPlayerScreen : AppScreen
     {
@@ -415,7 +585,10 @@ namespace PuttrApp
                 _name.Face(Ui.Medium).Margin(12),
                 Ui.Caps("Putts", "caps caps-green").Margin(4), Pick(new[] { "Right-handed", "Left-handed" }, 0, i => _left = i == 1).Margin(8),
                 Ui.Caps("Who is this for?", "caps caps-green").Margin(16), Pick(new[] { "A kid, under 13", "Teen or adult" }, 1, PickWho).Margin(8),
-                _kidNote.Margin(8)));
+                _kidNote.Margin(8),
+                Ui.Caps("Already on Puttr?", "caps caps-green").Margin(24),
+                Ui.Text("If they sign in to Puttr with their own account, link that account instead and keep their stats.", "body-2", Ui.Regular).Margin(4),
+                Ui.Secondary("Add someone with an account", () => { app.Pop(); app.Push(new LinkAccountScreen(app)); }).Margin(12)));
             Page.Foot(app, body, go);
         }
 

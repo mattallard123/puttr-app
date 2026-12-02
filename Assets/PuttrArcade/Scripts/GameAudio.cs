@@ -32,7 +32,7 @@ namespace PuttrArcade
         // Made here.
         readonly AudioClip _clack, _click, _thud, _tick, _uiMove, _softMiss;
         readonly AudioClip _rollLoop, _whirLoop, _engineLoop;
-        readonly AudioClip _roomTone, _fireRoar, _fireCrackle, _crowd, _crowdRoar, _space, _shimmer;
+        readonly AudioClip _fireRoar, _fireCrackle, _crowd, _crowdRoar, _space, _shimmer;
         readonly AudioClip _kick, _net, _ping, _whoosh, _douse, _launch, _bell, _boom, _land, _crash;
         // Recorded.
         readonly AudioClip _cup, _applause, _groan, _buzzer, _pins, _coin, _over;
@@ -68,7 +68,6 @@ namespace PuttrArcade
             _rollLoop = SlotOr("roll_loop", () => MakeRollLoop());
             _whirLoop = SlotOr("probe_loop", () => MakeWhirLoop());
             _engineLoop = SlotOr("engine_loop", () => MakeEngineLoop());
-            _roomTone = SlotOr("room_loop", () => MakeRoomTone());
             _fireRoar = SlotOr("fire_big_loop", () => MakeFireRoar());
             _fireCrackle = SlotOr("fire_small_loop", () => MakeFireCrackle());
             _crowd = SlotOr("crowd_loop", () => MakeCrowd(false));
@@ -89,7 +88,7 @@ namespace PuttrArcade
             _arrowShot = Slot("arrow_shot", _whoosh);
             _arrowHit = Slot("arrow_hit", _thud);
             _arrowMiss = Slot("arrow_miss", _arrowHit); // none dropped in: the same thud, played quieter
-            _range = Slot("range_loop", _roomTone);
+            _range = Slot("range_loop", null);
             // Baseball. The same: stand-ins until recordings are dropped in.
             _batCrack = Slot("bat_crack", _kick);
             _batSwing = SlotOr("bat_swing", () => MakeSwing());   // puttr-app-2: its own swish, not On Fire's whoosh
@@ -266,7 +265,7 @@ namespace PuttrArcade
                 case Scene.Range: _bed.clip = _range; _swell.clip = null; break;
                 case Scene.Ballpark: _bed.clip = _ballpark; _swell.clip = _crowdRoar; break;
                 case Scene.Quiet: _bed.clip = null; _swell.clip = null; break;   // puttr-app-2: no room tone at all (Free Putt and the games it hosts)
-                default: _bed.clip = _roomTone; _swell.clip = null; break;
+                default: _bed.clip = null; _swell.clip = null; break;   // puttr-app-2: no room tone under any game (Matt, 2026-12-02); a game's own bed is set below
             }
             _roll.clip = scene == Scene.Space ? _whirLoop : _rollLoop;
             // puttr-app-2: the game's own loops, where it has them. A game with its own bed and no swell of its own drops the
@@ -321,8 +320,8 @@ namespace PuttrArcade
                     break;
                 default:
                     // puttr-app-2: a game's own bed (a darts hall, an ice rink) is heard, and lifts a little with a good putt;
-                    // the room's own tone stays near silent.
-                    _bedWanted = _ownBed ? 0.26f + 0.1f * _excitement : 0.07f;
+                    // a game with none has no bed at all.
+                    _bedWanted = _ownBed ? 0.26f + 0.1f * _excitement : 0f;
                     _swellWanted = 0f;
                     break;
             }

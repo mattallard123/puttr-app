@@ -51,6 +51,10 @@ namespace PuttrArcade
         /// drawn (Matt, 2026-11-30: every game ends on the one page; the card before it was a second ending).</summary>
         public static System.Func<bool> AppOwnsGameOver;
         public static System.Action AppExitConfirmed;
+        /// <summary>puttr-app-2: whether the game in play can be started over from the pause card. Null: it can. The app
+        /// says no for a game it could not put back to its first putt (a round being entered, a live match).</summary>
+        public static System.Func<bool> AppCanStartOver;
+        bool CanStartOver => !Embedded || AppCanStartOver == null || AppCanStartOver();
         /// <summary>The app may hold putts back (a round that must be on camera before a putt counts). Null: every putt is played.</summary>
         public static System.Func<bool> AppAcceptsPutts;
         /// <summary>The app's own verdict on a putt (puttr-app's maths), given the distance and tee it was putted from:
@@ -1396,13 +1400,14 @@ namespace PuttrArcade
         }
 
         // In a game: stop and choose what next. The game waits behind the card.
-        bool _menu;
+        bool _menu, _menuStartOver;
 
         void OpenMenu()
         {
             if (_game == null || _phase == Phase.GameOver) return;
             _menu = true;
             _leaveAsk = false;
+            _menuStartOver = CanStartOver;
             // puttr-app-2: the game's own name (a rule game on Rule Stage said "Rule Stage" here, a round "Free Putt"),
             // and the difficulty being played, which inside the app is chosen on the game page and shown nowhere else.
             var notes = new List<string> { "The game is waiting for you.", "Putts are not counted while this is open." };
@@ -1411,7 +1416,7 @@ namespace PuttrArcade
             {
                 Icon = _game.Icon, Accent = _game.Accent, Eyebrow = "PAUSED", Headline = Shown(_game),
                 Notes = notes.ToArray(),
-                Buttons = new[] { "Keep playing", "Start over", Embedded ? "Exit" : "All games" },
+                Buttons = _menuStartOver ? new[] { "Keep playing", "Start over", Embedded ? "Exit" : "All games" } : new[] { "Keep playing", Embedded ? "Exit" : "All games" },
             });
         }
 
@@ -2351,7 +2356,7 @@ namespace PuttrArcade
                     return;
                 }
                 if (n == 0) CloseMenu();
-                else if (n == 1) StartGame(_selected);
+                else if (n == 1 && _menuStartOver) StartGame(_selected);
                 else LeavePlay();
                 return;
             }
@@ -2640,7 +2645,7 @@ namespace PuttrArcade
             }
 
             if (kb.escapeKey.wasPressedThisFrame || kb.mKey.wasPressedThisFrame) { if (_leaveAsk) CloseMenu(); else if (_phase == Phase.GameOver) ShowHome(); else LeavePlay(); return; }
-            if (kb.rKey.wasPressedThisFrame) { StartGame(_selected); return; }
+            if (kb.rKey.wasPressedThisFrame && CanStartOver) { StartGame(_selected); return; }
             if (_phase == Phase.GameOver && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)) { StartGame(_selected); return; }
             if (_phase == Phase.Ready && _game != null && !_menu)
             {

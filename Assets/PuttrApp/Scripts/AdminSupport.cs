@@ -21,7 +21,20 @@ namespace PuttrApp
     /// <summary>What the queue and a ticket say, apart from the screens (for the tests).</summary>
     public static class AdminSupportMath
     {
-        public static readonly (string key, string name)[] Views = { ("open", "Needs reply"), ("mine", "Mine"), ("waiting", "Waiting"), ("solved", "Solved") };
+        // No "Mine" view (Matt, 2026-12-01): each row already says who has it.
+        public static readonly (string key, string name)[] Views = { ("open", "Needs reply"), ("waiting", "Waiting"), ("solved", "Solved"), ("feedback", "Feedback") };
+
+        /// <summary>The number on a view's chip: how many tickets are in Needs reply or Waiting. Solved has none.</summary>
+        public static int ViewCount(string view, object counts) => view == "open" ? J.Int(counts, "open") : view == "waiting" ? J.Int(counts, "waiting") : view == "feedback" ? J.Int(counts, "feedback") : 0;
+
+        /// <summary>A rating as a row says it: "2 OF 5", or "NO RATING" for words alone.</summary>
+        public static string Rating(int rating) => rating >= 1 && rating <= 5 ? rating + " OF 5" : "NO RATING";
+
+        /// <summary>How a rating reads: 0 bad (one or two), 1 middling (three), 2 fine (four, five, or none given).</summary>
+        public static int RatingLevel(int rating) => rating >= 1 && rating <= 2 ? 0 : rating == 3 ? 1 : 2;
+
+        /// <summary>Where a piece of feedback stands, for the right of its row: answered, seen, or nothing.</summary>
+        public static string FeedbackState(object row) => J.Str(row, "ticketId").Length > 0 ? "REPLIED" : J.Flag(row, "handled") ? "DONE" : "";
 
         /// <summary>The section header over the queue.</summary>
         public static string Title(string view, int count)
@@ -29,8 +42,8 @@ namespace PuttrApp
             switch (view)
             {
                 case "open": return count == 0 ? "Nothing needs a reply" : count + (count == 1 ? " needs a reply" : " need a reply");
-                case "mine": return count + " with you";
                 case "waiting": return count + " waiting on the Player";
+                case "feedback": return count == 0 ? "Nothing new" : count + " to look at";
                 default: return count + " solved";
             }
         }
@@ -183,7 +196,10 @@ namespace PuttrApp
             object counts = J.Get(data, "counts");
             Count(J.Int(counts, "open"));
             int index = Array.FindIndex(AdminSupportMath.Views, v => v.key == view);
-            into.Add(Ui.Box("pad", Adm.Scopes(Array.ConvertAll(AdminSupportMath.Views, v => v.name), index, i => pick(AdminSupportMath.Views[i].key))));
+            // Needs reply and Waiting carry how many are in them (Matt, 2026-12-01); Solved only grows, so it has none.
+            into.Add(Ui.Box("pad", Adm.Scopes(Array.ConvertAll(AdminSupportMath.Views, v => v.name), index, i => pick(AdminSupportMath.Views[i].key),
+                i => AdminSupportMath.ViewCount(AdminSupportMath.Views[i].key, counts))));
+            if (view == "feedback") { Feedback(app, into, pick, data); return; }
             List<object> rows = J.List(J.Get(data, "tickets"));
             into.Add(Ui.Section(AdminSupportMath.Title(view, rows.Count)));
             if (rows.Count == 0) return;
@@ -207,8 +223,81 @@ namespace PuttrApp
             into.Add(col);
         }
 
+        static Color RatingColour(int rating) { int level = AdminSupportMath.RatingLevel(rating); return level == 0 ? Ui.Red : level == 1 ? Ui.Amber : Ui.Faint; }
+
+        /// <summary>What Players said on the app's feedback card, newest first (puttr-api app_feedback, 90 days). A dot marks
+        /// one still to look at: it has words, or three stars or fewer. A tap opens it to answer or mark done.</summary>
+        static void Feedback(App app, VisualElement into, Action<string> pick, object data)
+        {
+            List<object> rows = J.List(J.Get(data, "feedback"));
+            into.Add(Ui.Section(AdminSupportMath.Title("feedback", J.Int(J.Get(data, "counts"), "feedback"))));
+            if (rows.Count == 0) return;
+            VisualElement col = Adm.List();
+            DateTime now = DateTime.UtcNow;
+            foreach (object r in rows)
+            {
+                object row = r;
+                string name = J.Str(r, "name", "A Player");
+                int rating = J.Int(r, "rating");
+                VisualElement words = Adm.Words(name, J.Str(r, "comment"), J.Str(r, "about"));
+                string state = AdminSupportMath.FeedbackState(r);
+                VisualElement right = Ui.Box("sup-right", Ui.Text(AdminSupportMath.Short(ProfileMath.Date(r, "at"), now), "adm-line", Ui.Medium),
+                    Adm.Status(AdminSupportMath.Rating(rating), RatingColour(rating), "caps adm-status sup-rating"));
+                if (state.Length > 0) right.Add(Ui.Text(state, "adm-line sup-second", Ui.Medium));
+                VisualElement line = Adm.ListRow(col, Ui.Avatar(name, J.Str(r, "photo")), words, right);
+                if (J.Flag(r, "isNew")) line.Insert(0, Ui.Box("sup-dot sup-dot-row"));
+                line.OnTap(() => FeedbackSheet(app, into, row, () => pick("feedback")));
+            }
+            into.Add(col);
+        }
+
+        /// <summary>One piece of feedback in full. Reply opens a conversation in the Player's app with what they said at
+        /// the top; Done takes it off the count.</summary>
+        static void FeedbackSheet(App app, VisualElement over, object r, Action again)
+        {
+            string id = J.Str(r, "id"), userId = J.Str(r, "userId"), ticket = J.Str(r, "ticketId"), comment = J.Str(r, "comment"), device = J.Str(r, "device");
+            int rating = J.Int(r, "rating");
+            VisualElement dim = null;
+            VisualElement card = Ui.Box("modal", Ui.Title(J.Str(r, "name", "A Player"), "title-20"),
+                Adm.Status(AdminSupportMath.Rating(rating) + "  ·  " + J.Str(r, "about").ToUpperInvariant(), RatingColour(rating), "caps sup-wrap").Margin(8));
+            if (comment.Length > 0) card.Add(Ui.Text(comment, "body", Ui.Regular).Margin(12));
+            if (device.Length > 0) card.Add(Ui.Text(device, "body-2", Ui.Regular).Margin(8));
+            if (ticket.Length > 0)
+                card.Add(Ui.Button("Open conversation", () => { dim.RemoveFromHierarchy(); app.Push(new AdminTicketScreen(app, ticket)); }).Margin(16));
+            else if (J.Flag(r, "canReply"))
+            {
+                var field = new TextField { multiline = true, maxLength = 4000 };
+                field.textEdition.placeholder = "Your reply";
+                field.textEdition.hidePlaceholderOnFocus = false;
+                field.AddToClassList("field"); field.AddToClassList("sup-area");
+                card.Add(field.Face(Ui.Medium).Margin(16));
+                card.Add(Ui.Text("Starts a conversation from Puttr Support. They get a notification and reply in the app.", "body-2", Ui.Regular).Margin(8));
+                card.Add(Ui.Button("Reply", () =>
+                {
+                    string text = field.value.Trim();
+                    if (text.Length == 0) return;
+                    dim.RemoveFromHierarchy();
+                    App.Run(Api.Post("/admin/support/feedback/" + id + "/reply", new Dictionary<string, object> { { "message", text } },
+                        d => { again(); string t = J.Str(d, "ticketId"); if (t.Length > 0) app.Push(new AdminTicketScreen(app, t)); },
+                        _ => app.Toast("Could not send it. Try again.")));
+                }).Margin(12));
+            }
+            if (ticket.Length == 0 && J.Flag(r, "isNew"))
+                card.Add(Ui.Secondary("Mark done", () =>
+                {
+                    dim.RemoveFromHierarchy();
+                    App.Run(Api.Post("/admin/support/feedback/" + id + "/done", new Dictionary<string, object>(), _ => again(), _ => app.Toast("Could not save that. Try again.")));
+                }).Margin(8));
+            if (userId.Length > 0) card.Add(Ui.Button("Open Player", () => { dim.RemoveFromHierarchy(); app.Push(new AdminUserScreen(app, userId)); }, "btn btn-ghost"));
+            card.Add(Ui.Button("Close", () => dim.RemoveFromHierarchy(), "btn btn-ghost"));
+            card.RegisterCallback<ClickEvent>(e => e.StopPropagation());
+            dim = Ui.Box("modal-dim", card);
+            dim.RegisterCallback<ClickEvent>(_ => dim.RemoveFromHierarchy());
+            App.Layer(over).Add(dim);
+        }
+
         /// <summary>Puttr health on a Player's admin page: what their Puttr has been doing, from the app's own reports
-        /// and their saved putts (puttr-api supportHealth). Flags first, then the last hole reading against the window.</summary>
+        /// and their saved putts (puttr-api supportHealth). Flags first, then the last hole reading drawn on the mat's ramp.</summary>
         public static void Health(VisualElement into, object health)
         {
             into.Clear();
@@ -241,44 +330,56 @@ namespace PuttrApp
             into.Add(Ui.Box("pad", card));
         }
 
-        /// <summary>Where the Puttr read the hole, drawn over the window a correct reading falls in.</summary>
+        /// <summary>The circle the Puttr read as the hole, drawn where it was on the mat's ramp: the same picture of the
+        /// camera's view a putt's ball path is drawn on (AdminPutts.PathView), with a faint ring where the hole belongs.</summary>
         sealed class HoleView : VisualElement
         {
-            readonly float _x, _y, _d, _x0 = 270, _x1 = 370, _y0 = 30, _y1 = 170;
+            // The camera frame is 640 wide; the visible ramp is the middle 475 of it, from the top edge down 350.
+            const float CamW = 640f, SeenW = 475f, SeenH = 350f, SeenX = (CamW - SeenW) * 0.5f;
+            readonly float _x, _y, _d, _x0 = 270, _x1 = 370, _y0 = 30, _y1 = 170, _d0 = 80, _d1 = 130;
             readonly bool _ok;
 
             public HoleView(float x, float y, float d, bool ok, object window)
             {
                 _x = x; _y = y; _d = d; _ok = ok;
-                List<object> wx = J.List(J.Get(window, "x")), wy = J.List(J.Get(window, "y"));
+                List<object> wx = J.List(J.Get(window, "x")), wy = J.List(J.Get(window, "y")), wd = J.List(J.Get(window, "d"));
                 if (wx.Count == 2 && wx[0] is double a && wx[1] is double b) { _x0 = (float)a; _x1 = (float)b; }
                 if (wy.Count == 2 && wy[0] is double c && wy[1] is double e) { _y0 = (float)c; _y1 = (float)e; }
+                if (wd.Count == 2 && wd[0] is double f && wd[1] is double g) { _d0 = (float)f; _d1 = (float)g; }
                 AddToClassList("sup-hole-view");
-                generateVisualContent += Draw;
+                // Drawn on a child, so the ramp's edge cuts off a circle the camera placed partly outside it.
+                var canvas = new VisualElement { pickingMode = PickingMode.Ignore };
+                canvas.style.position = Position.Absolute;
+                canvas.style.left = canvas.style.top = canvas.style.right = canvas.style.bottom = 0;
+                canvas.generateVisualContent += Draw;
+                Add(canvas);
+                RegisterCallback<GeometryChangedEvent>(_ =>
+                {
+                    float want = Mathf.Round(resolvedStyle.width * SeenH / SeenW);
+                    if (want > 0f && Mathf.Abs(resolvedStyle.height - want) > 1f) style.height = want;
+                });
             }
 
             void Draw(MeshGenerationContext context)
             {
-                Rect r = contentRect;
-                if (r.width <= 0f || r.height <= 0f) return;
-                // The camera's view around the window: 400 x 240 of its pixels, the window in the middle.
-                float cx = (_x0 + _x1) * 0.5f, cy = (_y0 + _y1) * 0.5f, k = Mathf.Min(r.width / 400f, r.height / 240f);
-                Vector2 To(float px, float py) => new Vector2(r.center.x + (px - cx) * k, r.center.y + (py - cy) * k);
+                Rect r = context.visualElement.contentRect;
+                if (r.width <= 0f) return;
+                float k = r.width / SeenW;
+                Vector2 To(float px, float py) => new Vector2((px - SeenX) * k, py * k);
                 Painter2D p = context.painter2D;
-                p.lineWidth = 1.5f;
+                p.fillColor = Ui.Surface2;
+                p.BeginPath(); p.MoveTo(Vector2.zero); p.LineTo(new Vector2(r.width, 0)); p.LineTo(new Vector2(r.width, r.height)); p.LineTo(new Vector2(0, r.height)); p.ClosePath(); p.Fill();
+                // Where the hole belongs: the middle of the window a correct reading falls in, at its middle size.
+                p.lineWidth = 1f;
                 p.strokeColor = Ui.Faint;
-                Vector2 a = To(_x0, _y0), b = To(_x1, _y1);
-                p.BeginPath(); p.MoveTo(a); p.LineTo(new Vector2(b.x, a.y)); p.LineTo(b); p.LineTo(new Vector2(a.x, b.y)); p.ClosePath(); p.Stroke();
-                // The hole's centre, kept inside the picture when the reading is far off.
+                p.BeginPath(); p.Arc(To((_x0 + _x1) * 0.5f, (_y0 + _y1) * 0.5f), (_d0 + _d1) * 0.25f * k, 0f, 360f); p.Stroke();
+                // The circle it captured, at the place and size it read: solid with a ring, as a putt's hole is drawn.
                 Vector2 at = To(_x, _y);
-                float radius = Mathf.Max(6f, _d * 0.5f * k);
-                at.x = Mathf.Clamp(at.x, r.xMin + 4f, r.xMax - 4f);
-                at.y = Mathf.Clamp(at.y, r.yMin + 4f, r.yMax - 4f);
-                p.lineWidth = 3f;
-                p.strokeColor = _ok ? Ui.Bright : Ui.Red;
-                p.BeginPath(); p.Arc(at, radius, 0f, 360f); p.Stroke();
-                p.fillColor = _ok ? Ui.Bright : Ui.Red;
-                p.BeginPath(); p.Arc(at, 3f, 0f, 360f); p.Fill();
+                float radius = Mathf.Max(3f, _d * 0.5f * k);
+                p.fillColor = _ok ? (Color)Ui.Bright : Ui.Red;
+                p.BeginPath(); p.Arc(at, radius + 3f, 0f, 360f); p.Fill();
+                p.fillColor = Ui.Base;
+                p.BeginPath(); p.Arc(at, radius, 0f, 360f); p.Fill();
             }
         }
 

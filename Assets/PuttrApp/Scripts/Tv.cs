@@ -444,7 +444,7 @@ namespace PuttrApp
             if (trail && current == _trailTo && direction == Opposite(_trailWay) && _trailFrom != null)
             {
                 int back = all.IndexOf(_trailFrom);
-                if (back >= 0 && Pick(from, new List<Rect> { rects[back] }, null, direction) == 0) return _trailFrom;
+                if (back >= 0 && Pick(from, new List<Rect> { rects[back] }, null, direction) == 0 && !Between(from, rects, back, direction)) return _trailFrom;
             }
             int pick = Pick(from, rects, ranks, direction);
             // Off a path there is often nothing straight that way (its stops are scattered over a map): the nearest
@@ -494,6 +494,29 @@ namespace PuttrApp
                 foreach (VisualElement tab in best.parent.Children())
                     if (tab.ClassListContains("play-tab-on") && all.Contains(tab)) { best = tab; break; }
             return best;
+        }
+
+        // Something has come to lie between the focus and where it came from (a leaderboard row opened to its rounds
+        // after the focus came up onto it: Down went straight back to the row below, and the rounds could not be
+        // reached). In the beam, wholly on this side of the way back.
+        static bool Between(Rect from, IList<Rect> rects, int back, NavigationMoveEvent.Direction direction)
+        {
+            Rect to = rects[back];
+            for (int i = 0; i < rects.Count; i++)
+            {
+                Rect r = rects[i];
+                if (i == back || r.width <= 0f || r.height <= 0f) continue;
+                bool between;
+                switch (direction)
+                {
+                    case NavigationMoveEvent.Direction.Down: between = r.yMin >= from.yMax - from.height * 0.5f && r.yMax <= to.yMin + 1f && Gap(from.xMin, from.xMax, r.xMin, r.xMax) <= 0f; break;
+                    case NavigationMoveEvent.Direction.Up: between = r.yMax <= from.yMin + from.height * 0.5f && r.yMin >= to.yMax - 1f && Gap(from.xMin, from.xMax, r.xMin, r.xMax) <= 0f; break;
+                    case NavigationMoveEvent.Direction.Right: between = r.xMin >= from.xMax - from.width * 0.5f && r.xMax <= to.xMin + 1f && Gap(from.yMin, from.yMax, r.yMin, r.yMax) <= 0f; break;
+                    default: between = r.xMax <= from.xMin + from.width * 0.5f && r.xMin >= to.xMax - 1f && Gap(from.yMin, from.yMax, r.yMin, r.yMax) <= 0f; break;
+                }
+                if (between) return true;
+            }
+            return false;
         }
 
         /// <summary>

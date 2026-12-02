@@ -200,7 +200,9 @@ namespace PuttrApp
             {
                 horizontalScrollerVisibility = ScrollerVisibility.Hidden,
                 verticalScrollerVisibility = ScrollerVisibility.Hidden,
-                touchScrollBehavior = ScrollView.TouchScrollBehavior.Elastic,
+                // A finger pulls past the end and it springs back. A wheel cannot: with Elastic the wheel pushes the
+                // page past its end and it snaps back each frame, which flickers (Matt, 2026-12-01), so a computer clamps.
+                touchScrollBehavior = App.Desktop ? ScrollView.TouchScrollBehavior.Clamped : ScrollView.TouchScrollBehavior.Elastic,
             };
             scroll.AddToClassList(horizontal ? "hscroll" : "screen");
             // A page column: centred and at most 1000 wide when there is room (App.Layout .wide).
@@ -265,7 +267,9 @@ namespace PuttrApp
         public static VisualElement Section(string title, string link = null, Action onLink = null)
         {
             VisualElement row = Box("sec", Box("row", Text("/", "sec-slash ital", Bold), Text((title ?? "").ToUpperInvariant(), "sec-title", Bold)));
-            if (link != null) row.Add(Text(link, "sec-link").OnTap(onLink));
+            // With nothing to do it is words, not a link: no tap, and on a TV nothing for the remote to stop on
+            // (the tournament's "34 feet possible" took the focus on the way to the leaderboard).
+            if (link != null) { Label side = Text(link, "sec-link"); if (onLink != null) side.OnTap(onLink); row.Add(side); }
             return row;
         }
 

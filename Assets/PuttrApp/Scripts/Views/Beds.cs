@@ -31,20 +31,19 @@ namespace PuttrApp
     public sealed partial class TourJuiceGame
     {
         // No bed (Matt, 2026-11-21): Tour Juice plays with no background sound.
-        public override string SoundFor(Shot s) => Over ? GameSounds.Own("tourjuice_tour_quality", "rule_win")
-            : s.Title == "TOUR QUALITY" ? GameSounds.Own("tourjuice_tour_quality", "rule_bonus")
-            : s.Good ? GameSounds.Own("tourjuice_make", "rule_make") : GameSounds.Own("tourjuice_miss", "rule_miss");
+        // No sound effects either (Matt, 2026-12-02): only the voice is heard.
+        public override string SoundFor(Shot s) => null;
     }
 
     public sealed partial class SpeedDemonGame
     {
-        public override string Bed => GameSounds.Own("speeddemon_strip_loop", null);
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s) => GameSounds.Putt(this, s, "speeddemon_win", "speeddemon_make", "speeddemon_miss");
     }
 
     public sealed partial class MetalGame
     {
-        public override string Bed => GameSounds.Own("metal_forge_loop", null);
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         // A make plays no sound of its own, just the voice (Matt, 2026-11-21: the guitar riff on a make is gone).
         public override string SoundFor(Shot s) => Over ? GameSounds.Own("metal_win", "rule_win") : s.Good ? null : GameSounds.Own("metal_miss", "rule_miss");
     }
@@ -57,20 +56,20 @@ namespace PuttrApp
 
     public sealed partial class FullWorkoutGame
     {
-        public override string Bed => GameSounds.Own("fullworkout_gym_loop", null);
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s) => GameSounds.Putt(this, s, "fullworkout_win", "fullworkout_make", "fullworkout_miss");
     }
 
     public sealed partial class CompareGame
     {
-        public override string Bed => GameSounds.Own("compare_bay_loop", null);
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s) => GameSounds.Putt(this, s, "compare_result", "compare_make", "compare_miss");
     }
 
     // Center Cut keeps rule_make, rule_miss, rule_bonus and rule_win (its SoundFor is in RuleGamesD.cs; the scene plays the putt).
     public sealed partial class CenterCutGame
     {
-        public override string Bed => GameSounds.Own("centercut_bed_loop", null);
+        // No bed (Matt, 2026-12-02): Center Cut plays with no background sound.
     }
 
     public sealed partial class DeadCenterGame
@@ -81,14 +80,14 @@ namespace PuttrApp
 
     public sealed partial class AssessmentGame
     {
-        public override string Bed => GameSounds.Own("assessment_floor_loop", null);
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s) => GameSounds.Putt(this, s, "assessment_station", "assessment_make", "assessment_miss");
     }
 
     // HORSE: the scene plays the swish, the rim and the gym's cheer; a letter is the shot-clock buzzer.
     public sealed partial class HorseGame
     {
-        public override string Bed => GameSounds.Own("horse_gym_loop", null);
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s) => Over ? GameSounds.Own("horse_win", "rule_win")
             : s.Title == "LETTER" ? GameSounds.Own("horse_letter", "horse_neigh")
             : s.Good ? GameSounds.SceneOr("horse_cheer", "rule_make") : GameSounds.SceneOr("horse_rim", "rule_miss");
@@ -114,7 +113,7 @@ namespace PuttrApp
     // the second did; a hole is decided on the second Player's putt).
     public sealed partial class MatchPlayGame
     {
-        public override string Bed => "seaside_loop";
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s)
         {
             if (Over) return GameSounds.Own(Winner == 1 ? "matchplay_hole_lost" : "matchplay_win", "golf_clap");
@@ -128,7 +127,7 @@ namespace PuttrApp
     // High Striker: the bell over 80 is its own; the puck's slide and the dud are the scene's and the game's.
     public sealed partial class HighStrikerGame
     {
-        public override string Bed => "carnival_loop";
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s)
         {
             string putt = s.Points > 80 ? "bell_ding" : s.Points > 0 ? GameSounds.SceneOr("highstriker_puck", "rule_make") : GameSounds.Own("highstriker_dud", "rule_miss");
@@ -146,7 +145,7 @@ namespace PuttrApp
     // Leapfrog: the scene plays the frog, the lily pad and the water.
     public sealed partial class LeapfrogGame
     {
-        public override string Bed => "pond_loop";
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s) => Over ? GameSounds.Own("leapfrog_win", "rule_win")
             : s.Good ? GameSounds.SceneOr("leapfrog_make", "rule_make") : GameSounds.SceneOr("leapfrog_lilypad", "rule_miss");
     }
@@ -160,14 +159,14 @@ namespace PuttrApp
 
     public sealed partial class HighSideGame
     {
-        public override string Bed => "wind_loop";
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s) => Over ? GameSounds.Own("highside_win", "rule_win")
             : s.Good ? GameSounds.SceneOr("highside_make", "rule_make") : GameSounds.Own("highside_low_side", "rule_miss");
     }
 
     public sealed partial class SwitchbackGame
     {
-        public override string Bed => GameSounds.Own("switchback_drive_loop", null);
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s) => Over ? GameSounds.Own("switchback_win", "rule_win")
             : s.Good || s.Points > 0 ? GameSounds.SceneOr("switchback_make", "rule_make") : GameSounds.Own("switchback_miss", "rule_miss");   // a putt holed off the line still scored: never the miss sound
     }
@@ -175,20 +174,20 @@ namespace PuttrApp
     // Gears: the gear shift on a good putt is its own; the scene plays the clunk in.
     public sealed partial class GearsGame
     {
-        public override string Bed => GameSounds.Own("gears_machine_loop", null);
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s) => Over ? GameSounds.Own("gears_make", "rule_win") : s.Good ? "gear_shift" : GameSounds.Own("gears_grind", "rule_miss");
     }
 
     public sealed partial class GrooveGame
     {
-        public override string Bed => GameSounds.Own("groove_stage_loop", null);
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s) => GameSounds.Putt(this, s, "groove_win", "groove_make", "groove_scratch");
     }
 
     // Around the Clock: each hour reached chimes once; the clock's own chime ends it.
     public sealed partial class AroundTheClockGame
     {
-        public override string Bed => GameSounds.Own("clock_study_loop", null);
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s) => _won >= 0 ? "clock_chime" : Over ? GameSounds.Own("clock_chime", "rule_win")
             : s.Good ? GameSounds.Own("clock_hour", "rule_make") : GameSounds.Own("clock_miss", "rule_miss");
     }
@@ -198,7 +197,7 @@ namespace PuttrApp
 
     public sealed partial class PendulumGame
     {
-        public override string Bed => GameSounds.Own("pendulum_hall_loop", "room_loop");
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s) => Over ? GameSounds.Own("pendulum_make", "rule_win")
             : s.Title.Contains("×") ? GameSounds.Own("pendulum_multiplier", "rule_bonus")
             : s.Good ? GameSounds.Own("pendulum_make", "rule_make") : GameSounds.Own("pendulum_miss", "rule_miss");
@@ -206,7 +205,7 @@ namespace PuttrApp
 
     public sealed partial class WaltzGame
     {
-        public override string Bed => GameSounds.Own("waltz_ballroom_loop", "room_loop");
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s) => Over ? GameSounds.Own("waltz_swell", "rule_win")
             : s.Title.Contains("×") ? GameSounds.Own("waltz_make", "rule_bonus")
             : s.Good ? GameSounds.Own("waltz_make", "rule_make") : GameSounds.Own("waltz_miss", "rule_miss");
@@ -215,7 +214,7 @@ namespace PuttrApp
     // Pure: a PURE strike is the scene's singing bowl.
     public sealed partial class PureGame
     {
-        public override string Bed => GameSounds.Own("pure_cavern_loop", "space_shimmer_loop");
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s) => Over ? GameSounds.Own("pure_perfect", "rule_win")
             : s.Title.Contains("×") || s.Title.StartsWith("PURE") ? GameSounds.SceneOr("pure_perfect", "rule_bonus")
             : s.Good ? GameSounds.Own("pure_make", "rule_make") : GameSounds.Own("pure_miss", "rule_miss");
@@ -224,7 +223,7 @@ namespace PuttrApp
     // Carbon Copy: the scene stamps a match.
     public sealed partial class CarbonCopyGame
     {
-        public override string Bed => GameSounds.Own("carboncopy_office_loop", "probe_loop");
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s) => Over ? GameSounds.Own("carboncopy_match", "rule_win")
             : s.Good ? GameSounds.SceneOr("carboncopy_match", s.Title.Contains("×") || s.Title.StartsWith("PURE") || s.Title == "LEVEL CLEARED" ? "rule_bonus" : "rule_make")
             : GameSounds.Own("carboncopy_miss", "rule_miss");
@@ -233,7 +232,7 @@ namespace PuttrApp
     // Square Up: calibration putts are quiet; the scene plays the beam and the struck gate.
     public sealed partial class SquareUpGame
     {
-        public override string Bed => GameSounds.Own("squareup_arena_loop", "wind_loop");
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s) => Over ? GameSounds.Own("squareup_level", "rule_win")
             : s.Title == "LEVEL CLEARED" || s.Title == "GATE SET" ? GameSounds.Own("squareup_level", "rule_bonus")
             : s.Title.StartsWith("CALIB") ? null
@@ -242,7 +241,7 @@ namespace PuttrApp
 
     public sealed partial class StretchGame
     {
-        public override string Bed => GameSounds.Own("stretch_studio_loop", "range_loop");
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s) => Over ? GameSounds.Own("stretch_ok", "rule_win")
             : s.Title.Contains("×") || s.Title.StartsWith("PURE") || s.Title == "LEVEL CLEARED" ? GameSounds.Own("stretch_ok", "rule_bonus")
             : s.Good ? GameSounds.SceneOr("stretch_ok", "rule_make") : GameSounds.SceneOr("stretch_short", "rule_miss");
@@ -251,7 +250,7 @@ namespace PuttrApp
     // Lockdown ends when a run of breaks reaches the limit: the scene sounds the vault alarm.
     public sealed partial class LockdownGame
     {
-        public override string Bed => GameSounds.Own("lockdown_vault_loop", "probe_loop");
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s)
         {
             if (Over) return GameSounds.SceneOr("lockdown_alarm", "rule_win");
@@ -264,7 +263,7 @@ namespace PuttrApp
     // The Yips: the scene plays every hit, block, stage and the end; until those are recorded, the old calls.
     public sealed partial class TheYipsGame
     {
-        public override string Bed => GameSounds.Own("theyips_lair_loop", "fire_small_loop");
+        // No bed (Matt, 2026-12-02): no rule or sensor game has a background sound.
         public override string SoundFor(Shot s)
         {
             if (Over) return Won ? GameSounds.SceneOr("theyips_victory", "rule_win") : GameSounds.SceneOr("theyips_defeat", "game_over");

@@ -115,37 +115,37 @@ namespace PuttrApp.Tests
             new Game { Name = "Tracks", Files = new[] { AppDir + "TracksWorld.cs" }, New = S("tracks_roar"), Keeps = S("course_loop", "golf_drive", "golf_iron", "bunker", "splash", "golf_clap") },
 
             // Rule games
-            R("Tour Juice", "TourJuiceScene.cs", S("tourjuice_pour", "tourjuice_fizzle", "tourjuice_make", "tourjuice_tour_quality", "tourjuice_miss"), "riser"),
-            R("Speed Demon", null, S("speeddemon_make", "speeddemon_miss", "speeddemon_strip_loop", "speeddemon_win"), "engine_rev"),
-            R("Metal Play", "MetalScene.cs", S("metal_bellows", "metal_miss", "metal_forge_loop", "metal_win"), "anvil", "sizzle"),
+            R("Tour Juice", "TourJuiceScene.cs", S()),   // no sounds at all (Matt, 2026-12-02)
+            R("Speed Demon", null, S("speeddemon_make", "speeddemon_miss", "speeddemon_win"), "engine_rev"),
+            R("Metal Play", "MetalScene.cs", S("metal_bellows", "metal_miss", "metal_win"), "anvil", "sizzle"),
             R("The Lab", "LabScene.cs", S("lab_make", "lab_miss", "lab_scan"), "lab_beep"),
-            R("Full Workout", "FullWorkoutScene.cs", S("fullworkout_make", "fullworkout_big", "fullworkout_miss", "fullworkout_gym_loop", "fullworkout_win")),
-            R("Compare", "CompareScene.cs", S("compare_pick", "compare_make", "compare_miss", "compare_result", "compare_bay_loop")),
+            R("Full Workout", "FullWorkoutScene.cs", S("fullworkout_make", "fullworkout_big", "fullworkout_miss", "fullworkout_win")),
+            R("Compare", "CompareScene.cs", S("compare_pick", "compare_make", "compare_miss", "compare_result")),
             R("Dead Center", "DeadCenterScene.cs", S("deadcenter_scope", "deadcenter_bullseye", "deadcenter_make", "deadcenter_miss")),
-            R("Assessment", "AssessmentScene.cs", S("assessment_grade", "assessment_make", "assessment_miss", "assessment_station", "assessment_floor_loop")),
-            R("Horse", "HorseScene.cs", S("horse_rim", "horse_letter", "horse_cheer", "horse_gym_loop", "horse_win"), "swish", "court_bounce"),
+            R("Assessment", "AssessmentScene.cs", S("assessment_grade", "assessment_make", "assessment_miss", "assessment_station")),
+            R("Horse", "HorseScene.cs", S("horse_rim", "horse_letter", "horse_cheer", "horse_win"), "swish", "court_bounce"),
             R("Oh-One", "OhOneScene.cs", S("ohone_throw", "ohone_bounce_out", "ohone_checkout"), "dart_thud"),
             R("Reducer", "ReducerScene.cs", S("reducer_pass", "reducer_alarm", "reducer_shrink"), "laser_zap"),
-            R("Match Play", "MatchPlayScene.cs", S("matchplay_hole_won", "matchplay_hole_lost", "matchplay_halved", "matchplay_board", "matchplay_win"), "seaside_loop"),
-            R("High Striker", "HighStrikerScene.cs", S("highstriker_puck", "highstriker_dud", "highstriker_win"), "hammer_hit", "bell_ding", "carnival_loop"),
-            R("Leapfrog", "LeapfrogScene.cs", S("leapfrog_lilypad", "leapfrog_make", "leapfrog_win"), "frog_croak", "water_plop", "pond_loop"),
+            R("Match Play", "MatchPlayScene.cs", S("matchplay_hole_won", "matchplay_hole_lost", "matchplay_halved", "matchplay_board", "matchplay_win")),
+            R("High Striker", "HighStrikerScene.cs", S("highstriker_puck", "highstriker_dud", "highstriker_win"), "hammer_hit", "bell_ding"),
+            R("Leapfrog", "LeapfrogScene.cs", S("leapfrog_lilypad", "leapfrog_make", "leapfrog_win"), "frog_croak", "water_plop"),
             R("Doors", "DoorsScene.cs", S("doors_make", "doors_miss"), "door_creak", "door_slam", "stone_grind", "gong"),
-            R("High Side", "HighSideScene.cs", S("highside_make", "highside_low_side", "highside_win"), "wind_loop"),
-            R("Switchback", "SwitchbackScene.cs", S("switchback_make", "switchback_miss", "switchback_drive_loop", "switchback_win"), "synth_whoosh"),
-            R("Gears", "GearsScene.cs", S("gears_make", "gears_grind", "gears_machine_loop"), "gear_shift", "ratchet"),
-            R("Groove", "GrooveScene.cs", S("groove_make", "groove_scratch", "groove_stage_loop", "groove_win"), "drum_hit"),
-            R("Around the Clock", "ClockScene.cs", S("clock_make", "clock_miss", "clock_hour", "clock_study_loop"), "clock_chime"),
-            R("Center Cut", "CenterCutScene.cs", S("centercut_clap", "centercut_bell", "centercut_bed_loop"), "rule_make", "rule_miss", "rule_bonus", "rule_win"),
+            R("High Side", "HighSideScene.cs", S("highside_make", "highside_low_side", "highside_win")),
+            R("Switchback", "SwitchbackScene.cs", S("switchback_make", "switchback_miss", "switchback_win"), "synth_whoosh"),
+            R("Gears", "GearsScene.cs", S("gears_make", "gears_grind"), "gear_shift", "ratchet"),
+            R("Groove", "GrooveScene.cs", S("groove_make", "groove_scratch", "groove_win"), "drum_hit"),
+            R("Around the Clock", "ClockScene.cs", S("clock_make", "clock_miss", "clock_hour"), "clock_chime"),
+            R("Center Cut", "CenterCutScene.cs", S("centercut_clap", "centercut_bell"), "rule_make", "rule_miss", "rule_bonus", "rule_win"),
 
             // Vertex sensor games (putter_strike and putter_swing are the putter's physics, shared on purpose)
-            R("Pendulum", "PendulumScene.cs", S("pendulum_hall_loop", "pendulum_beat", "pendulum_make", "pendulum_miss", "pendulum_multiplier")),
-            R("Waltz", "WaltzScene.cs", S("waltz_ballroom_loop", "waltz_beat", "waltz_swell", "waltz_make", "waltz_miss")),
-            R("Pure", "PureScene.cs", S("pure_cavern_loop", "pure_fill", "pure_perfect", "pure_make", "pure_miss")),
-            R("Carbon Copy", "CarbonCopyScene.cs", S("carboncopy_scan", "carboncopy_copy", "carboncopy_match", "carboncopy_miss", "carboncopy_office_loop")),
-            R("Square Up", "SquareUpScene.cs", S("squareup_beam", "squareup_block", "squareup_level", "squareup_miss", "squareup_arena_loop"), "gate"),
-            R("Stretch", "StretchScene.cs", S("stretch_studio_loop", "stretch_band", "stretch_ok", "stretch_short")),
-            R("Lockdown", "LockdownScene.cs", S("lockdown_vault_loop", "lockdown_bolt", "lockdown_corner", "lockdown_alarm", "lockdown_break", "lockdown_open")),
-            R("The Yips", "TheYipsScene.cs", S("theyips_lair_loop", "theyips_hit", "theyips_crit", "theyips_block", "theyips_stage", "theyips_defeat", "theyips_victory")),
+            R("Pendulum", "PendulumScene.cs", S("pendulum_beat", "pendulum_make", "pendulum_miss", "pendulum_multiplier")),
+            R("Waltz", "WaltzScene.cs", S("waltz_beat", "waltz_swell", "waltz_make", "waltz_miss")),
+            R("Pure", "PureScene.cs", S("pure_fill", "pure_perfect", "pure_make", "pure_miss")),
+            R("Carbon Copy", "CarbonCopyScene.cs", S("carboncopy_scan", "carboncopy_copy", "carboncopy_match", "carboncopy_miss")),
+            R("Square Up", "SquareUpScene.cs", S("squareup_beam", "squareup_block", "squareup_level", "squareup_miss"), "gate"),
+            R("Stretch", "StretchScene.cs", S("stretch_band", "stretch_ok", "stretch_short")),
+            R("Lockdown", "LockdownScene.cs", S("lockdown_bolt", "lockdown_corner", "lockdown_alarm", "lockdown_break", "lockdown_open")),
+            R("The Yips", "TheYipsScene.cs", S("theyips_hit", "theyips_crit", "theyips_block", "theyips_stage", "theyips_defeat", "theyips_victory")),
         };
 
         static string Source(string file) => File.ReadAllText(Path.Combine(Application.dataPath, file));
@@ -167,7 +167,7 @@ namespace PuttrApp.Tests
         public void TheAuditsCountOfNewSlotsIsWired()
         {
             // 78 arcade, 85 rule, 42 sensor, Free putt's miss and Tracks' roar (freeputt_goal waits on GameBridge).
-            Assert.AreEqual(78 + 85 + 42 + 1 + 1 - 11 /* Balloon Pop, Tour Juice, Lab, Beer Pong, Dead Center, Reducer, Doors and Dead Weight beds, Dead Weight's slide, Tug of War's crackling heave and slip, dropped */ + 7 /* Putt Ball */, Games.Sum(g => g.New.Length));
+            Assert.AreEqual(78 + 85 + 42 + 1 + 1 - 35 /* every rule and sensor game's bed (18 more, 2026-12-02), Center Cut's bed, Tour Juice's five sounds, Balloon Pop, Tour Juice, Lab, Beer Pong, Dead Center, Reducer, Doors and Dead Weight beds, Dead Weight's slide, Tug of War's crackling heave and slip, dropped */ + 7 /* Putt Ball */, Games.Sum(g => g.New.Length));
             Assert.AreEqual(Games.Sum(g => g.New.Length), Games.SelectMany(g => g.New).Distinct().Count(), "a slot listed twice");
         }
 
