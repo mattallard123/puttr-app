@@ -257,7 +257,6 @@ namespace PuttrApp
         {
             _main.Clear();
             string title = J.Str(_game, "title", "this game");
-            if (_loading && !_spinning) { _main.Add(Page.Loading()); Page.Foot(_app, _body); return; }
             if (_failed)
             {
                 _main.Add(Page.Note("Could not find an opponent. Check your connection."));
@@ -275,16 +274,26 @@ namespace PuttrApp
                 return;
             }
 
+            // Still finding one: the matchup is up at once, the opponent's slot turning the Puttr mark (Matt, 2026-12-03:
+            // load inline, not a spinner over an empty page). Play waits for the round.
+            bool finding = _loading && !_spinning;
             object round = J.Get(_draw, "round"), them = _spinning ? _face : J.Get(_draw, "opponent");
-            string name = J.Str(them, "displayName", "A Player"), first = VersusTurn.Short(name);
+            string name = finding ? "Finding an opponent" : J.Str(them, "displayName", "A Player"), first = VersusTurn.Short(name);
             bool back = _roundId > 0, seeded = J.Int(round, "seed") != 0;
             object tape = VersusTurn.Tape(round, "tape");
             bool marks = J.List(J.Get(tape, "marks")).Count > 0;
 
-            VisualElement Side(string who, string photo, string under) => Ui.Box("rm-who", Ui.Avatar(who, photo, true), Ui.Text(who, "body center wrap", Ui.Bold).Margin(8), Ui.Caps(under, "caps center rm-under").Margin(4));
-            string theirs = _spinning ? "Drawing a round" : Under(J.Str(them, "homeTown"), J.Str(them, "handicap"));
+            VisualElement Side(string who, VisualElement face, string under) => Ui.Box("rm-who", face, Ui.Text(who, "body center wrap", Ui.Bold).Margin(8), Ui.Caps(under, "caps center rm-under").Margin(4));
+            string theirs = finding || _spinning ? "" : Under(J.Str(them, "homeTown"), J.Str(them, "handicap"));
+            VisualElement theirFace = finding ? Finding() : Ui.Avatar(name, J.Str(them, "photoURL"), true);
             VisualElement card = Ui.Box("card rm-card",
-                Ui.Box("rm-vs", Side("You", J.Str(_app.Profile, "photoURL"), Under("", J.Str(_app.Profile, "handicap"))), Ui.Title("vs", "title-20 rm-mid"), Side(name, J.Str(them, "photoURL"), theirs)));
+                Ui.Box("rm-vs", Side("You", Ui.Avatar("You", J.Str(_app.Profile, "photoURL"), true), Under("", J.Str(_app.Profile, "handicap"))), Ui.Title("vs", "title-20 rm-mid"), Side(name, theirFace, theirs)));
+            if (finding)
+            {
+                _main.Add(Ui.Box("pad", card));
+                Buttons(false);
+                return;
+            }
             if (!_spinning)
             {
                 int putts = J.Int(_game, "putts");
@@ -293,13 +302,13 @@ namespace PuttrApp
                 string day = RandomMatch.Day(round, "playedAt");
                 var cells = new List<(string, string)>();
                 if (won + lost > 0) cells.Add((won + " – " + lost, "Series")); else if (putts > 0) cells.Add((putts.ToString(), "Putts"));
-                if (day.Length > 0) cells.Add((day, first + " played"));
-                // A play back knows the score to beat (the push said it); a drawn round's score is still to come.
-                cells.Add(back ? (VersusMath.Fmt(J.Num(round, "score")), "To beat") : ("?", first + "'s score"));
+                if (day.Length > 0) cells.Add((day, "Played"));
+                // A play back knows the score to beat (the push said it); a drawn round's score stays hidden till the end.
+                if (back) cells.Add((VersusMath.Fmt(J.Num(round, "score")), "To beat"));
                 card.Add(Ui.StatStrip(cells.ToArray()).Margin(16));
             }
             _main.Add(Ui.Box("pad", card));
-            if (_spinning) { Page.Foot(_app, _body); return; }
+            if (_spinning) { Buttons(false); return; }
 
             string words = back
                 ? first + " beat your round" + (_from != null ? ", " + VersusMath.Fmt(J.Num(_from, "theirScore")) + " to " + VersusMath.Fmt(J.Num(_from, "myScore")) : "") + ". Play the round " + first + " played and take it back."
@@ -307,10 +316,31 @@ namespace PuttrApp
                 : "You play against the round " + first + " played. Your putts are dealt fresh, and " + first + "'s score " + (marks ? "counts up beside yours as you play." : "shows when you finish.");
             _main.Add(Ui.Box("pad", Ui.Text(words, "body-2 wrap", Ui.Medium)).Margin(12));
 
+            Buttons(!_starting);
+        }
+
+        // The same buttons from the moment the page opens, so the foot never jumps; they wait for the round.
+        void Buttons(bool ready)
+        {
+            bool back = _roundId > 0;
             VisualElement play = Ui.Button(_starting ? "Starting…" : back ? "Play back" : "Play", Play);
-            play.SetEnabled(!_starting);
-            if (back) Page.Foot(_app, _body, play);
-            else Page.Foot(_app, _body, play, Ui.Secondary("New opponent", Another));
+            play.SetEnabled(ready);
+            if (back) { Page.Foot(_app, _body, play); return; }
+            VisualElement another = Ui.Secondary("New opponent", Another);
+            another.SetEnabled(ready);
+            Page.Foot(_app, _body, play, another);
+        }
+
+        /// <summary>The opponent's slot while the draw is on its way: an empty avatar with the Puttr mark turning in it.</summary>
+        static VisualElement Finding()
+        {
+            VisualElement slot = Ui.Box("avatar avatar-big rm-finding");
+            slot.style.backgroundColor = Ui.Surface2;
+            Image mark = Spinner.Mark(28f, Spinner.Tint);
+            slot.Add(mark);
+            float started = Time.realtimeSinceStartup;
+            slot.schedule.Execute(() => mark.style.rotate = new Rotate((Time.realtimeSinceStartup - started) * 300f % 360f)).Every(16);
+            return slot;
         }
 
         static string Under(string town, string handicap)
