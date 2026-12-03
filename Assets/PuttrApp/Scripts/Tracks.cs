@@ -293,11 +293,14 @@ namespace PuttrApp
         void Draw()
         {
             // The header is the page's own (Ui.Header). The fly-over's window, then the course on a solid bar under it:
-            // "Inspired by" and its name, the place, par and yards, with the "?" (how it plays) at the right.
+            // "Inspired by" and its name, the place, then par, yards and the track's own board (TracksLeaderboardScreen)
+            // in one row: LEADERBOARD is a chip the size of the other two that can be pressed (Matt, 2026-12-03: the
+            // board on the course's card, said in words; "How it plays" is a row under the settings now).
+            string slug = J.Str(_meta, "slug"), name = J.Str(_meta, "name");
             VisualElement bar = Ui.Box("tracks-ccard-body",
-                Ui.Box("row tracks-setup-name", Ui.Box("grow tracks-setup-words", TrackLabels.Inspired(J.Str(_meta, "name"), "title"), TrackLabels.Where(J.Str(_meta, "location"), "body-2")),
-                    Ui.IconSquare("Question", HowItPlays)),
-                Ui.Box("chips", Ui.Text("Par " + J.Int(_meta, "par"), "chip"), Ui.Text(J.Int(_meta, "yds").ToString("#,0") + " yds", "chip")));
+                Ui.Box("row tracks-setup-name", Ui.Box("grow tracks-setup-words", TrackLabels.Inspired(J.Str(_meta, "name"), "title"), TrackLabels.Where(J.Str(_meta, "location"), "body-2"))),
+                Ui.Box("chips", Ui.Text("Par " + J.Int(_meta, "par"), "chip"), Ui.Text(J.Int(_meta, "yds").ToString("#,0") + " yds", "chip"),
+                    Ui.Box("chip-tap", Ui.Icon("ListNumbers", 12, Color.white), Ui.Text("LEADERBOARD", "chip-tap-t", Ui.Bold)).OnTap(() => _app.Push(new TracksLeaderboardScreen(_app, slug, name)))));
             _courseBar = bar;
             _courseCard = Ui.Box("tracks-ccard", _flyBox, bar);
             VisualElement p = Ui.Box("tracks-setup-form");
@@ -313,11 +316,10 @@ namespace PuttrApp
             DrawLevel();
             // Commentary is the one voice switch: the booth's lines, the gallery and the putt call. (Caddie mode, the spoken
             // advice before every shot, was taken out 2026-11-19: Matt, too much; the commentary is enough.)
-            // Under it in the same block, the track's own board (TracksLeaderboardScreen), from its setup as in the app.
-            string slug = J.Str(_meta, "slug"), name = J.Str(_meta, "name");
+            // Under it in the same block, how a track plays (the club is a putt's length).
             VisualElement rows = Ui.Box("card tb-card tracks-switches",
                 Rows.Row("Megaphone", "Commentary", null, Rows.Switch(TracksVoice.Commentary, on => TracksVoice.Commentary = on)),
-                Rows.Row("ListNumbers", "Leaderboard", () => _app.Push(new TracksLeaderboardScreen(_app, slug, name))));
+                Rows.Row("Question", "How it plays", HowItPlays));
             TracksResultScreen.LastRow(rows);
             p.Add(rows.Margin(16));
             _form = p;
@@ -349,7 +351,7 @@ namespace PuttrApp
             _levelBox.Add(blurb);
         }
 
-        /// <summary>"How it plays", from the "?" at the top of the panel.</summary>
+        /// <summary>"How it plays", from its row under the settings.</summary>
         void HowItPlays()
         {
             VisualElement dim = null;

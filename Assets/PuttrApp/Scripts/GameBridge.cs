@@ -163,12 +163,13 @@ namespace PuttrApp
         /// A random opponent's round (RandomMatch.cs): the game starts straight from the matchup page, on the round's
         /// own deal, level and options, and when its score is saved the match is recorded (POST /random/match).
         /// </summary>
-        public void PlayRandom(object game, VersusTurn turn)
+        /// <returns>True when the game is starting; false when it could not (no Puttr, not in this build).</returns>
+        public bool PlayRandom(object game, VersusTurn turn)
         {
             DropVersus();
             _versusTurn = turn;
-            if (RuleFor(game) != null) { PlayCatalog(game, turn.Id); return; }   // a fixed list of putts: the same for both already
-            if (!ConnectGate.Clear(_app)) { DropVersus(); return; }
+            if (RuleFor(game) != null) { PlayCatalog(game, turn.Id); return _playing || _round != null; }   // a fixed list of putts: the same for both already
+            if (!ConnectGate.Clear(_app)) { DropVersus(); return false; }
             _versusNext = turn.Id;
             if (turn.Seed != 0) PuttrArcade.Arcade.DealDice = new System.Random(turn.Seed);
             GameLevels.Forced = turn.Level;
@@ -179,7 +180,8 @@ namespace PuttrApp
             if (arcade != null && WithPlayers.ContainsKey(arcade)) { Arcade.EmbeddedPuttr = false; Arcade.EmbeddedFirst = 0; PlayWith(arcade, new List<string> { me }, title: J.Str(game, "title")); }
             else if (arcade != null) { _title = J.Str(game, "title"); Play(arcade); }
             else if (rules != null) { rules.Names = new List<string> { me }; rules.UserIds = null; rules.First = 0; rules.Bot = -1; PlayRule(game, rules); }
-            if (!_playing && _rule == null) { DropVersus(); if (arcade == null && rules == null) _app.Toast("That game is not in this build yet."); }
+            if (!_playing && _rule == null) { DropVersus(); if (arcade == null && rules == null) _app.Toast("That game is not in this build yet."); return false; }
+            return true;
         }
 
         // A round played alone is kept for the draw: it is dealt from a seed of its own, and its tape (the seed, the
@@ -500,6 +502,7 @@ namespace PuttrApp
             if (_versusNext != null && _versusTurn != null && _round == null)
             {
                 if (_versusTurn.Seed != 0) rules.Seed(_versusTurn.Seed);
+                else if (_versusTurn.Random) rules.Script = _versusTurn.Script;   // a round with no seed: its own putts, in order
                 // The game's own options: the answer is set up as the first round was, which says how it was set up.
                 if (_versusTurn.Answering) rules.ApplyOptions(_versusTurn.Options); else _versusTurn.Options = rules.OptionState();
                 if (_versusTurn.Answering && _versusTurn.Level >= 0 && rules.DifficultyNotes != null) { rules.Levels = null; rules.Difficulty = _versusTurn.Level; }

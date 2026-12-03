@@ -61,7 +61,22 @@ namespace PuttrApp
             if (J.Get(tape, "level") != null) turn.Level = J.Int(tape, "level");
             if (J.Get(tape, "feet") != null) turn.Feet = J.Int(tape, "feet");
             turn.Options = J.Get(tape, "options");
+            if (turn.Seed == 0) turn.Script = ScriptOf(draw);
             return turn;
+        }
+
+        /// <summary>The putts of a round with no seed ({deal: [{distance, tee}]} from the API), or null when any of them
+        /// is not a putt the game could call (a distance or tee out of range): then nothing is scripted.</summary>
+        public static List<TournamentMath.Dealt> ScriptOf(object draw)
+        {
+            var script = new List<TournamentMath.Dealt>();
+            foreach (object p in J.List(J.Get(draw, "deal")))
+            {
+                int feet = J.Int(p, "distance"), tee = J.Int(p, "tee");
+                if (feet < 1 || feet > 14 || tee < 1 || tee > 3) return null;
+                script.Add(new TournamentMath.Dealt { Feet = feet, Tee = tee });
+            }
+            return script.Count > 0 ? script : null;
         }
 
         /// <summary>POST /random/match: this Player's saved game, its tape, and the round it was played against.</summary>
@@ -279,7 +294,8 @@ namespace PuttrApp
             bool finding = _loading && !_spinning;
             object round = J.Get(_draw, "round"), them = _spinning ? _face : J.Get(_draw, "opponent");
             string name = finding ? "Finding an opponent" : J.Str(them, "displayName", "A Player"), first = VersusTurn.Short(name);
-            bool back = _roundId > 0, seeded = J.Int(round, "seed") != 0;
+            // The same putts for both: the round's seed, or its own putts dealt again in a game that can be told them.
+            bool back = _roundId > 0, seeded = J.Int(round, "seed") != 0, scripted = !seeded && RandomMatch.ScriptOf(_draw) != null && RuleCatalog.Make(_game) != null;
             object tape = VersusTurn.Tape(round, "tape");
             bool marks = J.List(J.Get(tape, "marks")).Count > 0;
 
@@ -313,11 +329,15 @@ namespace PuttrApp
             string words = back
                 ? first + " beat your round" + (_from != null ? ", " + VersusMath.Fmt(J.Num(_from, "theirScore")) + " to " + VersusMath.Fmt(J.Num(_from, "myScore")) : "") + ". Play the round " + first + " played and take it back."
                 : seeded ? "You play " + first + "'s round putt for putt: the same distances and tees, in the same order. " + first + "'s putt shows in blue before each of yours."
+                : scripted ? "You play " + first + "'s round putt for putt: the same distances and tees, in the same order."
                 : "You play against the round " + first + " played. Your putts are dealt fresh, and " + first + "'s score " + (marks ? "counts up beside yours as you play." : "shows when you finish.");
             _main.Add(Ui.Box("pad", Ui.Text(words, "body-2 wrap", Ui.Medium)).Margin(12));
 
             Buttons(!_starting);
+            // -app2RandomPlay: press Play once the round is drawn (for checking the start from a script).
+            if (!_devPlayed && Array.IndexOf(Environment.GetCommandLineArgs(), "-app2RandomPlay") >= 0) { _devPlayed = true; Root.schedule.Execute(Play).StartingIn(800); }
         }
+        static bool _devPlayed;
 
         // The same buttons from the moment the page opens, so the foot never jumps; they wait for the round.
         void Buttons(bool ready)
@@ -362,8 +382,13 @@ namespace PuttrApp
             if (_draw == null || _starting) return;
             if (!ConnectGate.Clear(_app)) return;   // no Puttr, no game: said here, with the matchup still up
             VersusTurn turn = RandomMatch.Turn(_game, _draw);
-            _app.Pop();
-            _app.Games.PlayRandom(_game, turn);
+            // The matchup stays up, saying it is starting, until the game is built and fades in over it (Matt,
+            // 2026-12-03: it used to go at once and leave the list of games on show). It leaves the stack now, so
+            // the game ends on the page under it.
+            _starting = true;
+            Draw();
+            if (_app.Games.PlayRandom(_game, turn)) _app.Forget(this);
+            else { _starting = false; Draw(); }
         }
     }
 

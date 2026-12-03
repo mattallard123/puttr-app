@@ -56,6 +56,11 @@
 .chips { flex-direction: row; flex-wrap: wrap; margin-top: 6px; }
 .chip { font-size: 11px; letter-spacing: 1px; padding: 4px 8px; border-radius: 4px; border-width: 1px; border-color: rgb(38, 42, 46); background-color: rgba(0, 0, 0, 0); color: rgb(139, 147, 153); margin-right: 5px; margin-top: 4px; }
 .chip-green { color: rgb(122, 212, 70); }
+/* A chip that can be pressed, in a row of chips that only say something: the same size, on surface-2 with white words and an icon. */
+.chip-tap { flex-direction: row; align-items: center; padding: 4px 8px; border-radius: 4px; border-width: 1px; border-color: rgb(58, 64, 70); background-color: rgb(34, 38, 42); margin-right: 5px; margin-top: 4px; }
+.chip-tap:hover { background-color: rgb(48, 53, 58); }
+.chip-tap:active { background-color: rgb(21, 24, 27); }
+.chip-tap-t { font-size: 11px; letter-spacing: 1px; color: rgb(255, 255, 255); margin: 0 0 0 5px; padding: 0; }
 .chip-amber { color: rgb(255, 179, 0); }
 
 .feed-row { flex-direction: row; align-items: center; padding: 11px 16px; border-bottom-width: 1px; border-bottom-color: rgb(38, 42, 46); }
@@ -1308,6 +1313,17 @@
 .tracks-setup-page { flex-grow: 1; flex-shrink: 1; min-height: 0; }
 /* The setup on a wide screen on its side: the fly-over (a square) and the course on the left, the settings on the right (Matt, 2026-11-26). */
 .tracks-setup-one { flex-grow: 1; flex-shrink: 1; min-height: 0; }
+/* A phone: Players, Holes and Level all above Tee Off without a scroll (Matt, 2026-12-03), so the gaps are held tight. */
+.tracks-setup-one .tracks-ccard-body { padding-bottom: 12px; }
+.tracks-setup-one .tracks-setup-form { margin-top: 0; }
+.tracks-setup-one .tracks-players { margin-top: 0; }
+.tracks-setup-one .form-label { margin-top: 10px; margin-bottom: 6px; }
+.tracks-setup-one .tracks-fly-box { height: 170px; }
+.tracks-setup-one .picker-row { padding: 6px 10px; }
+.tracks-setup-one .picker-row .avatar { width: 32px; height: 32px; }
+.tracks-setup-one .picker-row .g-name, .tracks-setup-one .picker-row .muted { margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
+.tracks-setup-one .tracks-ccard-body { padding-top: 10px; }
+.tracks-setup-one .btn.picker-add-btn { min-height: 40px; padding-top: 6px; padding-bottom: 6px; margin-top: 6px; }
 .tracks-setup-cols { flex-direction: row; flex-grow: 1; flex-shrink: 1; min-height: 0; width: 100%; max-width: 1180px; align-self: center; }
 .tracks-setup-left { flex-grow: 0; flex-shrink: 0; width: 46%; max-width: 520px; padding: 0 16px 16px 16px; }
 .tracks-setup-right { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-height: 0; }
@@ -1911,6 +1927,12 @@
 .vs-bug-who { flex-shrink: 1; align-items: center; overflow: hidden; }
 .vs-bug-avatar { width: 24px; height: 24px; margin-right: 8px; }
 .vs-bug-avatar .avatar-letter { font-size: 11px; }
+/* The bug is the two Players, mirrored: avatar, name, score | score, name, avatar. */
+.vs-bug-right { border-left-width: 1px; border-left-color: rgb(38, 42, 46); }
+.vs-bug-who-me { flex-direction: row-reverse; }
+.vs-bug-who-me .vs-bug-avatar { margin-right: 0; margin-left: 8px; }
+/* No letter spacing on the names: a label's measured width leaves it out, so a name that fitted was still cut ("SA…"). */
+.vs-bug-name { white-space: nowrap; text-overflow: ellipsis; letter-spacing: 0; }
 .vs-over-head { align-items: center; }
 .vs-over-avatar { width: 32px; height: 32px; margin-right: 10px; }
 .vs-over-avatar .avatar-letter { font-size: 13px; }

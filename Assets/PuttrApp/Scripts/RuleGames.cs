@@ -75,6 +75,12 @@ namespace PuttrApp
         /// <summary>A Versus match's shared deal: set before Start, every roll of the game comes from this seed, so both
         /// Players of the match are dealt the same list of putts.</summary>
         public virtual void Seed(int seed) { _dice = new System.Random(seed); }
+        /// <summary>A random opponent's round that has no seed (a round from before the draw kept one): the putts they
+        /// were dealt, in order. Set before Start, for a game played alone: each putt is then called from the same
+        /// distance and tee as theirs, so the two scores are made of the same putts. Past its end the game deals its own.</summary>
+        public List<TournamentMath.Dealt> Script;
+        protected bool Scripted => Script != null && Script.Count > 0 && Players == 1;
+        void FollowScript() { if (Scripted && Shots.Count < Script.Count) { Feet = Script[Shots.Count].Feet; Tee = Script[Shots.Count].Tee; } }
 
         // A game's own options (a target, a fixed spot, a number of doors) are plain fields on the game, set by its
         // Options before Start. A Versus match copies them from the first round to its answer, so both Players play
@@ -177,6 +183,7 @@ namespace PuttrApp
             Begin();
             P = First;
             Deal();
+            FollowScript();
         }
 
         /// <summary>Set up the game's own state for Players players.</summary>
@@ -193,7 +200,7 @@ namespace PuttrApp
         protected PuttResult Raw;
         /// <summary>Set by the host: the game changed where to putt from (a shot called, a cup picked).</summary>
         public Action Changed;
-        protected void Redeal() { Deal(); Changed?.Invoke(); }
+        protected void Redeal() { Deal(); FollowScript(); Changed?.Invoke(); }
 
         public Shot Putt(AppPutt.Verdict v, PuttResult raw = null)
         {
@@ -202,7 +209,7 @@ namespace PuttrApp
             Shot s = Take(v);
             s.Player = who; s.Feet = feet; s.Tee = tee; s.V = v;
             Shots.Add(s);
-            if (!Over) { Next(); Deal(); }
+            if (!Over) { Next(); Deal(); FollowScript(); }
             return s;
         }
 

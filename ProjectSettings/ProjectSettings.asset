@@ -180,7 +180,7 @@ PlayerSettings:
     iPhone: 32
     tvOS: 32
   overrideDefaultApplicationIdentifier: 1
-  AndroidBundleVersionCode: 313
+  AndroidBundleVersionCode: 316
   AndroidMinSdkVersion: 26
   AndroidTargetSdkVersion: 0
   AndroidPreferredInstallLocation: 1

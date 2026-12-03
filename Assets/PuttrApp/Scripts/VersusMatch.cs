@@ -147,6 +147,10 @@ namespace PuttrApp
             return putts >= marks.Count ? marks[marks.Count - 1] : marks[putts - 1];
         }
 
+        /// <summary>A random opponent's round with no seed: the distance and tee of each putt they played, in order, for
+        /// the game to deal the same (RuleGame.Script). Null when the round has a seed, or its putts are not known.</summary>
+        public List<TournamentMath.Dealt> Script;
+
         /// <summary>How many putts the other Player's round ran to (0: not known).</summary>
         public int TheirLength => TheirMarks.Count > 0 ? TheirMarks.Count : TheirPutts.Count;
 
@@ -237,8 +241,9 @@ namespace PuttrApp
     }
 
     /// <summary>
-    /// The score bug over a Versus game (docs/design-guidelines.md, Score bug): both Players and the putt in one solid
-    /// strip, and under it one line for what the other Player did with the putt now being played.
+    /// The score bug over a Versus or random game (docs/design-guidelines.md, Score bug): the two Players in one solid
+    /// strip, each an avatar, a name and a score, and nothing else (Matt, 2026-12-03). The other Player's score counts
+    /// the same number of putts this Player has hit. A line shows under it only on the other Player's turn.
     /// </summary>
     public sealed class VersusHud
     {
@@ -247,11 +252,12 @@ namespace PuttrApp
         /// round): the panel puts it where its own score bug goes, in place of it, so the game has one bug and not two.
         /// Null for an arcade game (the bug floats in the logo's place there) and when no Versus game is on.</summary>
         public static VersusHud Docked;
-        /// <summary>The game's own words for how far through it is ("PUTT 3 OF 9"), when it has them.</summary>
+        /// <summary>The game's own words for how far through it is. Not shown: the game's own putts strip says it.</summary>
         public Func<string> Progress;
         readonly VisualElement _host;
         readonly VersusTurn _turn;
-        readonly Label _theirs, _mine, _putt, _line, _gap;
+        readonly Label _theirs, _mine, _line, _gap;
+        readonly VisualElement _under;
         readonly App _app;
         VersusClipCard _clip;
         int _clipFor = -1;      // the putt (0 based) whose clip has been shown or is waiting
@@ -265,14 +271,16 @@ namespace PuttrApp
             _app = app;
             _theirs = Ui.Num(turn.Answering ? "0" : "–", "num-20 vs-bug-num");
             _mine = Ui.Num("0", "num-20 vs-bug-num");
-            _putt = Ui.Caps("Putt 1", "caps vs-bug-putt");
             _line = Ui.Caps("", "caps vs-bug-line");
             _gap = Ui.Caps("", "caps vs-bug-gap");
+            string me = VersusTurn.Short(J.Str(app.Profile, "displayName", "You"));
+            VisualElement myFace = Ui.Avatar(me, J.Str(app.Profile, "photoURL"));
+            myFace.AddToClassList("vs-bug-avatar");
             VisualElement bug = Ui.Box("vs-bug",
                 Ui.Box("vs-bug-side", Ui.Box("row vs-bug-who", Face(turn, "vs-bug-avatar"), Ui.Caps(turn.TheirName, "caps vs-bug-name")), _theirs),
-                Ui.Box("vs-bug-mid", _putt),
-                Ui.Box("vs-bug-side vs-bug-right", Ui.Caps("You", "caps vs-bug-name"), _mine));
-            Root = Ui.Box("vs-hud", bug, Ui.Box("vs-bug-under", Ui.Text("/", "vs-bug-slash ital", Ui.Bold), _line, _gap));
+                Ui.Box("vs-bug-side vs-bug-right", Ui.Box("row vs-bug-who vs-bug-who-me", myFace, Ui.Caps(me, "caps vs-bug-name")), _mine));
+            _under = Ui.Box("vs-bug-under", Ui.Text("/", "vs-bug-slash ital", Ui.Bold), _line, _gap);
+            Root = Ui.Box("vs-hud", bug, _under);
             Root.pickingMode = PickingMode.Ignore;
             foreach (VisualElement e in Root.Query<VisualElement>().ToList()) e.pickingMode = PickingMode.Ignore;
             // Clear of the notch, in the place of the game's logo and name: top left, beside the pause button.
@@ -333,31 +341,23 @@ namespace PuttrApp
             double mine = _turn.Score();
             Clip(taken);
             _mine.text = VersusMath.Fmt(mine);
-            string progress = Progress != null ? Progress() : null;
-            _putt.text = string.IsNullOrEmpty(progress) ? "PUTT " + (taken + 1) : progress.ToUpperInvariant();
             if (!_turn.Answering)
             {
+                // The first round of a Versus match: nobody to count against yet.
                 _line.text = (_turn.TheirName + " plays these putts next").ToUpperInvariant();
                 _gap.text = "";
+                _under.style.display = DisplayStyle.Flex;
                 return;
             }
-            // The putt now up: what the other Player did with it, and their score with it counted.
-            int length = _turn.TheirLength;
-            bool ranOut = length > 0 && taken >= length;
-            _theirs.text = _turn.TheirMarks.Count == 0 ? "–" : VersusMath.Fmt(_turn.TheirsAfter(taken + 1));
-            object theirPutt = taken < _turn.TheirPutts.Count ? _turn.TheirPutts[taken] : null;
-            _line.text = (ranOut ? _turn.TheirName + " finished on " + VersusMath.Fmt(_turn.TheirScore)
-                : theirPutt != null ? _turn.TheirName + "   ·   " + VersusTurn.PuttLine(theirPutt) : _turn.TheirName + " played first").ToUpperInvariant();
-            // The gap is counted after the same number of putts each, so it is fair at every putt.
-            bool known = _turn.TheirMarks.Count > 0 && taken > 0;
-            double theirs = ranOut ? _turn.TheirScore : _turn.TheirsAfter(taken);
-            _gap.text = known ? VersusTurn.Gap(mine, theirs).ToUpperInvariant() : "";
-            _gap.style.color = !known || mine == theirs ? Ui.Faint : mine > theirs ? Ui.Bright : Ui.Amber;
-            // While the other Player's putt is on the screen (their film, their ball on the mat) it is their turn: the
-            // bug goes to their colour and says whose putt this is and that this Player's is next (Matt, 2026-11-30: it
-            // was not clear the putt being shown was the other Player's, or that it was not yet time to putt).
+            // Their score after the same number of putts this Player has hit: it moves when this Player putts, never
+            // ahead of it (it was shown one putt ahead, beside a gap counted level: 2.8 to 7.1 read "7.1 ahead").
+            _theirs.text = _turn.TheirMarks.Count == 0 ? "–" : VersusMath.Fmt(_turn.TheirsAfter(taken));
+            // While the other Player's putt is on the screen (their ball on the mat) it is their turn: the bug goes to
+            // their colour and says whose putt this is and that this Player's is next (Matt, 2026-11-30). At any other
+            // time the bug is the two Players and nothing under them.
             bool their = _clip != null && _clip.Their;
             Root.EnableInClassList("vs-hud-theirs", their);
+            _under.style.display = their ? DisplayStyle.Flex : DisplayStyle.None;
             if (their)
             {
                 _line.text = (_turn.TheirName + "'s putt " + (_clip.Showing + 1)).ToUpperInvariant();

@@ -365,7 +365,7 @@ namespace PuttrApp
             // stage:1-4: a Greenlands stage straight in, whether or not it is open yet.
             if (page.StartsWith("stage:")) { GreenStage stage = Greenlands.ByCode(page.Substring(6).ToUpperInvariant()); if (stage != null) { if (!Fixtures.On) yield return GreenProgress.Load(Greenlands.WorldOf(stage), null);   // the API's level ids, so the stars are saved as they are from the map
                     Games.PlayRule(Greenlands.Row, new StageGame(stage)); } yield break; }
-            if (page.StartsWith("play:") || page.StartsWith("start:") || page.StartsWith("vs:") || page.StartsWith("versus:") || page.StartsWith("random:"))
+            if (page.StartsWith("play:") || page.StartsWith("start:") || page.StartsWith("vs:") || page.StartsWith("versus:") || page.StartsWith("random:") || page.StartsWith("randomold:"))
             {
                 string type = page.Substring(page.IndexOf(':') + 1).ToUpperInvariant();
                 // start:TYPE:n: n Players (1 to 4), for an arcade game that needs more than one (Tug of War's two teams).
@@ -389,6 +389,8 @@ namespace PuttrApp
                 // versus:TYPE: the game straight in as the answer to the fixture's Versus match (the score bug, the shared deal).
                 if (page.StartsWith("versus:")) { Games.PlayVersusNow(row, rules, VersusTurn.From(Fixtures.For("/versus/502"), Auth.Uid)); yield break; }
                 // random:TYPE: the game straight in against the fixture's random opponent (RandomMatch.cs).
+                // randomold:TYPE: against a round with no seed, dealt from its own putts (RuleGame.Script).
+                if (page.StartsWith("randomold:")) { Games.PlayRandom(row, RandomMatch.Turn(row, Fixtures.For("/random/draw/old"))); yield break; }
                 if (page.StartsWith("random:")) { Games.PlayRandom(row, RandomMatch.Turn(row, Fixtures.For("/random/draw/102"))); yield break; }
                 if (rules != null && page.StartsWith("start:")) { Games.PlayRule(row, rules); yield break; }
                 // An arcade game straight in, with made-up Players (store captures run these with -puttrDemo).
@@ -841,6 +843,10 @@ namespace PuttrApp
             if (_stack.Count > 0) _stack[_stack.Count - 1] = screen; else { _stack.Add(screen); _tabBar.AddToClassList("hidden"); }
             Swap(screen);
         }
+
+        /// <summary>Takes a screen out of the stack without changing what is on show: the page a game was started
+        /// from, which stays up until the game covers it and is not come back to.</summary>
+        public void Forget(AppScreen screen) => _stack.Remove(screen);
 
         public void Pop()
         {

@@ -100,6 +100,9 @@ namespace PuttrApp
         protected int Index;          // the putt in the list being played
         protected int[] Played;       // putts played by each Player
         protected abstract List<TournamentMath.Dealt> MakeList();
+        /// <summary>True for a game whose length is the Player's own choice (Metal Play's number of putts): against a
+        /// scripted round it runs as long as that round did.</summary>
+        protected virtual bool ScriptSetsLength => false;
         protected override void Begin()
         {
             _lists = null;
@@ -112,6 +115,12 @@ namespace PuttrApp
                 _list = _lists[0];
             }
             else _list = MakeList();
+            // A random opponent's own putts (Script): the list shows and plays theirs, putt for putt.
+            if (Scripted)
+            {
+                if (ScriptSetsLength) _list = new List<TournamentMath.Dealt>(Script);
+                else for (int i = 0; i < _list.Count && i < Script.Count; i++) _list[i] = new TournamentMath.Dealt { Feet = Script[i].Feet, Tee = Script[i].Tee, Angle = _list[i].Angle };
+            }
             Index = 0; Played = new int[Players];
         }
         protected override void Deal() { TournamentMath.Dealt d = List[Math.Min(Index, List.Count - 1)]; Feet = d.Feet; Tee = d.Tee; }
@@ -216,6 +225,7 @@ namespace PuttrApp
     {
         static readonly int[] Counts = { 3, 9, 18, 27, 36, 45, 54, 63, 72 };
         int _count = 9;
+        protected override bool ScriptSetsLength => true;
         protected override string OwnTitle => "Metal Play";
         public override string GameType => "METAL";
         public override int MaxPlayers => 4;
